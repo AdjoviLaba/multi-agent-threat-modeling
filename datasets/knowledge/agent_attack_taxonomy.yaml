@@ -1,0 +1,78 @@
+# Curated taxonomy of attacks on LLM-agent components, used by the knowledge layer for agentic graph nodes
+# (llm_agent, tool, retrieval_store, model_endpoint). STATUS: draft v1, 2026-11-26, written by the research team
+# from the works cited in the literature review (ref.bib keys in `source`). It is a reading aid for the analysts,
+# not a reproduction of any paper's taxonomy.
+version: agent-attacks-v1-draft
+entries:
+  - id: AGENT-PI-01
+    name: Direct prompt injection
+    node_types: [llm_agent, model_endpoint]
+    keywords: [agent, prompt, chat, assistant, llm, user input]
+    pattern: Attacker-controlled user input overrides the agent's instructions, changing its task or extracting its system prompt.
+    stride: [tampering, information disclosure]
+    cwe: [CWE-77]
+    attack: []
+    source: [kim2026sok, nasr2026attacker]
+  - id: AGENT-PI-02
+    name: Indirect prompt injection through ingested data
+    node_types: [llm_agent, retrieval_store, tool]
+    keywords: [agent, retrieval, rag, document, web, email, ticket, ingest, scrape]
+    pattern: Instructions hidden in documents, web pages, tool outputs or retrieved records are executed by the agent as if they were the user's.
+    stride: [tampering, elevation of privilege]
+    cwe: [CWE-77, CWE-20]
+    attack: []
+    source: [kim2026sok, chang2026retrieval, syros2026muzzle]
+  - id: AGENT-TOOL-01
+    name: Tool poisoning and over-privileged tools
+    node_types: [tool, llm_agent]
+    keywords: [tool, function calling, mcp, plugin, api call, action]
+    pattern: A tool description or result manipulates the agent, or a tool grants capabilities (write, delete, pay, send) beyond the task, enabling prompt-to-sink exploitation.
+    stride: [elevation of privilege, tampering]
+    cwe: [CWE-250, CWE-20]
+    attack: []
+    source: [kim2026sok, liu2025agentfuzz, liu2026malicious]
+  - id: AGENT-DATA-01
+    name: Retrieval-store and memory poisoning
+    node_types: [retrieval_store, llm_agent]
+    keywords: [vector store, embeddings, memory, knowledge base, index, opensearch, kendra, bedrock knowledge]
+    pattern: Attacker writes to the store the agent retrieves from or to its long-term memory, so poisoned content is retrieved under natural queries.
+    stride: [tampering]
+    cwe: [CWE-20, CWE-345]
+    attack: []
+    source: [kim2026sok, chang2026retrieval]
+  - id: AGENT-DEPUTY-01
+    name: Confused deputy and privilege escalation through agent chains
+    node_types: [llm_agent, tool, identity]
+    keywords: [agent, orchestrator, sub-agent, delegate, role, credentials, service account]
+    pattern: A low-privilege agent or user induces a higher-privilege agent to act on their behalf; privileges accumulate along multi-agent chains.
+    stride: [elevation of privilege, spoofing]
+    cwe: [CWE-441, CWE-269]
+    attack: []
+    source: [li2026agentsecurity, kim2026sok]
+  - id: AGENT-DOS-01
+    name: Resource-abuse denial of service
+    node_types: [llm_agent, model_endpoint]
+    keywords: [agent, loop, tokens, budget, concurrency, rate limit, quota]
+    pattern: Inputs that drive the agent into long loops, large tool fan-out or maximal token generation, exhausting budget or quota.
+    stride: [denial of service]
+    cwe: [CWE-400, CWE-770]
+    attack: []
+    source: [luo2026agentdos]
+  - id: AGENT-LEAK-01
+    name: Prompt, topology and user-trait leakage
+    node_types: [llm_agent, model_endpoint]
+    keywords: [agent, system prompt, configuration, topology, logs, telemetry]
+    pattern: System prompts, multi-agent topology or user traits are extracted through the agent's outputs, errors or network traffic.
+    stride: [information disclosure]
+    cwe: [CWE-200]
+    attack: []
+    source: [wang2026masleak, jeong2026leakage]
+  - id: AGENT-MODEL-01
+    name: Model and supply-chain compromise
+    node_types: [model_endpoint, tool]
+    keywords: [model, fine-tuned, weights, endpoint, bedrock, sagemaker, hugging face, package, skill]
+    pattern: Backdoored or poisoned model weights, malicious skills or packages loaded by the agent at runtime.
+    stride: [tampering, elevation of privilege]
+    cwe: [CWE-506, CWE-494]
+    attack: [T1195]
+    source: [kim2026sok, liu2026malicious]

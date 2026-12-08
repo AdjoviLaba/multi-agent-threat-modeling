@@ -1,0 +1,588 @@
+{
+ "version": "63620562f015",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "vdi-vpc",
+   "name": "VdiVpc",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "CIDR 10.0.0.0/16",
+    "Two Availability Zones",
+    "Public, PrivateWorkload, and PrivateDirectory subnet groups"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.Vpc(this, 'VdiVpc', ...)",
+    "cdk.json: vpcCidr, maxAzs: 2"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-WS-01",
+    "AWS-VPC-02",
+    "AWS-DS-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-311",
+    "CWE-1104"
+   ]
+  },
+  {
+   "id": "public-subnets",
+   "name": "Public",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Public subnets with /24 CIDR masks"
+   ],
+   "evidence": [
+    "cdk.ts: name: 'Public', subnetType: ec2.SubnetType.PUBLIC"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-RDS-01",
+    "AWS-S3-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "workload-subnets",
+   "name": "PrivateWorkload",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Private subnets with egress and /24 CIDR masks"
+   ],
+   "evidence": [
+    "cdk.ts: name: 'PrivateWorkload', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-SG-02",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "directory-subnets",
+   "name": "PrivateDirectory",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Isolated private subnets with /28 CIDR masks"
+   ],
+   "evidence": [
+    "cdk.ts: name: 'PrivateDirectory', subnetType: ec2.SubnetType.PRIVATE_ISOLATED"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-DS-01",
+    "AWS-WS-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "nat-gateway",
+   "name": "VdiVpc NAT gateway",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "One NAT gateway for private-subnet outbound access"
+   ],
+   "evidence": [
+    "cdk.ts: natGateways: 1"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-VPC-02",
+    "AWS-VPC-01",
+    "AWS-SG-02",
+    "AWS-WS-01",
+    "CWE-319",
+    "T1557",
+    "T1041",
+    "CWE-668",
+    "CWE-778",
+    "T1190"
+   ]
+  },
+  {
+   "id": "internet-gateway",
+   "name": "VdiVpc internet gateway",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Created by the VPC construct for public subnets"
+   ],
+   "evidence": [
+    "cdk.ts: // Internet Gateway is created by default with PUBLIC subnets"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-WS-01",
+    "AWS-RDS-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "vdi-workload-sg",
+   "name": "VdiWorkloadSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 Security Groups",
+   "handles_data": [],
+   "security_config": [
+    "All outbound traffic allowed",
+    "All TCP ingress allowed from DirectoryServiceSg",
+    "Not attached to ExampleWorkspace in this code"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'VdiWorkloadSg', { allowAllOutbound: true })",
+    "cdk.ts: vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-WS-01",
+    "AWS-EC2-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "directory-sg",
+   "name": "DirectoryServiceSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 Security Groups",
+   "handles_data": [],
+   "security_config": [
+    "All outbound traffic allowed",
+    "Ingress from VdiWorkloadSg on TCP/UDP 53, TCP/UDP 88, TCP/UDP 389, and TCP 445",
+    "Not explicitly attached to ManagedAD"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'DirectoryServiceSg', { allowAllOutbound: true })",
+    "cdk.ts: directoryServiceSg.addIngressRule(vdiWorkloadSg, ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-WS-01",
+    "AWS-DS-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "admin-password-secret",
+   "name": "VdiDirectoryAdminPassword",
+   "type": "secret",
+   "aws_service": "AWS Secrets Manager",
+   "handles_data": [
+    "Directory administrator password"
+   ],
+   "security_config": [
+    "Referenced by name as an existing secret; creation and resource policy are not specified"
+   ],
+   "evidence": [
+    "cdk.json: directoryServiceAdminPasswordSecretName: 'VdiDirectoryAdminPassword'",
+    "cdk.ts: Secret.fromSecretNameV2(...).secretValue"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-SECRETS-01",
+    "AWS-WS-01",
+    "AWS-DS-01",
+    "AWS-IAM-03",
+    "CWE-798",
+    "CWE-522",
+    "T1552.001",
+    "T1555.006",
+    "CWE-311",
+    "CWE-1104"
+   ]
+  },
+  {
+   "id": "managed-ad",
+   "name": "ManagedAD",
+   "type": "identity",
+   "aws_service": "AWS Directory Service",
+   "handles_data": [
+    "corp.example.com directory identities",
+    "Directory administrator password"
+   ],
+   "security_config": [
+    "Standard-edition Managed Microsoft AD",
+    "Placed in two PrivateDirectory subnets",
+    "Password supplied from Secrets Manager"
+   ],
+   "evidence": [
+    "cdk.ts: new directoryservice.CfnMicrosoftAD(this, 'ManagedAD', { ... edition: 'Standard', vpcSettings: { vpcId: vpc.vpcId, subnetIds: directorySubnets.subnetIds } })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DS-01",
+    "AWS-SECRETS-01",
+    "AWS-IAM-03",
+    "AWS-WS-01",
+    "CWE-287",
+    "CWE-319",
+    "T1078.002",
+    "T1558",
+    "CWE-798",
+    "CWE-522"
+   ]
+  },
+  {
+   "id": "workspaces-directory",
+   "name": "d-xxxxxxxxxx",
+   "type": "identity",
+   "aws_service": "AWS Directory Service",
+   "handles_data": [
+    "Directory identity referenced for the WorkSpace"
+   ],
+   "security_config": [
+    "Directory ID supplied by context; its configuration is not shown"
+   ],
+   "evidence": [
+    "cdk.json: workspacesDirectoryId: 'd-xxxxxxxxxx'",
+    "cdk.ts: const effectiveWorkspacesDirectoryId = props.workspacesDirectoryId || directoryId"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-WS-01",
+    "AWS-DS-01",
+    "AGENT-LEAK-01",
+    "CWE-311",
+    "CWE-1104",
+    "T1021",
+    "T1078.002",
+    "CWE-287",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "testuser",
+   "name": "testuser",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "Virtual-desktop session data"
+   ],
+   "security_config": [
+    "Specified as the WorkSpace userName; user authentication settings are not shown"
+   ],
+   "evidence": [
+    "cdk.ts: userName: 'testuser'"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-03",
+    "CWE-308",
+    "CWE-798",
+    "T1078.004",
+    "T1552.001"
+   ]
+  },
+  {
+   "id": "example-workspace",
+   "name": "ExampleWorkspace",
+   "type": "compute",
+   "aws_service": "Amazon WorkSpaces",
+   "handles_data": [
+    "Virtual-desktop session data",
+    "User desktop data"
+   ],
+   "security_config": [
+    "Assigned to testuser and the context-supplied directory ID",
+    "No WorkSpace encryption or security-group settings specified"
+   ],
+   "evidence": [
+    "cdk.ts: new workspaces.CfnWorkspace(this, 'ExampleWorkspace', { bundleId: props.workspacesBundleId, directoryId: effectiveWorkspacesDirectoryId, userName: 'testuser' })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-WS-01",
+    "AWS-SG-01",
+    "AWS-DDB-02",
+    "AWS-DS-01",
+    "CWE-311",
+    "CWE-1104",
+    "T1021",
+    "T1078.002",
+    "CWE-284",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "fsx-sg",
+   "name": "FsxSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon EC2 Security Groups",
+   "handles_data": [],
+   "security_config": [
+    "All outbound traffic allowed",
+    "TCP 445 ingress allowed from VdiWorkloadSg",
+    "Attached to FSxWindows"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'FsxSecurityGroup', { allowAllOutbound: true })",
+    "cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...)",
+    "cdk.ts: securityGroupIds: [fsxSg.securityGroupId]"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-EC2-01",
+    "AWS-FSX-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "fsx-windows",
+   "name": "FSxWindows",
+   "type": "storage",
+   "aws_service": "Amazon FSx for Windows File Server",
+   "handles_data": [
+    "Windows file shares"
+   ],
+   "security_config": [
+    "300 GiB storage",
+    "Placed in one PrivateWorkload subnet",
+    "Attached to FsxSecurityGroup",
+    "Configured with ManagedAD directory ID",
+    "Encryption and backup settings are not explicitly specified"
+   ],
+   "evidence": [
+    "cdk.ts: new fsx.CfnFileSystem(this, 'FSxWindows', { fileSystemType: 'WINDOWS', storageCapacity: 300, securityGroupIds: [fsxSg.securityGroupId], windowsConfiguration: { activeDirectoryId: directoryId, ... } })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-FSX-01",
+    "AWS-S3-02",
+    "AGENT-PI-02",
+    "AWS-DDB-01",
+    "CWE-311",
+    "CWE-284",
+    "T1039",
+    "T1021.002",
+    "T1530",
+    "CWE-77"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "managed-ad",
+   "target": "admin-password-secret",
+   "type": "reads_secret",
+   "protocol": "other",
+   "data": "Directory administrator password resolved for the ManagedAD password property during deployment",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: password: adAdminPassword.toString(); adAdminPassword derives from Secret.fromSecretNameV2(...).secretValue"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "testuser",
+   "target": "example-workspace",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Virtual-desktop session; connection protocol and authentication configuration are not specified",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ExampleWorkspace has userName: 'testuser'"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "example-workspace",
+   "target": "workspaces-directory",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "WorkSpace directory association for the assigned user",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: directoryId: effectiveWorkspacesDirectoryId",
+    "cdk.json: workspacesDirectoryId: 'd-xxxxxxxxxx'"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "fsx-windows",
+   "target": "managed-ad",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Managed AD directory association for the Windows file system",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: windowsConfiguration: { activeDirectoryId: directoryId }",
+    "cdk.ts: const directoryId = adConnector.ref"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "workload-subnets",
+   "target": "nat-gateway",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Outbound traffic from private subnets with egress",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS; natGateways: 1"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "nat-gateway",
+   "target": "internet-gateway",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Outbound internet traffic",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: natGateways: 1; // Internet Gateway is created by default with PUBLIC subnets"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "VDI VPC",
+   "nodes": [
+    "vdi-vpc",
+    "public-subnets",
+    "workload-subnets",
+    "directory-subnets",
+    "nat-gateway",
+    "internet-gateway",
+    "vdi-workload-sg",
+    "directory-sg",
+    "managed-ad",
+    "fsx-sg",
+    "fsx-windows"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "AWS account resources outside the specified VPC placement",
+   "nodes": [
+    "admin-password-secret",
+    "workspaces-directory",
+    "example-workspace"
+   ],
+   "exposure": "account"
+  },
+  {
+   "name": "WorkSpace user",
+   "nodes": [
+    "testuser"
+   ],
+   "exposure": "internet"
+  }
+ ],
+ "entry_points": [
+  "example-workspace"
+ ],
+ "existing_controls": [
+  {
+   "control": "Managed AD is placed in isolated private subnets across two Availability Zones",
+   "nodes": [
+    "managed-ad",
+    "directory-subnets"
+   ],
+   "evidence": [
+    "cdk.ts: PrivateDirectory uses PRIVATE_ISOLATED; maxAzs: 2; ManagedAD vpcSettings uses directorySubnets.subnetIds"
+   ]
+  },
+  {
+   "control": "FSx security group limits inbound SMB to sources associated with VdiWorkloadSg",
+   "nodes": [
+    "fsx-windows",
+    "fsx-sg",
+    "vdi-workload-sg"
+   ],
+   "evidence": [
+    "cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...); securityGroupIds: [fsxSg.securityGroupId]"
+   ]
+  },
+  {
+   "control": "Directory administrator password is referenced from Secrets Manager rather than written as a literal password in the CDK code",
+   "nodes": [
+    "managed-ad",
+    "admin-password-secret"
+   ],
+   "evidence": [
+    "cdk.ts: Secret.fromSecretNameV2(...).secretValue; password: adAdminPassword.toString()"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The graph reflects cdk.json feature flags: WorkSpaces and FSx are enabled; AppStream and EFS are disabled, so their conditional resources are excluded.",
+  "Because cdk.json supplies workspacesDirectoryId, ExampleWorkspace references that ID rather than the newly created ManagedAD. Whether the supplied ID identifies the same directory is not established.",
+  "The imported Secrets Manager secret must already exist; the code does not create it.",
+  "The public, workload, and directory subnet nodes represent the subnet groups generated by the VPC construct, not individually named subnet resources.",
+  "For edges without explicit transport or authentication settings, false means the property is not established by the supplied code, not that the AWS service necessarily operates without it.",
+  "No WorkSpace-to-FSx data-flow edge is asserted: the FSx security group allows VdiWorkloadSg, but that security group is not attached to ExampleWorkspace in this code.",
+  "DirectoryServiceSg has ingress rules but is not explicitly associated with ManagedAD, so its rules are not treated as a verified control on that directory."
+ ],
+ "issues": []
+}

@@ -1,0 +1,376 @@
+{
+ "cmd": [
+  "stride-gpt",
+  "quick",
+  "-i",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/serverless-event-driven-architecture/description.md",
+  "-o",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/serverless-event-driven-architecture/report.md",
+  "-f",
+  "markdown",
+  "--worker-model",
+  "azure/gpt-6-sol",
+  "--worker-api-key",
+  "<redacted>",
+  "--no-architect"
+ ],
+ "returncode": 0,
+ "latency_s": 35.010704040527344,
+ "stdout_tail": "╭──────────────────────────────────────────────────────────────────────────────╮\n│ STRIDE-GPT Quick Threat Model                                                │\n│                                                                              │\n│ Source:                                                                      │\n│ results/2026-11-27_acse-eval-gpt6sol-s │\n│ tride-gpt_50299c/raw/stride-gpt/serverless-event-driven-architecture/descrip │\n│ tion.md                                                                      │\n│ Model: OpenAI / azure/gpt-6-sol                                              │\n╰──────────────────────────────────────────────────────────────────────────────╯\nReport written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/serverless-event-driven-architecture/report.md\nIntermediate written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/serverless-event-driven-architecture/report.run.json\n\nA copy of this report has been saved to \n~/.stride-gpt/reports/quick/serverless-event-driven-architecture_2026\n-11-27T184539Z.json\nHTML view: \n~/.stride-gpt/reports/quick/serverless-event-driven-architecture_2026\n-11-27T184539Z.html\nView previous quick reports with: stride-gpt reports --quick\n",
+ "stderr_tail": "",
+ "report_json": "stride-gpt/serverless-event-driven-architecture/threat-model.stride-gpt.json",
+ "report": {
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:45:39.150253+00:00",
+  "target": "serverless-event-driven-architecture",
+  "overview": "",
+  "subsystems": [
+   {
+    "name": "Application",
+    "threats": [
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "The public `POST /process` method has no authorizer configured. An attacker can submit an event while claiming in its payload to be another user or system; the inline Primary Lambda logs that event without verifying its origin.",
+      "Potential Impact": "False attribution of requests and, if real processing replaces the placeholder, unauthorized processing under the claimed identity.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "The public `POST /workflow` method likewise has no authorizer. A caller can start an execution with input that claims to come from a trusted operator, while API Gateway uses `ApiGwStepFunctionsRole` to make the `StartExecution` request.",
+      "Potential Impact": "Unauthorized workflow executions attributed to the API integration rather than a verified caller.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "The EventBridge rule accepts events whose `source` is `custom.app`. A principal that obtains permission to put events on `AppEventBus` could set that string on a forged event; the source pattern does not authenticate its producer.",
+      "Potential Impact": "The Primary Lambda may accept attacker-supplied events as application events.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1036",
+        "name": "Masquerading"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "A principal with write access to the long-term bucket could replace an object under `uploads/` ending in `.json`. The `OBJECT_CREATED_PUT` notification would then send an event about the attacker-controlled object to the Primary Lambda.",
+      "Potential Impact": "Stored input could be altered and subsequently processed as though it were a legitimate upload. Bucket versioning aids recovery but does not prevent the altered object from becoming current.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "The Primary Lambda role has `dataStoreTable.grantReadWriteData`, and the table's stream publishes `NEW_AND_OLD_IMAGES` back to that Lambda. If an attacker compromises the function or its role, they can alter table items and generate downstream change events.",
+      "Potential Impact": "Corrupted records and apparently legitimate stream-triggered processing of those changes.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "The `KinesisFirehoseToS3Role` is given `logArchiveBucket.grantReadWrite`, and the archive bucket is not configured for versioning. Compromise of that role could allow archived log objects to be overwritten or deleted.",
+      "Potential Impact": "Loss or alteration of evidence in `archived-logs/`.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       },
+       {
+        "id": "T1070",
+        "name": "Indicator Removal"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "Neither API method configures an authorizer, while the access logs use `jsonWithStandardFields()`. A caller can deny having submitted a particular `/process` event or started a `/workflow` execution because the described deployment does not bind those actions to a verified application identity.",
+      "Potential Impact": "Difficulty attributing abusive requests or disputed workflow starts to a person or tenant.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "Both inline handlers log their received events, but the Firehose and Kinesis subscription filters are attached to the separate `/app/MyApplication-${environment}` log group. The code does not show either handler writing to that group.",
+      "Potential Impact": "Operators could expect an archived event trail that does not contain these Lambda invocation logs, weakening investigations.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "API, Lambda, and Step Functions logs have one-month retention, and explicitly created log groups use `RemovalPolicy.DESTROY`. An attacker who acts before an incident is detected may benefit when relevant records expire or are removed with the stack.",
+      "Potential Impact": "Insufficient evidence to reconstruct or attribute older actions.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The Primary Lambda logs `JSON.stringify(event, null, 2)` for `/process` and other triggers, and the Secondary Lambda does the same for its events. A caller who includes confidential fields in a request can cause those fields to appear in CloudWatch logs accessible to log readers.",
+      "Potential Impact": "Exposure of submitted data beyond its intended processing path.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "Step Functions uses `LogLevel.ALL` with `includeExecutionData: true`. Workflow inputs submitted to `/workflow` and task outputs can therefore be recorded in the state-machine log group.",
+      "Potential Impact": "Sensitive data, if present in execution input or output, becomes available to principals with access to those logs.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The Primary and Secondary Lambda roles both receive `longTermStorageBucket.grantReadWrite`. Compromise of either execution role would permit reading long-term objects even though the inline handlers only log events.",
+      "Potential Impact": "Disclosure of stored objects or backups to an attacker controlling one function.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1530",
+        "name": "Data from Cloud Storage"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "If entries are written to `/app/MyApplication-${environment}`, its `allEvents()` subscriptions send them to AWS-managed Firehose and Kinesis services, and Firehose delivers them to S3. Those service requests and responses cross a provider boundary; application IAM controls alone cannot prevent a provider-side disclosure.",
+      "Potential Impact": "Disclosure of log contents, if they contain sensitive data, outside the application's own processing components.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The unauthenticated `POST /process` method directly invokes the Primary Lambda. An attacker can send many requests to consume Lambda concurrency and generate API and CloudWatch logging load.",
+      "Potential Impact": "Legitimate requests may be delayed or throttled, with increased operating costs.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "Each unauthenticated `POST /workflow` request can start a state-machine execution. As written, the Primary Lambda returns `{ statusCode: 200, body: ... }`, but the Choice requires `$.status` to equal `SUCCESS`, so these executions take the failure branch. Repeated requests can consume execution and logging capacity without completing the intended workflow.",
+      "Potential Impact": "Workflow disruption and avoidable execution costs.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "`mainSqsQueue` is both a processing source for the Primary Lambda and the dead-letter target for EventBridge, SNS, S3 notifications, and failed DynamoDB stream records. A burst of failed deliveries could fill the same queue used for normal processing, causing repeated invocations and pushing messages toward its own DLQ.",
+      "Potential Impact": "Delayed legitimate work, repeated processing attempts, and message loss from the normal processing path.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The deployment depends on AWS-managed API Gateway, Step Functions, queues, streams, and Firehose. If a managed service withholds requests or responses—for example, Firehose does not deliver records to the archive bucket—the application cannot restore that flow using its in-function controls.",
+      "Potential Impact": "Unavailable processing or gaps in archived logs until the service recovers.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "Any caller of unauthenticated `/process` can invoke the Primary Lambda through API Gateway. That function runs with read/write grants on DynamoDB and long-term S3, plus publish rights to SNS and EventBridge. Although the current inline handler only logs and returns a greeting, an exploitable future handler could turn public input into actions using those privileges.",
+      "Potential Impact": "A request-level attacker could gain access to data or messaging actions reserved for the Lambda role.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "Unauthenticated `/workflow` callers can cause API Gateway's `ApiGwStepFunctionsRole` to call `StartExecution`, and the state-machine role can invoke both Lambdas. The current status mismatch prevents the Secondary Lambda branch from running, but correcting it without adding access control would expose that privileged invocation path to any caller.",
+      "Potential Impact": "Unauthorized use of workflow and Lambda execution privileges.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "If an attacker obtains control of the Secondary Lambda's execution context, `longTermStorageBucket.grantReadWrite(secondaryLambdaRole)` lets them modify or read any permitted object in the bucket, despite the inline Secondary handler having no storage operation.",
+      "Potential Impact": "A compromise limited to secondary processing could expand into access to long-term storage.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     }
+    ],
+    "improvement_suggestions": [
+     "Specify who should be allowed to call `/process` and `/workflow`, and the intended authentication, authorization, and request-rate controls.",
+     "Provide the real Lambda handlers, expected request and event schemas, and whether events or stored objects contain sensitive data; the inline handlers are placeholders.",
+     "Identify which IAM principals may write to the S3 upload prefix, DynamoDB table, SQS queue, SNS topic, EventBridge bus, and Kinesis stream, including any cross-account producers.",
+     "Clarify whether `/app/MyApplication-${environment}` receives logs from another component and whether the intended audit trail must be retained beyond one month.",
+     "State the availability and recovery requirements for AWS-managed services, including how missing deliveries and failed executions are detected and reconciled."
+    ],
+    "files_analyzed": [],
+    "outcome": "completed",
+    "error_class": null
+   }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+   "kind": "quick",
+   "worker_model": "azure/gpt-6-sol",
+   "worker_provider": "OpenAI API",
+   "architect_model": null,
+   "architect_provider": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "tools_used": {
+    "list_references": 1,
+    "load_reference": 1
+   }
+  }
+ },
+ "run_manifest": {
+  "stride_gpt_version": "0.21.0",
+  "python_version": "3.12.3",
+  "started_at": "2026-11-27T18:45:08.058179Z",
+  "finished_at": "2026-11-27T18:45:39.149760Z",
+  "architect": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "worker": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "detected_app_type": "web",
+  "app_type_source": "default",
+  "target_path": "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/serverless-event-driven-architecture/description.md",
+  "target_git_sha": null,
+  "config_hash": "bf095c7288c96b883de7d207b7b6de0f86dd71ea1039e4e9980b3f1a0f3f1fae",
+  "references_loaded": [
+   "mitre_enterprise"
+  ],
+  "run_summary": {
+   "status": "completed",
+   "subsystems_planned": null,
+   "subsystems_analyzed": null,
+   "subsystem_outcomes": {},
+   "synthesis_error_class": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "resumed_subsystems": [],
+   "rerun_subsystems": [],
+   "token_usage_total": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "cached_prompt_tokens": null,
+    "uncached_prompt_tokens": null
+   },
+   "token_usage_by_phase": {},
+   "token_usage_by_subsystem": {},
+   "synthesis_items_dropped": 0,
+   "synthesis_dropped": [],
+   "key_files_found": null,
+   "key_files_shown": null
+  },
+  "mode": "quick"
+ },
+ "scenario": "serverless-event-driven-architecture",
+ "n_generated": 20,
+ "n_reference": 5,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.0,
+  "affected_components_recall": 0.7,
+  "cwe_recall": 0.0,
+  "mitre_recall": 0.42857142857142855,
+  "owasp_recall": 0.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 20,
+  "n_reference": 5,
+  "tp": 0,
+  "fp": 20,
+  "fn": 5,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005"
+  ],
+  "unmatched_generated": [
+   "T000",
+   "T001",
+   "T002",
+   "T003",
+   "T004",
+   "T005",
+   "T006",
+   "T007",
+   "T008",
+   "T009",
+   "T010",
+   "T011",
+   "T012",
+   "T013",
+   "T014",
+   "T015",
+   "T016",
+   "T017",
+   "T018",
+   "T019"
+  ]
+ }
+}

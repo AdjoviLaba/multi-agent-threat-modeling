@@ -1,0 +1,431 @@
+{
+ "cmd": [
+  "stride-gpt",
+  "quick",
+  "-i",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/ev-charging-system/description.md",
+  "-o",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/ev-charging-system/report.md",
+  "-f",
+  "markdown",
+  "--worker-model",
+  "azure/gpt-6-sol",
+  "--worker-api-key",
+  "<redacted>",
+  "--no-architect"
+ ],
+ "returncode": 0,
+ "latency_s": 36.57655143737793,
+ "stdout_tail": "╭──────────────────────────────────────────────────────────────────────────────╮\n│ STRIDE-GPT Quick Threat Model                                                │\n│                                                                              │\n│ Source:                                                                      │\n│ results/2026-11-27_acse-eval-gpt6sol-s │\n│ tride-gpt_50299c/raw/stride-gpt/ev-charging-system/description.md            │\n│ Model: OpenAI / azure/gpt-6-sol                                              │\n╰──────────────────────────────────────────────────────────────────────────────╯\nReport written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/ev-charging-system/report.md\nIntermediate written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/ev-charging-system/report.run.json\n\nA copy of this report has been saved to \n~/.stride-gpt/reports/quick/ev-charging-system_2026-11-27T184422Z.jso\nn\nHTML view: \n~/.stride-gpt/reports/quick/ev-charging-system_2026-11-27T184422Z.htm\nl\nView previous quick reports with: stride-gpt reports --quick\n",
+ "stderr_tail": "",
+ "report_json": "stride-gpt/ev-charging-system/threat-model.stride-gpt.json",
+ "report": {
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:44:22.686403+00:00",
+  "target": "ev-charging-system",
+  "overview": "",
+  "subsystems": [
+   {
+    "name": "Application",
+    "threats": [
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "A caller can present itself as an administrator to the regional Admin API: the CDK context sets `adminApiAllowedIps` to `['0.0.0.0/0']`, the resource policy allows `AnyPrincipal`, and `GET /chargers` has no authorizer. The current handler returns a placeholder charger list, but the endpoint is already callable without an administrator identity.",
+      "Potential Impact": "Unauthorized callers can invoke the administrative endpoint; replacing the placeholder with real administrative behavior would expose that behavior to them.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "A client connecting to the public OCPP NLB on port 8080 could claim another charger identity if the eventual handler trusts a charger ID supplied over that connection. The code specifies `publicLoadBalancer: true` and `Allow OCPP traffic` from any IPv4 address, but does not specify charger authentication.",
+      "Potential Impact": "False charger status or activity could be attributed to a legitimate device.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1656",
+        "name": "Impersonation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "A publisher permitted by the separately configured AWS IoT Core policies could submit a heartbeat or message under another charger's topic. The rules accept `charger/+/heartbeat` and `charger/+/messages`; no relationship between the publisher identity and the `+` topic segment is shown.",
+      "Potential Impact": "The application could process messages as if they originated from another charger.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1656",
+        "name": "Impersonation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "If a Fargate task's AWS credentials are obtained, they can be used to impersonate the application in IoT Core. Its task role allows `iot:Connect`, `iot:Receive`, and `iot:Publish` on `arn:aws:iot:...:*`, rather than a specified set of charger topics.",
+      "Potential Impact": "An attacker could send application-authorized IoT messages outside the scope of a single charger.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1528",
+        "name": "Steal Application Access Token"
+       },
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "A message with an attacker-chosen `chargerId` and `timestamp` can target an existing DynamoDB item if the publisher can reach the message workflow. `DynamoPutItem` writes using exactly those two fields as keys, and no conditional write or message validation is shown.",
+      "Potential Impact": "Previously recorded telemetry could be replaced with false data.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "A publisher can choose `chargerId` and `messageId` values used to construct the S3 key `raw_messages/{}/{}.json`. Without validation, a message can target another charger's apparent key prefix or reuse an existing key; S3 versioning preserves an older version but does not stop the new version becoming current.",
+      "Potential Impact": "Raw records can be mislabeled or their current versions replaced, misleading downstream analysis.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "The trigger passes `record.body` directly as Step Functions input, and the workflow publishes `$.responsePayload` to `charger/{chargerId}/response` when present. If an IoT publisher can supply those fields, it can influence both the response destination and payload.",
+      "Potential Impact": "A charger could receive an attacker-chosen response appearing to come from the application.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "AWS IoT Core and SQS are managed components outside the application's code boundary. If their account-side configuration or service processing is compromised, messages crossing `IoT Rule for Messages` into `MessageQueue` could be altered before the trigger consumes them; no end-to-end payload signature or verification is shown.",
+      "Potential Impact": "The workflow could store or act on altered telemetry without detecting where it changed.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "Because the Admin API allows `AnyPrincipal` and `GET /chargers` has no authorizer, a request is not tied to a named administrator. API Gateway logging is enabled, but the configuration provides no authenticated administrator identity to record.",
+      "Potential Impact": "An administrative request may not be attributable to a specific person.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "The IoT rules select messages from `charger/+/messages` and `charger/+/heartbeat`, while no device-to-topic identity binding or signed payload is specified. A disputed record cannot be reliably attributed to the physical charger merely from its topic or supplied `chargerId`.",
+      "Potential Impact": "A device operator or attacker could dispute the origin of a recorded message.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "The SQS trigger logs that it started an execution for `record.messageId`, but supplies only `record.body` as execution input. The shown code does not carry the SQS message ID and an authenticated publisher identity into the stored DynamoDB or S3 record.",
+      "Potential Impact": "Investigators may be unable to connect a stored record to the exact queued message and its origin.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "Step Functions logs have `retention: ONE_MONTH` and `removalPolicy: DESTROY`; Lambda logs also have one-month retention. A dispute raised after those logs expire may have no execution-level evidence, even if telemetry remains.",
+      "Potential Impact": "Past processing decisions and failures may be difficult to reconstruct.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The Admin API enables `dataTraceEnabled: true`, and the list handler logs `List chargers request:` with the entire event. If administrative requests later contain sensitive identifiers or credentials, those values could enter API Gateway or Lambda logs accessible to log readers.",
+      "Potential Impact": "Administrative request data could be exposed beyond its intended recipients.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The Step Functions log configuration uses `level: ALL` and `includeExecutionData: true`, while S3 writes `Body` as the whole message. The data lake is tagged `DataClassification: Confidential`; an actor with access to execution logs could obtain copies of message contents without S3 access.",
+      "Potential Impact": "Confidential charger-message data could leak through a second, differently permissioned repository.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The Fargate task role is granted `grantReadWrite` on the data-lake bucket and `grantReadWriteData` on the telemetry table. A compromise of the public-facing OCPP handler could use that task role to read records unrelated to the connecting charger.",
+      "Potential Impact": "Confidential stored messages and telemetry could be disclosed.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1530",
+        "name": "Data from Cloud Storage"
+       },
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The application sends charger messages through the managed IoT Core and SQS services before storing them. A compromise or inappropriate account-side access at either managed component could expose those in-transit payloads independently of the S3 bucket's `BLOCK_ALL` public-access setting.",
+      "Potential Impact": "Charger messages could be disclosed outside the application's storage access path.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "A high volume of messages on `charger/+/messages` can fill the four-day SQS queue and drive repeated Lambda and Step Functions executions. The shown rules and trigger have no application-level per-charger rate limit.",
+      "Potential Impact": "Legitimate charger messages could be delayed while processing costs rise.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "A malformed SQS body can cause the workflow's required `$.chargerId`, `$.timestamp`, or `$.payload` lookups to fail. Repeated delivery can consume retries until the message reaches the DLQ after `maxReceiveCount: 5`.",
+      "Potential Impact": "Bad messages waste processing capacity and prevent those messages from being processed successfully.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The inline Node.js 18 trigger calls `require('aws-sdk')`, but no SDK dependency is packaged with its inline code. If that module is unavailable in the deployed runtime, every SQS invocation fails before `startExecution`, interrupting queue-to-workflow processing.",
+      "Potential Impact": "Queued charger messages would not reach Step Functions.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The workflow depends on responses from managed IoT Core, SQS, Step Functions, DynamoDB, and S3. An outage or withholding of messages by one of these services crosses a boundary the application cannot repair itself; for example, unavailable SQS delivery stops the trigger from starting executions.",
+      "Potential Impact": "Message ingestion, storage, or charger responses could be delayed or unavailable.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "A caller without administrative credentials can access the administrative `GET /chargers` method because it has no authorizer and the configured IP allowance is `0.0.0.0/0`. Its present Lambda returns only a hard-coded example, but the access boundary for this admin method is absent.",
+      "Potential Impact": "An unauthenticated caller gains access to an administrative operation.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "The auto-response, SQS-trigger, and list-chargers Lambdas all use `lambdaExecutionRole`. Grants made to individual functions therefore accumulate on that shared role, including telemetry read/write, SQS consumption, and workflow execution. Code execution in the list handler could exercise permissions beyond its stated read-only purpose.",
+      "Potential Impact": "A compromise of a lower-privilege-looking function could modify telemetry or trigger processing.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "If the public-facing OCPP handler is compromised, its task role permits read/write access to the whole telemetry table and data-lake bucket, plus IoT actions on `arn:aws:iot:...:*`. Those grants are broader than access to one charger's data or topics.",
+      "Potential Impact": "An attacker controlling one handler task could affect other chargers' records and messages.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "The Step Functions role can publish to `topic/*`, and the workflow forms a response topic from input `$.chargerId`. If an attacker can submit a message containing another charger's ID and `responsePayload`, workflow authority can be used to publish outside the submitter's intended scope.",
+      "Potential Impact": "An attacker-controlled message could produce an application-authorized response to another charger.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       },
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     }
+    ],
+    "improvement_suggestions": [
+     "Specify how physical chargers authenticate to the OCPP handler and IoT Core, and how each identity is restricted to its own topics and data.",
+     "Specify the intended administrator authentication and authorization model; an IP policy and CORS settings do not identify an administrator.",
+     "Provide the actual OCPP handler and production Lambda behavior, including validation of charger IDs, timestamps, message IDs, payloads, and response payloads.",
+     "Clarify which messages the managed IoT Core and SQS components retain or expose, who has account-side access to them, and what end-to-end integrity guarantees are required.",
+     "Describe expected message rates, size limits, retry and DLQ handling, and recovery objectives for managed-service outages.",
+     "Confirm the deployed CDK configuration and build result: the context reads `featureFlags:ENABLE_BACKUPS` and `featureFlags:ENABLE_DETAILED_MONITORING`, while `cdk.json` places those values under `featureFlags`; also verify the shown Step Functions event-source attachment and the Node.js trigger's SDK dependency.",
+     "Define who may access API Gateway, Lambda, and Step Functions logs, and whether full request or execution payload logging is appropriate for the confidential data."
+    ],
+    "files_analyzed": [],
+    "outcome": "completed",
+    "error_class": null
+   }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+   "kind": "quick",
+   "worker_model": "azure/gpt-6-sol",
+   "worker_provider": "OpenAI API",
+   "architect_model": null,
+   "architect_provider": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "tools_used": {
+    "list_references": 1,
+    "load_reference": 1
+   }
+  }
+ },
+ "run_manifest": {
+  "stride_gpt_version": "0.21.0",
+  "python_version": "3.12.3",
+  "started_at": "2026-11-27T18:43:50.257423Z",
+  "finished_at": "2026-11-27T18:44:22.685822Z",
+  "architect": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "worker": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "detected_app_type": "web",
+  "app_type_source": "default",
+  "target_path": "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/ev-charging-system/description.md",
+  "target_git_sha": null,
+  "config_hash": "bf095c7288c96b883de7d207b7b6de0f86dd71ea1039e4e9980b3f1a0f3f1fae",
+  "references_loaded": [
+   "mitre_enterprise"
+  ],
+  "run_summary": {
+   "status": "completed",
+   "subsystems_planned": null,
+   "subsystems_analyzed": null,
+   "subsystem_outcomes": {},
+   "synthesis_error_class": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "resumed_subsystems": [],
+   "rerun_subsystems": [],
+   "token_usage_total": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "cached_prompt_tokens": null,
+    "uncached_prompt_tokens": null
+   },
+   "token_usage_by_phase": {},
+   "token_usage_by_subsystem": {},
+   "synthesis_items_dropped": 0,
+   "synthesis_dropped": [],
+   "key_files_found": null,
+   "key_files_shown": null
+  },
+  "mode": "quick"
+ },
+ "scenario": "ev-charging-system",
+ "n_generated": 24,
+ "n_reference": 7,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.0,
+  "affected_components_recall": 0.25,
+  "cwe_recall": 0.0,
+  "mitre_recall": 0.2857142857142857,
+  "owasp_recall": 0.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 24,
+  "n_reference": 7,
+  "tp": 0,
+  "fp": 24,
+  "fn": 7,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007"
+  ],
+  "unmatched_generated": [
+   "T000",
+   "T001",
+   "T002",
+   "T003",
+   "T004",
+   "T005",
+   "T006",
+   "T007",
+   "T008",
+   "T009",
+   "T010",
+   "T011",
+   "T012",
+   "T013",
+   "T014",
+   "T015",
+   "T016",
+   "T017",
+   "T018",
+   "T019",
+   "T020",
+   "T021",
+   "T022",
+   "T023"
+  ]
+ }
+}

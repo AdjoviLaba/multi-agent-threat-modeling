@@ -1,0 +1,120 @@
+{
+ "n_scenarios": 10,
+ "errors": 5,
+ "finished": 10,
+ "steps": {
+  "mean": 9.9,
+  "stdev": 3.0805843601498726
+ },
+ "threat_level": {
+  "precision": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "recall": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "f1": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "redundancy": {
+   "mean": 0.0,
+   "stdev": 0.0
+  }
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": {
+   "mean": 0.475,
+   "stdev": 0.4802343178074637
+  },
+  "stride_false_positive": {
+   "mean": 0.06666666666666667,
+   "stdev": 0.11055415967851333
+  },
+  "affected_components_recall": {
+   "mean": 0.20761904761904762,
+   "stdev": 0.25286969747327726
+  },
+  "cwe_recall": {
+   "mean": 0.19,
+   "stdev": 0.21853407710730804
+  },
+  "mitre_recall": {
+   "mean": 0.17607142857142857,
+   "stdev": 0.18488861787684002
+  },
+  "owasp_recall": {
+   "mean": 0.44,
+   "stdev": 0.4454211490264018
+  }
+ },
+ "tokens": {
+  "input": 721379,
+  "output": 262107
+ },
+ "calls_total": 99,
+ "per_scenario": {
+  "aws-vdi-architecture": {
+   "n_generated": 16,
+   "n_reference": 8,
+   "n_steps": 6,
+   "finished": true
+  },
+  "contact-center-platform": {
+   "n_generated": 25,
+   "n_reference": 5,
+   "n_steps": 6,
+   "finished": true
+  },
+  "containerized-microservices": {
+   "n_generated": 0,
+   "n_reference": 7,
+   "n_steps": 9,
+   "finished": true
+  },
+  "crm-system": {
+   "n_generated": 0,
+   "n_reference": 8,
+   "n_steps": 7,
+   "finished": true
+  },
+  "eks-outposts": {
+   "n_generated": 12,
+   "n_reference": 6,
+   "n_steps": 9,
+   "finished": true
+  },
+  "ev-charging-system": {
+   "n_generated": 16,
+   "n_reference": 7,
+   "n_steps": 11,
+   "finished": true
+  },
+  "gaming-screenshot-processor": {
+   "n_generated": 17,
+   "n_reference": 7,
+   "n_steps": 13,
+   "finished": true
+  },
+  "serverless-event-driven-architecture": {
+   "n_generated": 0,
+   "n_reference": 5,
+   "n_steps": 14,
+   "finished": true
+  },
+  "social-media-backend": {
+   "n_generated": 0,
+   "n_reference": 6,
+   "n_steps": 9,
+   "finished": true
+  },
+  "unreal-engine-streaming": {
+   "n_generated": 0,
+   "n_reference": 5,
+   "n_steps": 15,
+   "finished": true
+  }
+ }
+}

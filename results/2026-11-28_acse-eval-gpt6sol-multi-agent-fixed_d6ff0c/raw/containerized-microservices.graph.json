@@ -1,0 +1,2080 @@
+{
+ "version": "06c53cad63dc",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "external-clients",
+   "name": "External API and website clients",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "API requests and responses",
+    "static assets"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: AppApiGateway is REGIONAL; AppDistribution has viewer-facing behaviors"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AGENT-PI-02",
+    "AWS-IAM-02",
+    "AWS-S3-02",
+    "CWE-77",
+    "CWE-20",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550"
+   ]
+  },
+  {
+   "id": "app-vpc",
+   "name": "AppVpc",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Public, private-with-egress, and isolated database subnets across up to three Availability Zones",
+    "One NAT gateway"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.Vpc(this, 'AppVpc', { maxAzs: 3, natGateways: 1, subnetConfiguration: [...] })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-RDS-01",
+    "AWS-SG-02",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "alb-sg",
+   "name": "AlbSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "Inbound TCP 80 and 443 from any IPv4 address",
+    "All outbound traffic allowed"
+   ],
+   "evidence": [
+    "cdk.ts: albSg.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(80), ...); corresponding rule for 443"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-EC2-01",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "ecs-sg",
+   "name": "EcsSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "Inbound TCP 8080 from AlbSg",
+    "All outbound traffic allowed"
+   ],
+   "evidence": [
+    "cdk.ts: ecsSg.addIngressRule(albSg, ec2.Port.tcp(8080), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-EC2-01",
+    "AWS-EKS-01",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "rds-sg",
+   "name": "RdsSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "Inbound TCP 5432 from EcsSg"
+   ],
+   "evidence": [
+    "cdk.ts: rdsSg.addIngressRule(ecsSg, ec2.Port.tcp(5432), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-EC2-01",
+    "AWS-RDS-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "shared-kms-key",
+   "name": "SharedKmsKey",
+   "type": "secret",
+   "aws_service": "AWS KMS",
+   "handles_data": [
+    "encryption key material"
+   ],
+   "security_config": [
+    "Key rotation enabled",
+    "Removal policy DESTROY",
+    "Decrypt granted to all three ECS task roles"
+   ],
+   "evidence": [
+    "cdk.ts: new kms.Key(this, 'SharedKmsKey', { enableKeyRotation: true, removalPolicy: cdk.RemovalPolicy.DESTROY, ... })",
+    "cdk.ts: kmsKey.grantDecrypt(taskDef.taskRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-KMS-01",
+    "AWS-DDB-02",
+    "AWS-S3-02",
+    "AWS-GEN-01",
+    "CWE-324",
+    "CWE-284",
+    "T1552",
+    "T1078.004",
+    "CWE-311",
+    "T1530"
+   ]
+  },
+  {
+   "id": "static-assets-bucket",
+   "name": "StaticAssetsBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "deployed website assets"
+   ],
+   "security_config": [
+    "Block all public access",
+    "S3-managed encryption",
+    "Read grant to CloudFrontOAI",
+    "Removal policy DESTROY; auto-delete objects"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'StaticAssetsBucket', { publicReadAccess: false, blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, encryption: s3.BucketEncryption.S3_MANAGED, ... })",
+    "cdk.ts: staticAssetsBucket.grantRead(oai)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-S3-02",
+    "AWS-S3-01",
+    "AWS-S3-04",
+    "AWS-S3-03",
+    "CWE-311",
+    "T1530",
+    "CWE-284",
+    "CWE-319",
+    "T1557",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "access-logs-bucket",
+   "name": "AccessLogsBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "CloudFront access logs"
+   ],
+   "security_config": [
+    "Block all public access",
+    "S3-managed encryption",
+    "Removal policy RETAIN",
+    "Lifecycle expiration configured from logRetentionDays"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'AccessLogsBucket', { blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, encryption: s3.BucketEncryption.S3_MANAGED, lifecycleRules: [...] })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-284",
+    "T1530",
+    "CWE-311",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "deploy-website",
+   "name": "DeployWebsite",
+   "type": "compute",
+   "aws_service": "AWS CDK S3 BucketDeployment",
+   "handles_data": [
+    "placeholder-assets website content"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: new s3_deployment.BucketDeployment(this, 'DeployWebsite', { sources: [s3_deployment.Source.asset('./placeholder-assets')], destinationBucket: staticAssetsBucket })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-S3-02",
+    "AWS-S3-01",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-311",
+    "T1530",
+    "CWE-284",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "db-secret",
+   "name": "DBCredentialsSecret",
+   "type": "secret",
+   "aws_service": "AWS Secrets Manager",
+   "handles_data": [
+    "database username",
+    "generated database password"
+   ],
+   "security_config": [
+    "Encrypted with SharedKmsKey",
+    "Generated 16-character password",
+    "Read granted to all three ECS task roles",
+    "Removal policy DESTROY"
+   ],
+   "evidence": [
+    "cdk.ts: new secretsmanager.Secret(this, 'DBCredentialsSecret', { generateSecretString: { ... passwordLength: 16 }, encryptionKey: kmsKey })",
+    "cdk.ts: dbCredentialsSecret.grantRead(taskDef.taskRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-02",
+    "AWS-SECRETS-01",
+    "AGENT-DEPUTY-01",
+    "AWS-KMS-01",
+    "CWE-311",
+    "CWE-798",
+    "T1552",
+    "T1078",
+    "CWE-522",
+    "T1552.001"
+   ]
+  },
+  {
+   "id": "app-database",
+   "name": "AppDatabase",
+   "type": "database",
+   "aws_service": "Amazon RDS for PostgreSQL",
+   "handles_data": [
+    "application database records"
+   ],
+   "security_config": [
+    "PostgreSQL 15",
+    "Isolated subnets",
+    "RdsSg",
+    "Credentials sourced from DBCredentialsSecret",
+    "Storage encrypted with SharedKmsKey",
+    "Seven-day backup retention",
+    "PostgreSQL CloudWatch log exports"
+   ],
+   "evidence": [
+    "cdk.ts: new rds.DatabaseInstance(this, 'AppDatabase', { vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED }, credentials: rds.Credentials.fromSecret(dbCredentialsSecret), storageEncrypted: true, encryptionKey: kmsKey, backupRetention: cdk.Duration.days(7), cloudwatchLogsExports: ['postgresql'], ... })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-02",
+    "AWS-RDS-03",
+    "AWS-RDS-01",
+    "AWS-KMS-01",
+    "CWE-311",
+    "CWE-798",
+    "T1552",
+    "T1078",
+    "CWE-693",
+    "T1485"
+   ]
+  },
+  {
+   "id": "api-repo",
+   "name": "ApiServiceRepo",
+   "type": "storage",
+   "aws_service": "Amazon ECR",
+   "handles_data": [
+    "API service container images"
+   ],
+   "security_config": [
+    "Image scanning on push"
+   ],
+   "evidence": [
+    "cdk.ts: new ecr.Repository(this, 'ApiServiceRepo', { imageScanOnPush: true, ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-WS-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "auth-repo",
+   "name": "AuthServiceRepo",
+   "type": "storage",
+   "aws_service": "Amazon ECR",
+   "handles_data": [
+    "Auth service container images"
+   ],
+   "security_config": [
+    "Image scanning on push"
+   ],
+   "evidence": [
+    "cdk.ts: new ecr.Repository(this, 'AuthServiceRepo', { imageScanOnPush: true, ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-WS-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "data-repo",
+   "name": "DataServiceRepo",
+   "type": "storage",
+   "aws_service": "Amazon ECR",
+   "handles_data": [
+    "Data service container images"
+   ],
+   "security_config": [
+    "Image scanning on push"
+   ],
+   "evidence": [
+    "cdk.ts: new ecr.Repository(this, 'DataServiceRepo', { imageScanOnPush: true, ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-WS-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "app-cluster",
+   "name": "AppCluster",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [],
+   "security_config": [
+    "Associated with AppVpc"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs.Cluster(this, 'AppCluster', { vpc })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "api-task-role",
+   "name": "ApiServiceTaskRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to read database credentials and use application resources"
+   ],
+   "security_config": [
+    "Trusts ecs-tasks.amazonaws.com",
+    "KMS decrypt, secret read, ECR pull, SQS send, SNS publish, and EventBridge put-events grants",
+    "AWSXRayDaemonWriteAccess when X-Ray is enabled"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('ApiService', ...)",
+    "cdk.ts: taskRole: new iam.Role(this, `${serviceName}TaskRole`, { assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com') })",
+    "cdk.ts: resource grants in createFargateService and service loop"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-RDS-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "auth-task-role",
+   "name": "AuthServiceTaskRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to read database credentials and use application resources"
+   ],
+   "security_config": [
+    "Trusts ecs-tasks.amazonaws.com",
+    "KMS decrypt, secret read, ECR pull, SQS send, SNS publish, and EventBridge put-events grants",
+    "AWSXRayDaemonWriteAccess when X-Ray is enabled"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('AuthService', ...)",
+    "cdk.ts: taskRole definition and resource grants"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-RDS-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "data-task-role",
+   "name": "DataServiceTaskRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to read database credentials and use application resources"
+   ],
+   "security_config": [
+    "Trusts ecs-tasks.amazonaws.com",
+    "KMS decrypt, secret read, ECR pull, SQS send, SNS publish, and EventBridge put-events grants",
+    "AWSXRayDaemonWriteAccess when X-Ray is enabled"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('DataService', ...)",
+    "cdk.ts: taskRole definition and resource grants"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-RDS-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "api-task-def",
+   "name": "ApiServiceTaskDef",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [
+    "API requests and responses",
+    "injected database password"
+   ],
+   "security_config": [
+    "Uses ApiServiceTaskRole",
+    "Injects DB_PASSWORD from Secrets Manager",
+    "Sets DB_SECRET_ARN and KMS_KEY_ARN environment variables",
+    "Adds X-Ray daemon sidecar when enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs.FargateTaskDefinition(this, `${serviceName}TaskDef`, ...)",
+    "cdk.ts: addContainer(... secrets: { DB_PASSWORD: ecs.Secret.fromSecretsManager(dbCredentialsSecret, 'password') })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-RDS-02",
+    "AWS-EKS-01",
+    "AWS-IAM-02",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-311",
+    "T1552",
+    "T1078"
+   ]
+  },
+  {
+   "id": "auth-task-def",
+   "name": "AuthServiceTaskDef",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [
+    "Auth service requests and responses",
+    "injected database password"
+   ],
+   "security_config": [
+    "Uses AuthServiceTaskRole",
+    "Injects DB_PASSWORD from Secrets Manager",
+    "Sets DB_SECRET_ARN and KMS_KEY_ARN environment variables",
+    "Adds X-Ray daemon sidecar when enabled"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('AuthService', ...); FargateTaskDefinition and addContainer inside helper"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-RDS-02",
+    "AWS-EKS-01",
+    "AWS-IAM-02",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-311",
+    "T1552",
+    "T1078"
+   ]
+  },
+  {
+   "id": "data-task-def",
+   "name": "DataServiceTaskDef",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [
+    "Data service requests and responses",
+    "injected database password"
+   ],
+   "security_config": [
+    "Uses DataServiceTaskRole",
+    "Injects DB_PASSWORD from Secrets Manager",
+    "Sets DB_SECRET_ARN and KMS_KEY_ARN environment variables",
+    "Adds X-Ray daemon sidecar when enabled"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('DataService', ...); FargateTaskDefinition and addContainer inside helper"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-RDS-02",
+    "AWS-EKS-01",
+    "AWS-IAM-02",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-311",
+    "T1552",
+    "T1078"
+   ]
+  },
+  {
+   "id": "api-service",
+   "name": "ApiServiceService",
+   "type": "compute",
+   "aws_service": "Amazon ECS Fargate",
+   "handles_data": [
+    "proxied API requests and responses",
+    "database credentials"
+   ],
+   "security_config": [
+    "Uses EcsSg",
+    "One desired task",
+    "Container port 8080",
+    "Image tag latest",
+    "Health check /health"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('ApiService', apiServiceRepo, 8080, ...)",
+    "cdk.ts: new ecs_patterns.ApplicationLoadBalancedFargateService(... securityGroups: [ecsSg], desiredCount: 1, ...); configureHealthCheck({ path: '/health' })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-RDS-02",
+    "AWS-GEN-01",
+    "AWS-SG-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "auth-service",
+   "name": "AuthServiceService",
+   "type": "compute",
+   "aws_service": "Amazon ECS Fargate",
+   "handles_data": [
+    "Auth service requests and responses",
+    "database credentials"
+   ],
+   "security_config": [
+    "Uses EcsSg",
+    "One desired task",
+    "Container port 8080",
+    "Image tag latest",
+    "Health check /health"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('AuthService', authServiceRepo, 8080, ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-RDS-02",
+    "AWS-GEN-01",
+    "AWS-SG-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "data-service",
+   "name": "DataServiceService",
+   "type": "compute",
+   "aws_service": "Amazon ECS Fargate",
+   "handles_data": [
+    "Data service requests and responses",
+    "database credentials"
+   ],
+   "security_config": [
+    "Uses EcsSg",
+    "One desired task",
+    "Container port 8080",
+    "Image tag latest",
+    "Health check /health"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('DataService', dataServiceRepo, 8080, ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-RDS-02",
+    "AWS-GEN-01",
+    "AWS-SG-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "api-alb",
+   "name": "ApiServiceService load balancer",
+   "type": "network",
+   "aws_service": "Application Load Balancer",
+   "handles_data": [
+    "API requests and responses"
+   ],
+   "security_config": [
+    "Created as an internal load balancer",
+    "AlbSg added",
+    "HTTP target protocol"
+   ],
+   "evidence": [
+    "cdk.ts: ApplicationLoadBalancedFargateService(... publicLoadBalancer: false, targetProtocol: elbv2.ApplicationProtocol.HTTP ...)",
+    "cdk.ts: const alb = apiService.loadBalancer; alb.addSecurityGroup(albSg)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550"
+   ]
+  },
+  {
+   "id": "auth-alb",
+   "name": "AuthServiceService load balancer",
+   "type": "network",
+   "aws_service": "Application Load Balancer",
+   "handles_data": [
+    "Auth service requests and responses"
+   ],
+   "security_config": [
+    "Created as an internal load balancer",
+    "HTTP target protocol"
+   ],
+   "evidence": [
+    "cdk.ts: each createFargateService invocation constructs its own ApplicationLoadBalancedFargateService with publicLoadBalancer: false"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550"
+   ]
+  },
+  {
+   "id": "data-alb",
+   "name": "DataServiceService load balancer",
+   "type": "network",
+   "aws_service": "Application Load Balancer",
+   "handles_data": [
+    "Data service requests and responses"
+   ],
+   "security_config": [
+    "Created as an internal load balancer",
+    "HTTP target protocol"
+   ],
+   "evidence": [
+    "cdk.ts: each createFargateService invocation constructs its own ApplicationLoadBalancedFargateService with publicLoadBalancer: false"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550"
+   ]
+  },
+  {
+   "id": "default-log-group",
+   "name": "DefaultLogGroup",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [],
+   "security_config": [
+    "Retention set from logRetentionDays",
+    "Removal policy DESTROY"
+   ],
+   "evidence": [
+    "cdk.ts: new logs.LogGroup(this, 'DefaultLogGroup', ...); no producer is attached to this log group"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-GEN-01",
+    "AGENT-LEAK-01",
+    "AWS-IAM-01",
+    "CWE-778",
+    "T1685",
+    "CWE-693",
+    "T1485",
+    "CWE-200",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "api-log-group",
+   "name": "ApiServiceLogGroup",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "API container logs"
+   ],
+   "security_config": [
+    "Retention set from logRetentionDays"
+   ],
+   "evidence": [
+    "cdk.ts: AwsLogDriver creates `${serviceName}LogGroup` for each service"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AGENT-LEAK-01",
+    "AWS-EKS-01",
+    "AWS-RDS-03",
+    "CWE-778",
+    "T1685",
+    "CWE-200",
+    "CWE-250",
+    "CWE-284",
+    "T1610"
+   ]
+  },
+  {
+   "id": "auth-log-group",
+   "name": "AuthServiceLogGroup",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "Auth container logs"
+   ],
+   "security_config": [
+    "Retention set from logRetentionDays"
+   ],
+   "evidence": [
+    "cdk.ts: AwsLogDriver creates `${serviceName}LogGroup` for each service"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AGENT-LEAK-01",
+    "AWS-EKS-01",
+    "AWS-RDS-03",
+    "CWE-778",
+    "T1685",
+    "CWE-200",
+    "CWE-250",
+    "CWE-284",
+    "T1610"
+   ]
+  },
+  {
+   "id": "data-log-group",
+   "name": "DataServiceLogGroup",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "Data container logs"
+   ],
+   "security_config": [
+    "Retention set from logRetentionDays"
+   ],
+   "evidence": [
+    "cdk.ts: AwsLogDriver creates `${serviceName}LogGroup` for each service"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AGENT-LEAK-01",
+    "AWS-EKS-01",
+    "AWS-RDS-03",
+    "CWE-778",
+    "T1685",
+    "CWE-200",
+    "CWE-250",
+    "CWE-284",
+    "T1610"
+   ]
+  },
+  {
+   "id": "order-queue",
+   "name": "OrderQueue",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "order messages"
+   ],
+   "security_config": [
+    "FIFO",
+    "Content-based deduplication",
+    "SQS KMS-managed encryption",
+    "Send-message grants to three task roles"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'OrderQueue', { fifo: true, contentBasedDeduplication: true, encryption: sqs.QueueEncryption.KMS_MANAGED })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-DDB-02",
+    "AWS-S3-02",
+    "AGENT-DEPUTY-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "T1530",
+    "CWE-441"
+   ]
+  },
+  {
+   "id": "notifications-topic",
+   "name": "NotificationsTopic",
+   "type": "queue",
+   "aws_service": "Amazon SNS",
+   "handles_data": [
+    "notification messages"
+   ],
+   "security_config": [
+    "Encrypted with SharedKmsKey",
+    "Publish grants to three task roles"
+   ],
+   "evidence": [
+    "cdk.ts: new sns.Topic(this, 'NotificationsTopic', { masterKey: kmsKey })",
+    "cdk.ts: notificationsTopic.grantPublish(taskRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-KMS-01",
+    "AGENT-DEPUTY-01",
+    "AWS-DDB-02",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-324",
+    "T1552"
+   ]
+  },
+  {
+   "id": "app-event-bus",
+   "name": "AppEventBus",
+   "type": "queue",
+   "aws_service": "Amazon EventBridge",
+   "handles_data": [
+    "application events"
+   ],
+   "security_config": [
+    "Put-events grants to three task roles"
+   ],
+   "evidence": [
+    "cdk.ts: new events.EventBus(this, 'AppEventBus', ...)",
+    "cdk.ts: eventBus.grantPutEventsTo(taskRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-STEP-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "api-gateway",
+   "name": "AppApiGateway",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "external API requests and responses",
+    "request and response trace data"
+   ],
+   "security_config": [
+    "Regional REST API with prod stage",
+    "ANY proxy method",
+    "CORS permits all origins and methods",
+    "INFO method logging, data tracing, access logging",
+    "X-Ray tracing enabled from context",
+    "CloudWatch role enabled",
+    "No authorizer or API key requirement specified"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.RestApi(this, 'AppApiGateway', { deployOptions: { stageName: 'prod', loggingLevel: INFO, dataTraceEnabled: true, ... }, endpointConfiguration: { types: [REGIONAL] }, defaultCorsPreflightOptions: { allowOrigins: Cors.ALL_ORIGINS, allowMethods: Cors.ALL_METHODS }, cloudWatchRole: true })",
+    "cdk.ts: apiGateway.root.addProxy({ defaultIntegration: albIntegration, anyMethod: true })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-IAM-02",
+    "CWE-778",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078"
+   ]
+  },
+  {
+   "id": "api-vpc-link",
+   "name": "ApiVpcLink",
+   "type": "network",
+   "aws_service": "Amazon API Gateway VPC Link",
+   "handles_data": [
+    "proxied API requests and responses"
+   ],
+   "security_config": [
+    "Configured with the API service's internal ALB as target"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.VpcLink(this, 'ApiVpcLink', { targets: [alb], ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "api-access-logs",
+   "name": "ApiGatewayAccessLogs",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "API Gateway access log fields"
+   ],
+   "security_config": [
+    "Retention set from logRetentionDays",
+    "JSON format with standard fields"
+   ],
+   "evidence": [
+    "cdk.ts: accessLogDestination: new apigateway.LogGroupLogDestination(new logs.LogGroup(this, 'ApiGatewayAccessLogs', ...)); accessLogFormat: ...jsonWithStandardFields()"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "CWE-778",
+    "T1685",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190"
+   ]
+  },
+  {
+   "id": "hosted-zone",
+   "name": "HostedZone",
+   "type": "network",
+   "aws_service": "Amazon Route 53",
+   "handles_data": [
+    "DNS records for example.com"
+   ],
+   "security_config": [
+    "Existing hosted zone looked up by domain name"
+   ],
+   "evidence": [
+    "cdk.ts: route53.HostedZone.fromLookup(this, 'HostedZone', { domainName: props.domainName })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-DS-01",
+    "AWS-RDS-01",
+    "AWS-RDS-02",
+    "AWS-RDS-03",
+    "CWE-287",
+    "CWE-319",
+    "T1078.002",
+    "T1558",
+    "CWE-284",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "api-certificate",
+   "name": "ApiCertificate",
+   "type": "identity",
+   "aws_service": "AWS Certificate Manager",
+   "handles_data": [
+    "TLS certificate for api.example.com"
+   ],
+   "security_config": [
+    "DNS validation through HostedZone"
+   ],
+   "evidence": [
+    "cdk.ts: new cdk.aws_certificatemanager.Certificate(this, 'ApiCertificate', { domainName: `${props.subdomain}.${props.domainName}`, validation: ...fromDns(zone) })"
+   ],
+   "asset_value": "medium",
+   "knowledge": []
+  },
+  {
+   "id": "api-custom-domain",
+   "name": "ApiCustomDomain",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "custom-domain API requests"
+   ],
+   "security_config": [
+    "Regional endpoint",
+    "TLS 1.2 security policy",
+    "v1 base-path mapping to AppApiGateway"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.DomainName(this, 'ApiCustomDomain', { endpointType: REGIONAL, securityPolicy: TLS_1_2, certificate }); customDomain.addBasePathMapping(apiGateway, { basePath: 'v1' })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "AWS-DS-01",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-770",
+    "CWE-400"
+   ]
+  },
+  {
+   "id": "cloudfront-oai",
+   "name": "CloudFrontOAI",
+   "type": "identity",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "authorization for reading static assets"
+   ],
+   "security_config": [
+    "Granted read access to StaticAssetsBucket"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.OriginAccessIdentity(this, 'CloudFrontOAI'); staticAssetsBucket.grantRead(oai)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-S3-02",
+    "AWS-APIGW-01",
+    "AWS-S3-01",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-311",
+    "T1530"
+   ]
+  },
+  {
+   "id": "app-distribution",
+   "name": "AppDistribution",
+   "type": "network",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "viewer API requests and responses",
+    "static assets"
+   ],
+   "security_config": [
+    "Redirect viewers to HTTPS",
+    "Minimum viewer TLS 1.2_2021",
+    "All methods for API behavior; GET and HEAD for /static/*",
+    "API caching disabled",
+    "Access logging enabled to AccessLogsBucket"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.Distribution(this, 'AppDistribution', { defaultBehavior: { origin: new RestApiOrigin(apiGateway, ...), viewerProtocolPolicy: REDIRECT_TO_HTTPS, ... }, additionalBehaviors: { '/static/*': ... }, enableLogging: true, logBucket: accessLogsBucket, minimumProtocolVersion: TLS_V1_2_2021 })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-APIGW-03",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-778",
+    "T1685.002"
+   ]
+  },
+  {
+   "id": "api-alias-record",
+   "name": "ApiAliasRecord",
+   "type": "network",
+   "aws_service": "Amazon Route 53",
+   "handles_data": [
+    "DNS alias for api.example.com"
+   ],
+   "security_config": [
+    "Alias target is AppDistribution"
+   ],
+   "evidence": [
+    "cdk.ts: new route53.ARecord(this, 'ApiAliasRecord', { recordName: props.subdomain, target: ...CloudFrontTarget(distribution) })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-CF-01",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498"
+   ]
+  },
+  {
+   "id": "web-acl",
+   "name": "WebACL",
+   "type": "network",
+   "aws_service": "AWS WAF",
+   "handles_data": [
+    "sampled web requests",
+    "WAF metrics"
+   ],
+   "security_config": [
+    "CLOUDFRONT scope",
+    "Default allow",
+    "AWSManagedRulesCommonRuleSet",
+    "Metrics and sampled requests enabled",
+    "Association attempted by assigning distribution.props.webAclId after distribution construction"
+   ],
+   "evidence": [
+    "cdk.ts: new wafv2.CfnWebACL(this, 'WebACL', { scope: 'CLOUDFRONT', defaultAction: { allow: {} }, rules: [AWSManagedRulesCommonRuleSet], ... })",
+    "cdk.ts: distribution.props.webAclId = webAcl.attrArn"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AGENT-PI-02",
+    "AWS-APIGW-02",
+    "AWS-CW-01",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-77",
+    "CWE-20"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "external-clients",
+   "target": "app-distribution",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Viewer API and static-content requests",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: AppDistribution viewerProtocolPolicy: REDIRECT_TO_HTTPS"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "external-clients",
+   "target": "api-gateway",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Requests to the regional API endpoint",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: REGIONAL RestApi; apiGateway.root.addProxy({ anyMethod: true }); no authorizer configured"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "external-clients",
+   "target": "api-alias-record",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "DNS lookup for the API subdomain",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ApiAliasRecord targets AppDistribution"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "api-alias-record",
+   "target": "app-distribution",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "DNS alias target",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: CloudFrontTarget(distribution)"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "app-distribution",
+   "target": "api-gateway",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "API-origin requests and responses",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: defaultBehavior.origin: new cloudfront_origins.RestApiOrigin(apiGateway, { originPath: '/prod', customHeaders: { 'X-CF-Source': 'CloudFront' } })"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "app-distribution",
+   "target": "static-assets-bucket",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Reads /static/* assets through S3 origin",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: '/static/*' origin: new S3Origin(staticAssetsBucket, { originAccessIdentity: oai })"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "cloudfront-oai",
+   "target": "static-assets-bucket",
+   "type": "trusts",
+   "protocol": "SDK",
+   "data": "S3 read grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: staticAssetsBucket.grantRead(oai)"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "deploy-website",
+   "target": "static-assets-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Deployment of ./placeholder-assets",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: BucketDeployment sources asset('./placeholder-assets'), destinationBucket: staticAssetsBucket"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "app-distribution",
+   "target": "access-logs-bucket",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "CloudFront access logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: logBucket: accessLogsBucket, logFilePrefix: 'cloudfront-logs/', enableLogging: true"
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "api-gateway",
+   "target": "api-access-logs",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "API access logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: deployOptions.accessLogDestination: LogGroupLogDestination(ApiGatewayAccessLogs)"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "api-gateway",
+   "target": "api-vpc-link",
+   "type": "invokes",
+   "protocol": "other",
+   "data": "ANY-method HTTP_PROXY integration requests",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: IntegrationType.HTTP_PROXY; connectionType: VPC_LINK; uri: `http://${alb.loadBalancerDnsName}/{proxy}`"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "api-vpc-link",
+   "target": "api-alb",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Intended HTTP proxy traffic; target configuration may not be deployable",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ApiVpcLink targets: [alb]; integration URI starts with http://"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "api-alb",
+   "target": "api-service",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "HTTP traffic on container port 8080",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: targetProtocol: ApplicationProtocol.HTTP; portMappings: [{ containerPort: port }]; ApiService uses port 8080"
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "auth-alb",
+   "target": "auth-service",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "HTTP traffic on container port 8080",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ApplicationLoadBalancedFargateService created for AuthService with HTTP target protocol"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "data-alb",
+   "target": "data-service",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "HTTP traffic on container port 8080",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ApplicationLoadBalancedFargateService created for DataService with HTTP target protocol"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "api-service",
+   "target": "api-task-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "ECS task-role permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ApiService taskDefinition.taskRole; role trusts ecs-tasks.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "auth-service",
+   "target": "auth-task-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "ECS task-role permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: AuthService taskDefinition.taskRole; role trusts ecs-tasks.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "data-service",
+   "target": "data-task-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "ECS task-role permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: DataService taskDefinition.taskRole; role trusts ecs-tasks.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "api-task-role",
+   "target": "db-secret",
+   "type": "reads_secret",
+   "protocol": "SDK",
+   "data": "Database credentials; Secrets Manager read grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: dbCredentialsSecret.grantRead(taskDef.taskRole); DB_PASSWORD injected from secret"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "auth-task-role",
+   "target": "db-secret",
+   "type": "reads_secret",
+   "protocol": "SDK",
+   "data": "Database credentials; Secrets Manager read grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: dbCredentialsSecret.grantRead(taskDef.taskRole); DB_PASSWORD injected from secret"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "data-task-role",
+   "target": "db-secret",
+   "type": "reads_secret",
+   "protocol": "SDK",
+   "data": "Database credentials; Secrets Manager read grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: dbCredentialsSecret.grantRead(taskDef.taskRole); DB_PASSWORD injected from secret"
+   ]
+  },
+  {
+   "id": "e22",
+   "source": "app-database",
+   "target": "db-secret",
+   "type": "reads_secret",
+   "protocol": "SDK",
+   "data": "Database credentials used for instance configuration",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: credentials: rds.Credentials.fromSecret(dbCredentialsSecret)"
+   ]
+  },
+  {
+   "id": "e23",
+   "source": "api-task-role",
+   "target": "shared-kms-key",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "KMS decrypt grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: kmsKey.grantDecrypt(taskDef.taskRole)"
+   ]
+  },
+  {
+   "id": "e24",
+   "source": "auth-task-role",
+   "target": "shared-kms-key",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "KMS decrypt grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: kmsKey.grantDecrypt(taskDef.taskRole)"
+   ]
+  },
+  {
+   "id": "e25",
+   "source": "data-task-role",
+   "target": "shared-kms-key",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "KMS decrypt grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: kmsKey.grantDecrypt(taskDef.taskRole)"
+   ]
+  },
+  {
+   "id": "e26",
+   "source": "api-service",
+   "target": "app-database",
+   "type": "data_flow",
+   "protocol": "SQL",
+   "data": "Potential PostgreSQL traffic permitted from EcsSg; application use not shown",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: rdsSg allows EcsSg TCP 5432; API task receives database password"
+   ]
+  },
+  {
+   "id": "e27",
+   "source": "auth-service",
+   "target": "app-database",
+   "type": "data_flow",
+   "protocol": "SQL",
+   "data": "Potential PostgreSQL traffic permitted from EcsSg; application use not shown",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: rdsSg allows EcsSg TCP 5432; Auth task receives database password"
+   ]
+  },
+  {
+   "id": "e28",
+   "source": "data-service",
+   "target": "app-database",
+   "type": "data_flow",
+   "protocol": "SQL",
+   "data": "Potential PostgreSQL traffic permitted from EcsSg; application use not shown",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: rdsSg allows EcsSg TCP 5432; Data task receives database password"
+   ]
+  },
+  {
+   "id": "e29",
+   "source": "api-task-role",
+   "target": "api-repo",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "ECR image-pull grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ecrRepo.grantPull(taskDef.taskRole)"
+   ]
+  },
+  {
+   "id": "e30",
+   "source": "auth-task-role",
+   "target": "auth-repo",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "ECR image-pull grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ecrRepo.grantPull(taskDef.taskRole)"
+   ]
+  },
+  {
+   "id": "e31",
+   "source": "data-task-role",
+   "target": "data-repo",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "ECR image-pull grant",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ecrRepo.grantPull(taskDef.taskRole)"
+   ]
+  },
+  {
+   "id": "e32",
+   "source": "api-service",
+   "target": "api-log-group",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "API container logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ApiService container logging: new ecs.AwsLogDriver({ logGroup: ApiServiceLogGroup, ... })"
+   ]
+  },
+  {
+   "id": "e33",
+   "source": "auth-service",
+   "target": "auth-log-group",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Auth container logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: AuthService container uses AwsLogDriver and AuthServiceLogGroup"
+   ]
+  },
+  {
+   "id": "e34",
+   "source": "data-service",
+   "target": "data-log-group",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Data container logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: DataService container uses AwsLogDriver and DataServiceLogGroup"
+   ]
+  },
+  {
+   "id": "e35",
+   "source": "api-service",
+   "target": "order-queue",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to send order messages; actual sends not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: orderQueue.grantSendMessages(apiService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e36",
+   "source": "auth-service",
+   "target": "order-queue",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to send order messages; actual sends not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: orderQueue.grantSendMessages(authService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e37",
+   "source": "data-service",
+   "target": "order-queue",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to send order messages; actual sends not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: orderQueue.grantSendMessages(dataService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e38",
+   "source": "api-service",
+   "target": "notifications-topic",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to publish notifications; actual publishes not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: notificationsTopic.grantPublish(apiService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e39",
+   "source": "auth-service",
+   "target": "notifications-topic",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to publish notifications; actual publishes not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: notificationsTopic.grantPublish(authService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e40",
+   "source": "data-service",
+   "target": "notifications-topic",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to publish notifications; actual publishes not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: notificationsTopic.grantPublish(dataService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e41",
+   "source": "api-service",
+   "target": "app-event-bus",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to put application events; actual puts not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: eventBus.grantPutEventsTo(apiService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e42",
+   "source": "auth-service",
+   "target": "app-event-bus",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to put application events; actual puts not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: eventBus.grantPutEventsTo(authService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e43",
+   "source": "data-service",
+   "target": "app-event-bus",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Permission to put application events; actual puts not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: eventBus.grantPutEventsTo(dataService.taskDefinition.taskRole) via service loop"
+   ]
+  },
+  {
+   "id": "e44",
+   "source": "api-custom-domain",
+   "target": "api-gateway",
+   "type": "invokes",
+   "protocol": "HTTPS",
+   "data": "v1 base-path mapping",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: customDomain.addBasePathMapping(apiGateway, { basePath: 'v1' })"
+   ]
+  },
+  {
+   "id": "e45",
+   "source": "web-acl",
+   "target": "app-distribution",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Attempted Web ACL association; effective attachment is unverified",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: distribution.props.webAclId = webAcl.attrArn, after Distribution construction"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "Internet-facing clients",
+   "nodes": [
+    "external-clients"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Public AWS endpoints and CDN",
+   "nodes": [
+    "app-distribution",
+    "api-gateway",
+    "api-custom-domain",
+    "api-alias-record",
+    "hosted-zone",
+    "api-certificate",
+    "web-acl"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Application VPC",
+   "nodes": [
+    "app-vpc",
+    "alb-sg",
+    "ecs-sg",
+    "rds-sg",
+    "api-vpc-link",
+    "api-alb",
+    "auth-alb",
+    "data-alb",
+    "app-cluster",
+    "api-service",
+    "auth-service",
+    "data-service",
+    "api-task-def",
+    "auth-task-def",
+    "data-task-def",
+    "app-database"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "Account-managed data, identities, and telemetry",
+   "nodes": [
+    "shared-kms-key",
+    "static-assets-bucket",
+    "access-logs-bucket",
+    "deploy-website",
+    "db-secret",
+    "api-repo",
+    "auth-repo",
+    "data-repo",
+    "api-task-role",
+    "auth-task-role",
+    "data-task-role",
+    "default-log-group",
+    "api-log-group",
+    "auth-log-group",
+    "data-log-group",
+    "order-queue",
+    "notifications-topic",
+    "app-event-bus",
+    "api-access-logs",
+    "cloudfront-oai"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "app-distribution",
+  "api-gateway",
+  "api-custom-domain",
+  "api-alias-record"
+ ],
+ "existing_controls": [
+  {
+   "control": "S3 public-access blocking and S3-managed encryption",
+   "nodes": [
+    "static-assets-bucket",
+    "access-logs-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: both buckets set blockPublicAccess: BLOCK_ALL and encryption: S3_MANAGED"
+   ]
+  },
+  {
+   "control": "CloudFront OAI restricted static-asset read grant",
+   "nodes": [
+    "cloudfront-oai",
+    "static-assets-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: staticAssetsBucket.grantRead(oai); S3Origin configured with originAccessIdentity: oai"
+   ]
+  },
+  {
+   "control": "Subnet placement and security-group ingress rules",
+   "nodes": [
+    "app-vpc",
+    "alb-sg",
+    "ecs-sg",
+    "rds-sg",
+    "app-database"
+   ],
+   "evidence": [
+    "cdk.ts: public/private-app/private-db subnetConfiguration; ECS ingress from AlbSg on 8080; RDS ingress from EcsSg on 5432"
+   ]
+  },
+  {
+   "control": "KMS encryption and key rotation",
+   "nodes": [
+    "shared-kms-key",
+    "db-secret",
+    "app-database",
+    "notifications-topic",
+    "order-queue"
+   ],
+   "evidence": [
+    "cdk.ts: SharedKmsKey.enableKeyRotation: true; secret encryptionKey, RDS storageEncrypted/encryptionKey, SNS masterKey; SQS KMS_MANAGED encryption"
+   ]
+  },
+  {
+   "control": "IAM grants for task access to secrets, key, image repositories, and messaging resources",
+   "nodes": [
+    "api-task-role",
+    "auth-task-role",
+    "data-task-role"
+   ],
+   "evidence": [
+    "cdk.ts: grantDecrypt, grantRead, grantPull, grantSendMessages, grantPublish, grantPutEventsTo"
+   ]
+  },
+  {
+   "control": "HTTPS viewer policy and configured TLS minimums",
+   "nodes": [
+    "app-distribution",
+    "api-custom-domain"
+   ],
+   "evidence": [
+    "cdk.ts: viewerProtocolPolicy: REDIRECT_TO_HTTPS; minimumProtocolVersion: TLS_V1_2_2021; ApiCustomDomain securityPolicy: TLS_1_2"
+   ]
+  },
+  {
+   "control": "API, container, and CloudFront logging",
+   "nodes": [
+    "api-gateway",
+    "api-access-logs",
+    "api-log-group",
+    "auth-log-group",
+    "data-log-group",
+    "app-distribution",
+    "access-logs-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: API Gateway loggingLevel INFO, dataTraceEnabled and accessLogDestination; ECS AwsLogDriver; CloudFront enableLogging: true"
+   ]
+  },
+  {
+   "control": "ECR image scanning on push",
+   "nodes": [
+    "api-repo",
+    "auth-repo",
+    "data-repo"
+   ],
+   "evidence": [
+    "cdk.ts: each ECR Repository sets imageScanOnPush: true"
+   ]
+  },
+  {
+   "control": "Configured WAF managed rule set and request sampling; effective distribution attachment unverified",
+   "nodes": [
+    "web-acl"
+   ],
+   "evidence": [
+    "cdk.ts: WebACL AWSManagedRulesCommonRuleSet and visibilityConfig; association attempted through distribution.props.webAclId assignment"
+   ]
+  },
+  {
+   "control": "Conditional X-Ray tracing and ECS daemon",
+   "nodes": [
+    "api-gateway",
+    "api-task-def",
+    "auth-task-def",
+    "data-task-def"
+   ],
+   "evidence": [
+    "cdk.json: enableXRay: true; cdk.ts: tracingEnabled: props.enableXRay; taskDef.addXRayDaemonContainer() when enabled"
+   ]
+  }
+ ],
+ "assumptions": [
+  "cdk.json context enables the domain, CloudFront, WAF, and X-Ray branches. The stack is configured for account 123456789012 and region us-west-2.",
+  "The three ApplicationLoadBalancedFargateService calls each create a separate internal ALB. Only the API service's ALB is referenced by ApiVpcLink; no API-to-Auth or API-to-Data call is implemented in the supplied code.",
+  "A REST API Gateway VpcLink normally targets a Network Load Balancer, whereas this code supplies an Application Load Balancer. Edges through ApiVpcLink describe the intended configuration, not a verified deployable route.",
+  "The certificate is created in the stack's us-west-2 region; CloudFront custom-domain certificates require us-east-1. Deployment or availability of the configured distribution is therefore unverified.",
+  "Assigning distribution.props.webAclId after creating the distribution is not treated as proof that the Web ACL is attached.",
+  "SQL edges represent permitted network access and available credentials, not verified application queries. Database TLS is not configured explicitly, so encrypted_in_transit is false on those edges.",
+  "No SNS subscription, EventBridge rule or target, SQS consumer, or application-level service-to-service invocation is configured.",
+  "The code specifies no API authorizer or required API key. authenticated=false on public and proxy-request edges describes the configured API Gateway layer, not unknown application behavior.",
+  "The helper creates ECS containers, optional X-Ray sidecars, load-balancer listeners and target groups as nested constructs; their settings are represented on the corresponding task-definition, service, and ALB nodes. Implicit execution roles and service-generated security groups are not assigned invented names.",
+  "The logRetentionDays context value of 30 is passed through an enum lookup that may fall back to ONE_MONTH; the exact synthesized retention should be verified.",
+  "encrypted_in_transit=true for AWS SDK or managed-service interactions reflects their expected service transport; the code does not explicitly configure those clients or their TLS settings."
+ ],
+ "issues": [
+  "node app-cluster has no edge",
+  "node api-task-def has no edge",
+  "node auth-task-def has no edge",
+  "node data-task-def has no edge",
+  "node default-log-group has no edge",
+  "node api-certificate has no edge"
+ ]
+}

@@ -1,0 +1,1357 @@
+{
+ "scenario": "eks-outposts",
+ "threats": [
+  {
+   "threatID": "THREAT-001",
+   "threatName": "Configuration values stored in plaintext",
+   "affectedComponents": [
+    "cdk.json",
+    "Systems Manager Parameter Store",
+    "CloudFormation deployment artifacts"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1552.001 - Unsecured Credentials: Credentials In Files"
+    ]
+   },
+   "cwe": "CWE-312",
+   "vulnerabilityDetails": {
+    "howItWorks": "The parameter value is supplied in CDK context and created as an SSM StringParameter, not a secret-bearing resource. A sensitive replacement for the current sample value would be exposed to people or systems able to read the source or deployment artifacts.",
+    "exploitationScenario": "An actor with repository or artifact access obtains an application credential substituted for the sample value."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-001-A",
+     "description": "Keep secrets out of CDK context and plaintext parameters.",
+     "implementationDetails": "The configured value is currently a sample, not an identified credential. For real secrets, use Secrets Manager or an appropriately protected SecureString, supply values outside source control, and restrict read and KMS permissions.",
+     "awsServiceContext": [
+      "AWS Secrets Manager",
+      "AWS Systems Manager Parameter Store",
+      "AWS KMS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:36-37 defines the parameter name and sample value in source context.",
+    "cdk.ts:263-270 creates an ssm.StringParameter using that context value."
+   ]
+  },
+  {
+   "threatID": "THREAT-002",
+   "threatName": "EKS control-plane audit logging is not configured",
+   "affectedComponents": [
+    "EKS cluster",
+    "Kubernetes API"
+   ],
+   "frameworks": {
+    "stride": [
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1562.008 - Impair Defenses: Disable or Modify Cloud Logs"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The cluster definition does not enable EKS control-plane log types. Kubernetes API and authenticator activity may therefore lack the audit trail needed to investigate unauthorized administrative actions.",
+    "exploitationScenario": "An attacker using valid cluster credentials changes workloads or RBAC; investigators cannot reconstruct the Kubernetes API activity from control-plane audit logs.",
+    "impactNote": "This finding concerns the cluster configuration; it does not establish whether separate organization-wide logging exists."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-002-A",
+     "description": "Enable and protect EKS control-plane logs.",
+     "implementationDetails": "Configure API, audit, authenticator, controller-manager, and scheduler logging as supported; set CloudWatch retention, access controls, and alerts for sensitive API operations.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "Amazon CloudWatch Logs"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:149-174 defines the EKS cluster without a clusterLogging setting."
+   ]
+  },
+  {
+   "threatID": "THREAT-003",
+   "threatName": "Intended Outposts local control plane is not established by the stack",
+   "affectedComponents": [
+    "EKS control plane",
+    "Outpost subnets",
+    "Architecture trust boundary"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1526 - Cloud Service Discovery"
+    ]
+   },
+   "cwe": "CWE-1188",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack selects imported Outpost-designated subnets but supplies no Outpost-specific control-plane configuration. Its comments explicitly acknowledge that the EKS construct may not provision a local cluster. A private endpoint specifies endpoint access, not where the control plane runs.",
+    "exploitationScenario": "Operators rely on the diagram's local-control-plane and connectivity assumptions, while a deployed regional cluster has different dependencies or data-residency characteristics. Loss or compromise of an unmodeled regional connection affects administration.",
+    "impactNote": "Confirm the synthesized EKS resource and actual deployment before asserting that a regional cluster was created."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-003-A",
+     "description": "Make the intended local-cluster configuration explicit and test it.",
+     "implementationDetails": "Use an AWS-supported Outposts local-cluster provisioning path with the required Outpost configuration; validate the deployed control-plane location, endpoint, subnet associations, and failure behavior against the architecture diagram.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "AWS Outposts",
+      "AWS CloudFormation"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:143-148 acknowledges limitations and possible manual Outposts-specific steps.",
+    "cdk.ts:149-164 selects subnets and a private endpoint while noting outpostArn is not a property of eks.Cluster.",
+    "diagram.py:68-80 depicts the control plane inside the Outposts rack."
+   ]
+  },
+  {
+   "threatID": "THREAT-004",
+   "threatName": "Worker instance metadata protections are not enforced",
+   "affectedComponents": [
+    "Worker-node launch template",
+    "EC2 instance profile",
+    "EKS workloads"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege",
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A10:2021-Server-Side Request Forgery (SSRF)"
+    ],
+    "mitreATT&CK": [
+     "T1552.005 - Unsecured Credentials: Cloud Instance Metadata API"
+    ]
+   },
+   "cwe": "CWE-918",
+   "vulnerabilityDetails": {
+    "howItWorks": "The launch template attaches the worker IAM role without specifying metadata-service token enforcement or a hop limit. If its effective EC2 metadata options allow workload access, a compromised pod or SSRF-capable workload could obtain node credentials.",
+    "exploitationScenario": "An attacker reaches the instance metadata service from a vulnerable workload, retrieves temporary worker-role credentials, and uses them outside the pod's intended permissions.",
+    "impactNote": "Effective IMDS settings may also be governed by account or AMI defaults; they must be verified."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-004-A",
+     "description": "Enforce metadata-service protections for workers.",
+     "implementationDetails": "Require IMDSv2 in the launch template, set a container-appropriate restrictive hop limit, test whether pods can reach metadata, and monitor use of instance-profile credentials.",
+     "awsServiceContext": [
+      "Amazon EC2",
+      "Amazon EKS",
+      "AWS IAM"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:196-205 defines the launch template and attaches workerNodeRole without metadata options.",
+    "cdk.ts:84-92 defines the worker role and its managed policies."
+   ]
+  },
+  {
+   "threatID": "THREAT-005",
+   "threatName": "Shared worker role increases the blast radius of node-credential compromise",
+   "affectedComponents": [
+    "Worker IAM role",
+    "EKS worker nodes",
+    "VPC CNI"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1078.004 - Valid Accounts: Cloud Accounts"
+    ]
+   },
+   "cwe": "CWE-250",
+   "vulnerabilityDetails": {
+    "howItWorks": "Every self-managed worker receives the same role, including EKS worker, ECR read, CNI, SSM managed-instance, and Outposts permissions. Compromise of one node's credentials provides the complete shared node permission set; CNI permissions are not separated into a dedicated service-account role.",
+    "exploitationScenario": "After gaining access to a node or its temporary credentials, an attacker enumerates available AWS resources and performs permitted EC2 networking, registry-read, or SSM-related actions from another location."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-005-A",
+     "description": "Reduce and separate node permissions.",
+     "implementationDetails": "Review each managed policy against operational need, place CNI permissions on a dedicated workload role where supported, restrict custom Outposts actions, and alert on anomalous instance-profile use.",
+     "awsServiceContext": [
+      "AWS IAM",
+      "Amazon EKS",
+      "Amazon VPC CNI",
+      "AWS Systems Manager"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:83-103 assigns multiple managed policies and Outposts actions to workerNodeRole.",
+    "cdk.ts:196-201 attaches that role to the worker launch template."
+   ]
+  },
+  {
+   "threatID": "THREAT-006",
+   "threatName": "Unrestricted security-group egress permits post-compromise communication",
+   "affectedComponents": [
+    "Control-plane security group",
+    "Worker-node security group",
+    "VPC egress boundary"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1041 - Exfiltration Over C2 Channel",
+     "T1071 - Application Layer Protocol"
+    ]
+   },
+   "cwe": "CWE-668",
+   "vulnerabilityDetails": {
+    "howItWorks": "Both security groups explicitly allow all outbound traffic. Where routes and other controls permit it, compromised nodes can contact unauthorized destinations for command-and-control or data exfiltration.",
+    "exploitationScenario": "Malware in a workload uses the worker's outbound connectivity to send retrieved configuration or credentials to an attacker-controlled endpoint.",
+    "impactNote": "The imported VPC's actual routes, endpoints, and upstream filtering are not defined here."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-006-A",
+     "description": "Constrain and observe outbound paths.",
+     "implementationDetails": "Limit egress to required cluster, image-registry, update, and AWS service destinations; use VPC endpoints and approved proxies or firewalls where appropriate, with flow-log monitoring.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "Amazon EC2 Security Groups",
+      "AWS Network Firewall"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:110-120 sets allowAllOutbound: true on both security groups.",
+    "cdk.ts:55-67 imports rather than defines the VPC and subnets."
+   ]
+  },
+  {
+   "threatID": "THREAT-007",
+   "threatName": "Control plane can reach every TCP port on worker nodes",
+   "affectedComponents": [
+    "Worker-node security group",
+    "EKS control-plane-to-node network path"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1046 - Network Service Discovery",
+     "T1021 - Remote Services"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The worker security group accepts all TCP ports from the cluster security group rather than only documented EKS control-plane-to-node ports. Any service listening on a worker becomes reachable from sources using the control-plane security group.",
+    "exploitationScenario": "Following compromise of an authorized source in that security group, an attacker scans workers and exploits an otherwise unnecessary listening service.",
+    "impactNote": "The rule is not open to the Internet; its source is the cluster security group."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-007-A",
+     "description": "Restrict control-plane ingress to required node ports.",
+     "implementationDetails": "Determine the ports required for the deployed EKS architecture, explicitly permit only those ports, and verify functionality after removing all-TCP ingress.",
+     "awsServiceContext": [
+      "Amazon EC2 Security Groups",
+      "Amazon EKS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:131-136 adds a worker ingress rule using ec2.Port.allTcp() from clusterSecurityGroup."
+   ]
+  },
+  {
+   "threatID": "THREAT-008",
+   "threatName": "Pod-role trust lacks explicit audience restriction",
+   "affectedComponents": [
+    "EKS OIDC provider",
+    "Pod IAM role",
+    "STS web-identity federation"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1550 - Use Alternate Authentication Material"
+    ]
+   },
+   "cwe": "CWE-287",
+   "vulnerabilityDetails": {
+    "howItWorks": "The federated trust policy checks the Kubernetes service-account subject but does not explicitly require the token audience to equal sts.amazonaws.com. If the provider accepts another audience and a token with the trusted subject is obtained, the omitted audience condition weakens the intended trust boundary.",
+    "exploitationScenario": "An actor possessing a token for default/my-service-account attempts to exchange it with STS under an unintended audience configuration.",
+    "impactNote": "The role currently has no active application policy attached, so immediate AWS-resource impact is limited; risk rises if permissions are added."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-008-A",
+     "description": "Pin both service-account subject and STS audience.",
+     "implementationDetails": "Add a StringEquals condition for the issuer's aud claim set to sts.amazonaws.com; use a dedicated namespace and service account, and grant only the permissions that workload requires.",
+     "awsServiceContext": [
+      "AWS IAM",
+      "AWS STS",
+      "Amazon EKS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:236-254 creates the OIDC role and conditions only on the issuer's sub claim.",
+    "cdk.ts:256-260 shows that application permissions are presently commented out."
+   ]
+  },
+  {
+   "threatID": "THREAT-009",
+   "threatName": "Cluster administration depends on the creating principal without defined ongoing access controls",
+   "affectedComponents": [
+    "EKS cluster authentication",
+    "Kubernetes administration",
+    "Deployment principal"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1078.004 - Valid Accounts: Cloud Accounts"
+    ]
+   },
+   "cwe": "CWE-269",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack explicitly relies on the cluster-creating role having initial administrator access and defines no administrator access entries or documented break-glass role. Compromise of that deployment principal can grant Kubernetes administrative control; loss of it can complicate recovery.",
+    "exploitationScenario": "An attacker obtains the deployment role's credentials and uses its cluster access to alter RBAC, workloads, or secrets."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Critical",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-009-A",
+     "description": "Define auditable, least-privilege cluster administration.",
+     "implementationDetails": "Create explicit EKS access entries or equivalent supported mappings for dedicated administrator and break-glass roles; restrict and monitor deployment-role use, require MFA through the identity provider, and review Kubernetes RBAC.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "AWS IAM",
+      "AWS CloudTrail"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:169-173 states the creating role initially has admin access and shows access-management examples only as comments.",
+    "cdk.ts:149-174 defines no explicit administrator access entries."
+   ]
+  },
+  {
+   "threatID": "THREAT-010",
+   "threatName": "Production deployment pins an outdated Kubernetes and Amazon Linux 2 baseline",
+   "affectedComponents": [
+    "EKS cluster",
+    "Worker AMI",
+    "Self-managed worker nodes"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A06:2021-Vulnerable and Outdated Components"
+    ],
+    "mitreATT&CK": [
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-1104",
+   "vulnerabilityDetails": {
+    "howItWorks": "The context fixes Kubernetes 1.29 and leaves the AMI family blank, selecting Amazon Linux 2. The stack defines no version-review or worker-rollout process. As of the assessment date, these versions require urgent support-lifecycle verification; unsupported components can leave exploitable defects unpatched.",
+    "exploitationScenario": "An attacker with a foothold in a workload exploits a known, unpatched Kubernetes or node-OS vulnerability to gain greater access.",
+    "impactNote": "The exploit path depends on the actual deployed versions and reachable vulnerable component, not merely the version strings."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-010-A",
+     "description": "Upgrade and continuously maintain the cluster and node OS.",
+     "implementationDetails": "Select a currently supported EKS version and supported node OS, validate Outposts compatibility, and implement recurring AMI replacement and vulnerability-management checks for the self-managed ASG.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "Amazon EC2",
+      "AWS Auto Scaling"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:29-32 sets Kubernetes 1.29 and an empty AMI-family value.",
+    "cdk.ts:184-194 defaults to Amazon Linux 2 and resolves an EKS-optimized image.",
+    "cdk.ts:209-229 defines a self-managed ASG without an explicit rolling-update configuration."
+   ]
+  },
+  {
+   "threatID": "THREAT-011",
+   "threatName": "Imported network and intended connectivity lack verifiable safeguards in this stack",
+   "affectedComponents": [
+    "Imported VPC and subnets",
+    "Outposts connectivity",
+    "Network audit boundary"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Repudiation",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1046 - Network Service Discovery"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack imports existing VPC and subnet IDs without validating their Outpost association, routes, or flow-log configuration. The diagram depicts local-gateway routing and redundant Direct Connect paths, but this IaC does not create or verify them. The safeguards may exist elsewhere; their effectiveness cannot be concluded from these files.",
+    "exploitationScenario": "An unreviewed subnet route allows unintended access or a connectivity failure interrupts cluster operations, while absent flow logs in the owning network stack impede investigation."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-011-A",
+     "description": "Verify and govern the imported network as an explicit dependency.",
+     "implementationDetails": "Assert subnet-to-Outpost placement and inspect route tables, local-gateway and Direct Connect failover, network ACLs, VPC endpoints, and VPC Flow Logs. Record which stack or team owns each control and test loss of each path.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "AWS Outposts",
+      "AWS Direct Connect",
+      "Amazon CloudWatch Logs"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:55-67 imports the VPC and subnets and supplies placeholder availability-zone strings.",
+    "diagram.py:56-58 and diagram.py:99-118 depict redundant Direct Connect and local-gateway routes.",
+    "cdk.ts:149-160 consumes the imported subnets without defining their network telemetry or routing."
+   ]
+  },
+  {
+   "threatID": "THREAT-012",
+   "threatName": "Cluster secret encryption is not explicitly governed by a customer key",
+   "affectedComponents": [
+    "EKS cluster",
+    "Kubernetes secrets",
+    "Encryption-key governance"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1552.001 - Unsecured Credentials: Credentials In Files"
+    ]
+   },
+   "cwe": "CWE-311",
+   "vulnerabilityDetails": {
+    "howItWorks": "The cluster definition supplies no customer-managed secrets-encryption key or associated key policy. This does not establish that Kubernetes secrets are stored unencrypted: effective EKS defaults depend on version and configuration. It does mean the stack does not enforce customer-controlled key access and lifecycle requirements.",
+    "exploitationScenario": "An attacker with excessive access to cluster secrets retrieves application credentials; responders cannot rely on a stack-defined KMS key policy as an additional governance boundary."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-012-A",
+     "description": "Verify effective secret encryption and key governance.",
+     "implementationDetails": "Inspect the deployed cluster's encryption configuration; where supported and required, configure a customer-managed KMS key with restrictive policy, rotation, audit alerts, and a tested recovery procedure. Independently restrict Kubernetes secret reads through RBAC.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "AWS KMS",
+      "AWS CloudTrail"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:149-174 defines the cluster without a secrets-encryption key or encryption configuration.",
+    "cdk.ts:169-173 leaves cluster access management to the creating principal."
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "step": 1,
+   "action": "list_files",
+   "input": {},
+   "parse_error": null,
+   "output_tokens": 93,
+   "input_tokens": 584,
+   "observation_chars": 101
+  },
+  {
+   "step": 2,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 1,
+    "end": 180
+   },
+   "parse_error": null,
+   "output_tokens": 118,
+   "input_tokens": 660,
+   "observation_chars": 9523
+  },
+  {
+   "step": 3,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 181,
+    "end": 333
+   },
+   "parse_error": null,
+   "output_tokens": 79,
+   "input_tokens": 3338,
+   "observation_chars": 7614
+  },
+  {
+   "step": 4,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.json",
+    "start": 1,
+    "end": 58
+   },
+   "parse_error": null,
+   "output_tokens": 109,
+   "input_tokens": 5489,
+   "observation_chars": 2371
+  },
+  {
+   "step": 5,
+   "action": "read_file",
+   "input": {
+    "path": "diagram.py",
+    "start": 1,
+    "end": 129
+   },
+   "parse_error": null,
+   "output_tokens": 132,
+   "input_tokens": 6402,
+   "observation_chars": 5415
+  },
+  {
+   "step": 6,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "Amazon EKS local clusters Outposts private endpoint access logging control plane audit authenticator Kubernetes RBAC aws-auth bootstrap self-managed node connectAutoScalingGroupCapacity cluster encryption secrets supported local clusters ATT&CK CWE"
+   },
+   "parse_error": null,
+   "output_tokens": 140,
+   "input_tokens": 7990,
+   "observation_chars": 1307
+  },
+  {
+   "step": 7,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS IAM EC2 instance profile EKS IRSA OIDC federated principal aud condition sts.amazonaws.com role trust restrict service account namespace IMDSv2 hop limit AmazonEKS_CNI_Policy on node role EC2 metadata container credential theft CWE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 151,
+   "input_tokens": 8457,
+   "observation_chars": 1504
+  },
+  {
+   "step": 8,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS Systems Manager Parameter Store StringParameter plaintext cdk.json CloudFormation template secret SecureString KMS access logging CloudTrail EKS cluster logging VPC flow logs security group unrestricted egress Outposts"
+   },
+   "parse_error": null,
+   "output_tokens": 249,
+   "input_tokens": 8975,
+   "observation_chars": 1330
+  },
+  {
+   "step": 9,
+   "action": "finish",
+   "input": {
+    "threats": [
+     {
+      "threatID": "THREAT-001",
+      "threatName": "Configuration values stored in plaintext",
+      "affectedComponents": [
+       "cdk.json",
+       "Systems Manager Parameter Store",
+       "CloudFormation deployment artifacts"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1552.001 - Unsecured Credentials: Credentials In Files"
+       ]
+      },
+      "cwe": "CWE-312",
+      "vulnerabilityDetails": {
+       "howItWorks": "The parameter value is supplied in CDK context and created as an SSM StringParameter, not a secret-bearing resource. A sensitive replacement for the current sample value would be exposed to people or systems able to read the source or deployment artifacts.",
+       "exploitationScenario": "An actor with repository or artifact access obtains an application credential substituted for the sample value."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-001-A",
+        "description": "Keep secrets out of CDK context and plaintext parameters.",
+        "implementationDetails": "The configured value is currently a sample, not an identified credential. For real secrets, use Secrets Manager or an appropriately protected SecureString, supply values outside source control, and restrict read and KMS permissions.",
+        "awsServiceContext": [
+         "AWS Secrets Manager",
+         "AWS Systems Manager Parameter Store",
+         "AWS KMS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:36-37 defines the parameter name and sample value in source context.",
+       "cdk.ts:263-270 creates an ssm.StringParameter using that context value."
+      ]
+     },
+     {
+      "threatID": "THREAT-002",
+      "threatName": "EKS control-plane audit logging is not configured",
+      "affectedComponents": [
+       "EKS cluster",
+       "Kubernetes API"
+      ],
+      "frameworks": {
+       "stride": [
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1562.008 - Impair Defenses: Disable or Modify Cloud Logs"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "The cluster definition does not enable EKS control-plane log types. Kubernetes API and authenticator activity may therefore lack the audit trail needed to investigate unauthorized administrative actions.",
+       "exploitationScenario": "An attacker using valid cluster credentials changes workloads or RBAC; investigators cannot reconstruct the Kubernetes API activity from control-plane audit logs.",
+       "impactNote": "This finding concerns the cluster configuration; it does not establish whether separate organization-wide logging exists."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-002-A",
+        "description": "Enable and protect EKS control-plane logs.",
+        "implementationDetails": "Configure API, audit, authenticator, controller-manager, and scheduler logging as supported; set CloudWatch retention, access controls, and alerts for sensitive API operations.",
+        "awsServiceContext": [
+         "Amazon EKS",
+         "Amazon CloudWatch Logs"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:149-174 defines the EKS cluster without a clusterLogging setting."
+      ]
+     },
+     {
+      "threatID": "THREAT-003",
+      "threatName": "Intended Outposts local control plane is not established by the stack",
+      "affectedComponents": [
+       "EKS control plane",
+       "Outpost subnets",
+       "Architecture trust boundary"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1526 - Cloud Service Discovery"
+       ]
+      },
+      "cwe": "CWE-1188",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack selects imported Outpost-designated subnets but supplies no Outpost-specific control-plane configuration. Its comments explicitly acknowledge that the EKS construct may not provision a local cluster. A private endpoint specifies endpoint access, not where the control plane runs.",
+       "exploitationScenario": "Operators rely on the diagram's local-control-plane and connectivity assumptions, while a deployed regional cluster has different dependencies or data-residency characteristics. Loss or compromise of an unmodeled regional connection affects administration.",
+       "impactNote": "Confirm the synthesized EKS resource and actual deployment before asserting that a regional cluster was created."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-003-A",
+        "description": "Make the intended local-cluster configuration explicit and test it.",
+        "implementationDetails": "Use an AWS-supported Outposts local-cluster provisioning path with the required Outpost configuration; validate the deployed control-plane location, endpoint, subnet associations, and failure behavior against the architecture diagram.",
+        "awsServiceContext": [
+         "Amazon EKS",
+         "AWS Outposts",
+         "AWS CloudFormation"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:143-148 acknowledges limitations and possible manual Outposts-specific steps.",
+       "cdk.ts:149-164 selects subnets and a private endpoint while noting outpostArn is not a property of eks.Cluster.",
+       "diagram.py:68-80 depicts the control plane inside the Outposts rack."
+      ]
+     },
+     {
+      "threatID": "THREAT-004",
+      "threatName": "Worker instance metadata protections are not enforced",
+      "affectedComponents": [
+       "Worker-node launch template",
+       "EC2 instance profile",
+       "EKS workloads"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege",
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A10:2021-Server-Side Request Forgery (SSRF)"
+       ],
+       "mitreATT&CK": [
+        "T1552.005 - Unsecured Credentials: Cloud Instance Metadata API"
+       ]
+      },
+      "cwe": "CWE-918",
+      "vulnerabilityDetails": {
+       "howItWorks": "The launch template attaches the worker IAM role without specifying metadata-service token enforcement or a hop limit. If its effective EC2 metadata options allow workload access, a compromised pod or SSRF-capable workload could obtain node credentials.",
+       "exploitationScenario": "An attacker reaches the instance metadata service from a vulnerable workload, retrieves temporary worker-role credentials, and uses them outside the pod's intended permissions.",
+       "impactNote": "Effective IMDS settings may also be governed by account or AMI defaults; they must be verified."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-004-A",
+        "description": "Enforce metadata-service protections for workers.",
+        "implementationDetails": "Require IMDSv2 in the launch template, set a container-appropriate restrictive hop limit, test whether pods can reach metadata, and monitor use of instance-profile credentials.",
+        "awsServiceContext": [
+         "Amazon EC2",
+         "Amazon EKS",
+         "AWS IAM"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:196-205 defines the launch template and attaches workerNodeRole without metadata options.",
+       "cdk.ts:84-92 defines the worker role and its managed policies."
+      ]
+     },
+     {
+      "threatID": "THREAT-005",
+      "threatName": "Shared worker role increases the blast radius of node-credential compromise",
+      "affectedComponents": [
+       "Worker IAM role",
+       "EKS worker nodes",
+       "VPC CNI"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1078.004 - Valid Accounts: Cloud Accounts"
+       ]
+      },
+      "cwe": "CWE-250",
+      "vulnerabilityDetails": {
+       "howItWorks": "Every self-managed worker receives the same role, including EKS worker, ECR read, CNI, SSM managed-instance, and Outposts permissions. Compromise of one node's credentials provides the complete shared node permission set; CNI permissions are not separated into a dedicated service-account role.",
+       "exploitationScenario": "After gaining access to a node or its temporary credentials, an attacker enumerates available AWS resources and performs permitted EC2 networking, registry-read, or SSM-related actions from another location."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-005-A",
+        "description": "Reduce and separate node permissions.",
+        "implementationDetails": "Review each managed policy against operational need, place CNI permissions on a dedicated workload role where supported, restrict custom Outposts actions, and alert on anomalous instance-profile use.",
+        "awsServiceContext": [
+         "AWS IAM",
+         "Amazon EKS",
+         "Amazon VPC CNI",
+         "AWS Systems Manager"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:83-103 assigns multiple managed policies and Outposts actions to workerNodeRole.",
+       "cdk.ts:196-201 attaches that role to the worker launch template."
+      ]
+     },
+     {
+      "threatID": "THREAT-006",
+      "threatName": "Unrestricted security-group egress permits post-compromise communication",
+      "affectedComponents": [
+       "Control-plane security group",
+       "Worker-node security group",
+       "VPC egress boundary"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1041 - Exfiltration Over C2 Channel",
+        "T1071 - Application Layer Protocol"
+       ]
+      },
+      "cwe": "CWE-668",
+      "vulnerabilityDetails": {
+       "howItWorks": "Both security groups explicitly allow all outbound traffic. Where routes and other controls permit it, compromised nodes can contact unauthorized destinations for command-and-control or data exfiltration.",
+       "exploitationScenario": "Malware in a workload uses the worker's outbound connectivity to send retrieved configuration or credentials to an attacker-controlled endpoint.",
+       "impactNote": "The imported VPC's actual routes, endpoints, and upstream filtering are not defined here."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-006-A",
+        "description": "Constrain and observe outbound paths.",
+        "implementationDetails": "Limit egress to required cluster, image-registry, update, and AWS service destinations; use VPC endpoints and approved proxies or firewalls where appropriate, with flow-log monitoring.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "Amazon EC2 Security Groups",
+         "AWS Network Firewall"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:110-120 sets allowAllOutbound: true on both security groups.",
+       "cdk.ts:55-67 imports rather than defines the VPC and subnets."
+      ]
+     },
+     {
+      "threatID": "THREAT-007",
+      "threatName": "Control plane can reach every TCP port on worker nodes",
+      "affectedComponents": [
+       "Worker-node security group",
+       "EKS control-plane-to-node network path"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1046 - Network Service Discovery",
+        "T1021 - Remote Services"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The worker security group accepts all TCP ports from the cluster security group rather than only documented EKS control-plane-to-node ports. Any service listening on a worker becomes reachable from sources using the control-plane security group.",
+       "exploitationScenario": "Following compromise of an authorized source in that security group, an attacker scans workers and exploits an otherwise unnecessary listening service.",
+       "impactNote": "The rule is not open to the Internet; its source is the cluster security group."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-007-A",
+        "description": "Restrict control-plane ingress to required node ports.",
+        "implementationDetails": "Determine the ports required for the deployed EKS architecture, explicitly permit only those ports, and verify functionality after removing all-TCP ingress.",
+        "awsServiceContext": [
+         "Amazon EC2 Security Groups",
+         "Amazon EKS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:131-136 adds a worker ingress rule using ec2.Port.allTcp() from clusterSecurityGroup."
+      ]
+     },
+     {
+      "threatID": "THREAT-008",
+      "threatName": "Pod-role trust lacks explicit audience restriction",
+      "affectedComponents": [
+       "EKS OIDC provider",
+       "Pod IAM role",
+       "STS web-identity federation"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1550 - Use Alternate Authentication Material"
+       ]
+      },
+      "cwe": "CWE-287",
+      "vulnerabilityDetails": {
+       "howItWorks": "The federated trust policy checks the Kubernetes service-account subject but does not explicitly require the token audience to equal sts.amazonaws.com. If the provider accepts another audience and a token with the trusted subject is obtained, the omitted audience condition weakens the intended trust boundary.",
+       "exploitationScenario": "An actor possessing a token for default/my-service-account attempts to exchange it with STS under an unintended audience configuration.",
+       "impactNote": "The role currently has no active application policy attached, so immediate AWS-resource impact is limited; risk rises if permissions are added."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-008-A",
+        "description": "Pin both service-account subject and STS audience.",
+        "implementationDetails": "Add a StringEquals condition for the issuer's aud claim set to sts.amazonaws.com; use a dedicated namespace and service account, and grant only the permissions that workload requires.",
+        "awsServiceContext": [
+         "AWS IAM",
+         "AWS STS",
+         "Amazon EKS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:236-254 creates the OIDC role and conditions only on the issuer's sub claim.",
+       "cdk.ts:256-260 shows that application permissions are presently commented out."
+      ]
+     },
+     {
+      "threatID": "THREAT-009",
+      "threatName": "Cluster administration depends on the creating principal without defined ongoing access controls",
+      "affectedComponents": [
+       "EKS cluster authentication",
+       "Kubernetes administration",
+       "Deployment principal"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1078.004 - Valid Accounts: Cloud Accounts"
+       ]
+      },
+      "cwe": "CWE-269",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack explicitly relies on the cluster-creating role having initial administrator access and defines no administrator access entries or documented break-glass role. Compromise of that deployment principal can grant Kubernetes administrative control; loss of it can complicate recovery.",
+       "exploitationScenario": "An attacker obtains the deployment role's credentials and uses its cluster access to alter RBAC, workloads, or secrets."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Critical",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-009-A",
+        "description": "Define auditable, least-privilege cluster administration.",
+        "implementationDetails": "Create explicit EKS access entries or equivalent supported mappings for dedicated administrator and break-glass roles; restrict and monitor deployment-role use, require MFA through the identity provider, and review Kubernetes RBAC.",
+        "awsServiceContext": [
+         "Amazon EKS",
+         "AWS IAM",
+         "AWS CloudTrail"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:169-173 states the creating role initially has admin access and shows access-management examples only as comments.",
+       "cdk.ts:149-174 defines no explicit administrator access entries."
+      ]
+     },
+     {
+      "threatID": "THREAT-010",
+      "threatName": "Production deployment pins an outdated Kubernetes and Amazon Linux 2 baseline",
+      "affectedComponents": [
+       "EKS cluster",
+       "Worker AMI",
+       "Self-managed worker nodes"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A06:2021-Vulnerable and Outdated Components"
+       ],
+       "mitreATT&CK": [
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-1104",
+      "vulnerabilityDetails": {
+       "howItWorks": "The context fixes Kubernetes 1.29 and leaves the AMI family blank, selecting Amazon Linux 2. The stack defines no version-review or worker-rollout process. As of the assessment date, these versions require urgent support-lifecycle verification; unsupported components can leave exploitable defects unpatched.",
+       "exploitationScenario": "An attacker with a foothold in a workload exploits a known, unpatched Kubernetes or node-OS vulnerability to gain greater access.",
+       "impactNote": "The exploit path depends on the actual deployed versions and reachable vulnerable component, not merely the version strings."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-010-A",
+        "description": "Upgrade and continuously maintain the cluster and node OS.",
+        "implementationDetails": "Select a currently supported EKS version and supported node OS, validate Outposts compatibility, and implement recurring AMI replacement and vulnerability-management checks for the self-managed ASG.",
+        "awsServiceContext": [
+         "Amazon EKS",
+         "Amazon EC2",
+         "AWS Auto Scaling"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:29-32 sets Kubernetes 1.29 and an empty AMI-family value.",
+       "cdk.ts:184-194 defaults to Amazon Linux 2 and resolves an EKS-optimized image.",
+       "cdk.ts:209-229 defines a self-managed ASG without an explicit rolling-update configuration."
+      ]
+     },
+     {
+      "threatID": "THREAT-011",
+      "threatName": "Imported network and intended connectivity lack verifiable safeguards in this stack",
+      "affectedComponents": [
+       "Imported VPC and subnets",
+       "Outposts connectivity",
+       "Network audit boundary"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Repudiation",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1046 - Network Service Discovery"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack imports existing VPC and subnet IDs without validating their Outpost association, routes, or flow-log configuration. The diagram depicts local-gateway routing and redundant Direct Connect paths, but this IaC does not create or verify them. The safeguards may exist elsewhere; their effectiveness cannot be concluded from these files.",
+       "exploitationScenario": "An unreviewed subnet route allows unintended access or a connectivity failure interrupts cluster operations, while absent flow logs in the owning network stack impede investigation."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-011-A",
+        "description": "Verify and govern the imported network as an explicit dependency.",
+        "implementationDetails": "Assert subnet-to-Outpost placement and inspect route tables, local-gateway and Direct Connect failover, network ACLs, VPC endpoints, and VPC Flow Logs. Record which stack or team owns each control and test loss of each path.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "AWS Outposts",
+         "AWS Direct Connect",
+         "Amazon CloudWatch Logs"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:55-67 imports the VPC and subnets and supplies placeholder availability-zone strings.",
+       "diagram.py:56-58 and diagram.py:99-118 depict redundant Direct Connect and local-gateway routes.",
+       "cdk.ts:149-160 consumes the imported subnets without defining their network telemetry or routing."
+      ]
+     },
+     {
+      "threatID": "THREAT-012",
+      "threatName": "Cluster secret encryption is not explicitly governed by a customer key",
+      "affectedComponents": [
+       "EKS cluster",
+       "Kubernetes secrets",
+       "Encryption-key governance"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1552.001 - Unsecured Credentials: Credentials In Files"
+       ]
+      },
+      "cwe": "CWE-311",
+      "vulnerabilityDetails": {
+       "howItWorks": "The cluster definition supplies no customer-managed secrets-encryption key or associated key policy. This does not establish that Kubernetes secrets are stored unencrypted: effective EKS defaults depend on version and configuration. It does mean the stack does not enforce customer-controlled key access and lifecycle requirements.",
+       "exploitationScenario": "An attacker with excessive access to cluster secrets retrieves application credentials; responders cannot rely on a stack-defined KMS key policy as an additional governance boundary."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-012-A",
+        "description": "Verify effective secret encryption and key governance.",
+        "implementationDetails": "Inspect the deployed cluster's encryption configuration; where supported and required, configure a customer-managed KMS key with restrictive policy, rotation, audit alerts, and a tested recovery procedure. Independently restrict Kubernetes secret reads through RBAC.",
+        "awsServiceContext": [
+         "Amazon EKS",
+         "AWS KMS",
+         "AWS CloudTrail"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:149-174 defines the cluster without a secrets-encryption key or encryption configuration.",
+       "cdk.ts:169-173 leaves cluster access management to the creating principal."
+      ]
+     }
+    ]
+   },
+   "parse_error": null,
+   "output_tokens": 8346,
+   "input_tokens": 9440,
+   "n_threats": 12
+  }
+ ],
+ "finished": true,
+ "stop_reason": "finish",
+ "n_steps": 9,
+ "tool_calls": {
+  "list_files": 1,
+  "read_file": 4,
+  "search_code": 0,
+  "lookup_knowledge": 3
+ },
+ "completion": {
+  "error": null,
+  "input_tokens": 51335,
+  "output_tokens": 9417
+ },
+ "parse_error": null,
+ "n_generated": 12,
+ "n_reference": 6,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 0.75,
+  "stride_false_positive": 0.3333333333333333,
+  "affected_components_recall": 0.16666666666666666,
+  "cwe_recall": 0.5,
+  "mitre_recall": 0.2,
+  "owasp_recall": 1.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 12,
+  "n_reference": 6,
+  "tp": 0,
+  "fp": 12,
+  "fn": 6,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "information disclosure": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006"
+  ],
+  "unmatched_generated": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007",
+   "THREAT-008",
+   "THREAT-009",
+   "THREAT-010",
+   "THREAT-011",
+   "THREAT-012"
+  ]
+ }
+}

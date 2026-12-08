@@ -1,0 +1,124 @@
+{
+ "n_scenarios": 10,
+ "errors": 1,
+ "threat_level": {
+  "precision": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "recall": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "f1": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "redundancy": {
+   "mean": 0.0,
+   "stdev": 0.0
+  }
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": {
+   "mean": 1.0,
+   "stdev": 0.0
+  },
+  "stride_false_positive": {
+   "mean": 0.08333333333333333,
+   "stdev": 0.11180339887498948
+  },
+  "affected_components_recall": {
+   "mean": 0.48532814407814406,
+   "stdev": 0.246578019740355
+  },
+  "cwe_recall": {
+   "mean": 0.5333333333333333,
+   "stdev": 0.17616473428425503
+  },
+  "mitre_recall": {
+   "mean": 0.3415079365079365,
+   "stdev": 0.19833333333333333
+  },
+  "owasp_recall": {
+   "mean": 0.9400000000000001,
+   "stdev": 0.09165151389911678
+  }
+ },
+ "tokens": {
+  "input": 74797,
+  "output": 131063
+ },
+ "per_scenario": {
+  "aws-vdi-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 24,
+   "n_reference": 8
+  },
+  "contact-center-platform": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 30,
+   "n_reference": 5
+  },
+  "containerized-microservices": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 31,
+   "n_reference": 7
+  },
+  "crm-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 30,
+   "n_reference": 8
+  },
+  "eks-outposts": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 27,
+   "n_reference": 6
+  },
+  "ev-charging-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 30,
+   "n_reference": 7
+  },
+  "gaming-screenshot-processor": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 25,
+   "n_reference": 7
+  },
+  "serverless-event-driven-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 32,
+   "n_reference": 5
+  },
+  "social-media-backend": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 32,
+   "n_reference": 6
+  },
+  "unreal-engine-streaming": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 34,
+   "n_reference": 5
+  }
+ }
+}

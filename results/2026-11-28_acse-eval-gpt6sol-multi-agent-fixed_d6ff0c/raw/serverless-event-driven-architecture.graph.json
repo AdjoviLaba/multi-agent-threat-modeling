@@ -1,0 +1,1734 @@
+{
+ "version": "742c99371348",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "api-callers",
+   "name": "API callers",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "POST request bodies"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: regional ServerlessApiGateway exposes POST /process and POST /workflow"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AGENT-TOOL-01",
+    "CWE-250",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "api",
+   "name": "ServerlessApiGateway",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "API requests and responses"
+   ],
+   "security_config": [
+    "Regional REST API",
+    "Stage tracing, INFO method logging, data tracing, and access logging enabled",
+    "CORS allows all origins and methods",
+    "No method authorization configured for either POST method"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.RestApi(this, 'ServerlessApiGateway', ...)",
+    "cdk.ts: processResource.addMethod('POST', ...); workflowResource.addMethod('POST', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-GEN-01",
+    "CWE-778",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078"
+   ]
+  },
+  {
+   "id": "api-access-logs",
+   "name": "ApiGatewayAccessLogs",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "API access logs"
+   ],
+   "security_config": [
+    "One-month retention",
+    "DESTROY removal policy"
+   ],
+   "evidence": [
+    "cdk.ts: new logs.LogGroup(this, 'ApiGatewayAccessLogs', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: cdk.RemovalPolicy.DESTROY })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-APIGW-03",
+    "AWS-GEN-01",
+    "AGENT-LEAK-01",
+    "CWE-778",
+    "T1685",
+    "T1685.002",
+    "CWE-693",
+    "T1485",
+    "CWE-200"
+   ]
+  },
+  {
+   "id": "primary",
+   "name": "PrimaryProcessorLambda",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "API requests",
+    "SQS messages",
+    "SNS notifications",
+    "EventBridge events",
+    "DynamoDB stream records",
+    "S3 object-created notifications",
+    "workflow input"
+   ],
+   "security_config": [
+    "Uses PrimaryLambdaRole",
+    "30-second timeout",
+    "One-month log retention",
+    "Failure destination is ErrorSnsTopic",
+    "Inline placeholder handler logs its event and returns a fixed response"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'PrimaryProcessorLambda', ... role: primaryLambdaRole, onFailure: new lambdaEventSources.SnsDestination(errorSnsTopic))",
+    "cdk.ts: inline handler logs 'Primary Lambda Event'"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-CW-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "primary-role",
+   "name": "PrimaryLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to application data and messaging resources"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "AWSLambdaBasicExecutionRole managed policy",
+    "Granted DynamoDB read/write, long-term bucket read/write, main queue consumption, SNS topic publishing, and EventBridge PutEvents"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'PrimaryLambdaRole', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'), ... })",
+    "cdk.ts: dataStoreTable.grantReadWriteData(primaryLambdaRole); longTermStorageBucket.grantReadWrite(primaryLambdaRole); mainSqsQueue.grantConsumeMessages(primaryLambdaRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-SQS-01",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-284",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "secondary",
+   "name": "SecondaryProcessorLambda",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "Kinesis stream records",
+    "workflow input"
+   ],
+   "security_config": [
+    "Uses SecondaryLambdaRole",
+    "One-minute timeout",
+    "One-month log retention",
+    "Async dead-letter queue is SecondaryLambdaDLQ",
+    "Inline placeholder handler logs its event and returns a fixed response"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'SecondaryProcessorLambda', ... role: secondaryLambdaRole, deadLetterQueue: secondaryLambdaDLQ)",
+    "cdk.ts: inline handler logs 'Secondary Lambda Event'"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-SQS-01",
+    "AWS-CW-01",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-306",
+    "CWE-400",
+    "T1190"
+   ]
+  },
+  {
+   "id": "secondary-role",
+   "name": "SecondaryLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to long-term storage and stream records"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "AWSLambdaBasicExecutionRole managed policy",
+    "Granted long-term bucket read/write and Kinesis stream read"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'SecondaryLambdaRole', ...)",
+    "cdk.ts: longTermStorageBucket.grantReadWrite(secondaryLambdaRole); kinesisDataStream.grantRead(secondaryLambdaRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "long-term-bucket",
+   "name": "LongTermStorageBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "long-term application data",
+    "backups",
+    "JSON uploads"
+   ],
+   "security_config": [
+    "S3-managed encryption",
+    "All public access blocked",
+    "Versioning enabled",
+    "RETAIN removal policy",
+    "Objects expire after 365 days",
+    "Objects transition to Infrequent Access after 30 days and Glacier after 90 days",
+    "autoDeleteObjects set when environment is dev"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'LongTermStorageBucket', { versioned: true, encryption: s3.BucketEncryption.S3_MANAGED, blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, ... })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-284",
+    "T1530",
+    "CWE-311",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "data-store",
+   "name": "DataStoreTable",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB",
+   "handles_data": [
+    "application records",
+    "new and old record images in its stream"
+   ],
+   "security_config": [
+    "Point-in-time recovery enabled",
+    "NEW_AND_OLD_IMAGES stream enabled",
+    "RETAIN removal policy"
+   ],
+   "evidence": [
+    "cdk.ts: new dynamodb.Table(this, 'DataStoreTable', { stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES, pointInTimeRecovery: true, ... })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-01",
+    "AWS-DDB-02",
+    "AWS-GEN-01",
+    "AWS-RDS-01",
+    "CWE-693",
+    "T1485",
+    "CWE-311",
+    "T1530",
+    "CWE-284",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "main-queue",
+   "name": "MainProcessingQueue",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "processing messages",
+    "failed EventBridge, SNS, S3-notification, and DynamoDB-stream deliveries"
+   ],
+   "security_config": [
+    "FIFO with content-based deduplication",
+    "KMS-managed encryption",
+    "Four-day retention",
+    "Five-minute visibility timeout",
+    "MainProcessingQueueDLQ after five receives"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'MainProcessingQueue', { fifo: true, encryption: sqs.QueueEncryption.KMS_MANAGED, deadLetterQueue: { maxReceiveCount: 5, ... } })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-DDB-02",
+    "AWS-S3-02",
+    "AWS-STEP-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "T1530",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "main-queue-dlq",
+   "name": "MainProcessingQueueDLQ",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "messages dead-lettered by MainProcessingQueue"
+   ],
+   "security_config": [
+    "FIFO",
+    "14-day retention",
+    "No encryption setting specified on this queue"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'MainProcessingQueueDLQ', { fifo: true, retentionPeriod: cdk.Duration.days(14) })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-CW-01",
+    "AWS-DDB-02",
+    "AWS-RDS-03",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-778",
+    "T1685"
+   ]
+  },
+  {
+   "id": "secondary-dlq",
+   "name": "SecondaryLambdaDLQ",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "failed secondary Lambda events",
+    "failed Kinesis event-source records"
+   ],
+   "security_config": [
+    "KMS-managed encryption",
+    "14-day retention"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'SecondaryLambdaDLQ', { retentionPeriod: cdk.Duration.days(14), encryption: sqs.QueueEncryption.KMS_MANAGED })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-DDB-02",
+    "AWS-RDS-02",
+    "AWS-RDS-03",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "T1530",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "main-topic",
+   "name": "MainSnsTopic",
+   "type": "queue",
+   "aws_service": "Amazon SNS",
+   "handles_data": [
+    "application notifications"
+   ],
+   "security_config": [
+    "PrimaryLambdaRole granted publish permission",
+    "Lambda subscription has MainProcessingQueue as its dead-letter queue"
+   ],
+   "evidence": [
+    "cdk.ts: new sns.Topic(this, 'MainSnsTopic', ...)",
+    "cdk.ts: mainSnsTopic.addSubscription(new snsSubscriptions.LambdaSubscription(primaryLambda, { deadLetterQueue: mainSqsQueue }))"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "main-topic-subscription",
+   "name": "MainSnsTopic LambdaSubscription",
+   "type": "queue",
+   "aws_service": "Amazon SNS",
+   "handles_data": [
+    "MainSnsTopic notifications"
+   ],
+   "security_config": [
+    "Targets PrimaryProcessorLambda",
+    "Dead-letter queue is MainProcessingQueue"
+   ],
+   "evidence": [
+    "cdk.ts: mainSnsTopic.addSubscription(new snsSubscriptions.LambdaSubscription(primaryLambda, { deadLetterQueue: mainSqsQueue }))"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-312",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "error-topic",
+   "name": "ErrorSnsTopic",
+   "type": "queue",
+   "aws_service": "Amazon SNS",
+   "handles_data": [
+    "Lambda failure notifications"
+   ],
+   "security_config": [
+    "PrimaryLambdaRole granted publish permission",
+    "Configured as primary Lambda failure destination"
+   ],
+   "evidence": [
+    "cdk.ts: new sns.Topic(this, 'ErrorSnsTopic', ...)",
+    "cdk.ts: primaryLambda onFailure: new lambdaEventSources.SnsDestination(errorSnsTopic)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "event-bus",
+   "name": "AppEventBus",
+   "type": "queue",
+   "aws_service": "Amazon EventBridge",
+   "handles_data": [
+    "application events"
+   ],
+   "security_config": [
+    "PrimaryLambdaRole granted PutEvents permission"
+   ],
+   "evidence": [
+    "cdk.ts: new events.EventBus(this, 'AppEventBus', ...); eventBus.grantPutEvents(primaryLambdaRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-02",
+    "AWS-STEP-01",
+    "AGENT-DEPUTY-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "event-rule",
+   "name": "EventBridgeToPrimaryLambdaRule",
+   "type": "queue",
+   "aws_service": "Amazon EventBridge",
+   "handles_data": [
+    "events whose source is custom.app"
+   ],
+   "security_config": [
+    "Filters source to custom.app",
+    "Targets PrimaryProcessorLambda",
+    "Two target retry attempts",
+    "MainProcessingQueue is target dead-letter queue"
+   ],
+   "evidence": [
+    "cdk.ts: new events.Rule(this, 'EventBridgeToPrimaryLambdaRule', { eventPattern: { source: ['custom.app'] }, targets: [new targets.LambdaFunction(primaryLambda, { deadLetterQueue: mainSqsQueue, retryAttempts: 2 })] })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-STEP-01",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "sqs-event-source",
+   "name": "PrimaryProcessorLambda SqsEventSource",
+   "type": "queue",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "batches of main queue messages"
+   ],
+   "security_config": [
+    "Batch size 10",
+    "Maximum batching window one minute",
+    "Partial batch failure reporting enabled"
+   ],
+   "evidence": [
+    "cdk.ts: primaryLambda.addEventSource(new lambdaEventSources.SqsEventSource(mainSqsQueue, ...))"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-312",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "dynamo-event-source",
+   "name": "PrimaryProcessorLambda DynamoEventSource",
+   "type": "queue",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "DynamoDB stream records"
+   ],
+   "security_config": [
+    "Starts at LATEST",
+    "Batch size 100",
+    "Bisects batches on error",
+    "Three retry attempts",
+    "Partial batch failure reporting enabled",
+    "MainProcessingQueue is failure destination"
+   ],
+   "evidence": [
+    "cdk.ts: primaryLambda.addEventSource(new lambdaEventSources.DynamoEventSource(dataStoreTable, ... onFailure: new lambdaEventSources.SqsDlq(mainSqsQueue)))"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-SQS-01",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "kinesis-stream",
+   "name": "KinesisRealtimeStream",
+   "type": "queue",
+   "aws_service": "Amazon Kinesis Data Streams",
+   "handles_data": [
+    "real-time stream records",
+    "subscribed application log events"
+   ],
+   "security_config": [
+    "KMS-managed encryption",
+    "24-hour retention",
+    "One shard"
+   ],
+   "evidence": [
+    "cdk.json: enableKinesisProcessing is true",
+    "cdk.ts: new kinesis.Stream(this, 'KinesisRealtimeStream', { encryption: kinesis.StreamEncryption.KMS_MANAGED, retentionPeriod: cdk.Duration.hours(24) })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-DDB-02",
+    "AWS-RDS-02",
+    "AWS-RDS-03",
+    "AWS-S3-02",
+    "CWE-311",
+    "T1530",
+    "CWE-798",
+    "T1552",
+    "T1078",
+    "CWE-693"
+   ]
+  },
+  {
+   "id": "kinesis-event-source",
+   "name": "SecondaryProcessorLambda KinesisEventSource",
+   "type": "queue",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "batches of Kinesis records"
+   ],
+   "security_config": [
+    "Starts at LATEST",
+    "Batch size 100",
+    "Bisects batches on error",
+    "Three retry attempts",
+    "Partial batch failure reporting enabled",
+    "SecondaryLambdaDLQ is failure destination"
+   ],
+   "evidence": [
+    "cdk.ts: secondaryLambda.addEventSource(new lambdaEventSources.KinesisEventSource(kinesisDataStream, ... onFailure: new lambdaEventSources.SqsDlq(secondaryLambdaDLQ)))"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-SQS-01",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "app-logs",
+   "name": "AppLogGroup",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "application log events"
+   ],
+   "security_config": [
+    "One-month retention",
+    "DESTROY removal policy",
+    "All events subscribed to Firehose and Kinesis"
+   ],
+   "evidence": [
+    "cdk.ts: new logs.LogGroup(this, 'AppLogGroup', { retention: logs.RetentionDays.ONE_MONTH, ... })",
+    "cdk.ts: LogSubscriptionToFirehose and LogSubscriptionToKinesisStream use appLogGroup"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-GEN-01",
+    "AGENT-LEAK-01",
+    "AWS-IAM-01",
+    "CWE-778",
+    "T1685",
+    "CWE-693",
+    "T1485",
+    "CWE-200",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "firehose-filter",
+   "name": "LogSubscriptionToFirehose",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "all AppLogGroup events"
+   ],
+   "security_config": [
+    "Uses CWLToFirehoseRole to deliver to KinesisFirehoseToS3"
+   ],
+   "evidence": [
+    "cdk.ts: new logs.SubscriptionFilter(this, 'LogSubscriptionToFirehose', { logGroup: appLogGroup, destination: new targets.KinesisFirehoseStream(kinesisFirehoseDeliveryStream, { role: firehoseSubscriptionRole }), filterPattern: logs.FilterPattern.allEvents() })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-CW-01",
+    "AGENT-LEAK-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-778",
+    "T1685",
+    "CWE-200",
+    "CWE-441",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "cwl-firehose-role",
+   "name": "CWLToFirehoseRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permission to submit log records to Firehose"
+   ],
+   "security_config": [
+    "Trusts regional CloudWatch Logs service principal",
+    "Allows firehose:PutRecord and firehose:PutRecordBatch on the delivery stream ARN"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'CWLToFirehoseRole', { assumedBy: new iam.ServicePrincipal(`logs.${this.region}.amazonaws.com`) })",
+    "cdk.ts: actions: ['firehose:PutRecord', 'firehose:PutRecordBatch']"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-CW-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "kinesis-filter",
+   "name": "LogSubscriptionToKinesisStream",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "all AppLogGroup events"
+   ],
+   "security_config": [
+    "Uses CWLToKinesisStreamRole to deliver to KinesisRealtimeStream"
+   ],
+   "evidence": [
+    "cdk.ts: new logs.SubscriptionFilter(this, 'LogSubscriptionToKinesisStream', { logGroup: appLogGroup, destination: new targets.KinesisStream(kinesisDataStream, { role: kinesisSubscriptionRole }), filterPattern: logs.FilterPattern.allEvents() })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-CW-01",
+    "AGENT-LEAK-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-778",
+    "T1685",
+    "CWE-200",
+    "CWE-441",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "cwl-kinesis-role",
+   "name": "CWLToKinesisStreamRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permission to write log records to Kinesis"
+   ],
+   "security_config": [
+    "Trusts regional CloudWatch Logs service principal",
+    "Granted Kinesis stream write permission"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'CWLToKinesisStreamRole', { assumedBy: new iam.ServicePrincipal(`logs.${this.region}.amazonaws.com`) }); kinesisDataStream.grantWrite(kinesisSubscriptionRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-CW-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "firehose",
+   "name": "KinesisFirehoseToS3",
+   "type": "queue",
+   "aws_service": "Amazon Data Firehose",
+   "handles_data": [
+    "archived application log events",
+    "delivery-error records"
+   ],
+   "security_config": [
+    "DirectPut delivery stream",
+    "GZIP compression",
+    "Five-MB or 300-second buffering",
+    "S3 prefixes archived-logs/ and archived-logs-errors/",
+    "Delivery configuration specifies NoEncryption",
+    "Firehose CloudWatch delivery logging enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new CfnDeliveryStream(this, 'KinesisFirehoseToS3', { deliveryStreamType: 'DirectPut', s3DestinationConfiguration: { ... compressionFormat: 'GZIP', encryptionConfiguration: { noEncryptionConfig: 'NoEncryption' }, cloudWatchLoggingOptions: { enabled: true, ... } } })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "AGENT-LEAK-01",
+    "AWS-CW-01",
+    "CWE-311",
+    "T1530",
+    "CWE-778",
+    "T1485",
+    "CWE-200",
+    "T1685"
+   ]
+  },
+  {
+   "id": "firehose-role",
+   "name": "KinesisFirehoseToS3Role",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to archived logs and Firehose delivery logs"
+   ],
+   "security_config": [
+    "Trusts firehose.amazonaws.com",
+    "Granted archive-bucket read/write and specified S3 multipart/object actions",
+    "Granted specified CloudWatch Logs creation and publishing actions"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'KinesisFirehoseToS3Role', { assumedBy: new iam.ServicePrincipal('firehose.amazonaws.com') })",
+    "cdk.ts: logArchiveBucket.grantReadWrite(kinesisFirehoseRole); kinesisFirehoseRole.addToPolicy(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "log-archive-bucket",
+   "name": "LogArchiveBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "archived application logs",
+    "Firehose delivery-error records"
+   ],
+   "security_config": [
+    "S3-managed encryption",
+    "All public access blocked",
+    "RETAIN removal policy",
+    "autoDeleteObjects set when environment is dev"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'LogArchiveBucket', { encryption: s3.BucketEncryption.S3_MANAGED, blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, ... })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "AWS-S3-04",
+    "AWS-S3-03",
+    "CWE-284",
+    "T1530",
+    "CWE-311",
+    "CWE-319",
+    "T1557",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "workflow",
+   "name": "WorkflowStateMachine",
+   "type": "compute",
+   "aws_service": "AWS Step Functions",
+   "handles_data": [
+    "workflow input",
+    "Lambda task results",
+    "execution history"
+   ],
+   "security_config": [
+    "Ten-minute timeout",
+    "Tracing enabled",
+    "ALL-level execution logging with execution data",
+    "Invokes primary Lambda then invokes secondary Lambda only when $.status equals SUCCESS"
+   ],
+   "evidence": [
+    "cdk.json: enableStepFunctionsComplexWorkflows is true",
+    "cdk.ts: new stepfunctions.StateMachine(this, 'WorkflowStateMachine', { tracingEnabled: true, logs: { level: stepfunctions.LogLevel.ALL, includeExecutionData: true }, ... })",
+    "cdk.ts: primaryLambdaTask.next(new stepfunctions.Choice(...).when(..., secondaryLambdaTask).otherwise(...))"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-STEP-01",
+    "AWS-APIGW-03",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "CWE-250",
+    "CWE-284",
+    "T1078.004",
+    "T1565",
+    "CWE-778",
+    "T1685.002"
+   ]
+  },
+  {
+   "id": "workflow-role",
+   "name": "WorkflowStateMachine execution role",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "Lambda invocation and execution-logging permissions"
+   ],
+   "security_config": [
+    "Generated Step Functions execution role",
+    "Granted invocation of both Lambdas",
+    "Specified CloudWatch Logs delivery-management actions granted on *"
+   ],
+   "evidence": [
+    "cdk.ts: primaryLambda.grantInvoke(stateMachine.role); secondaryLambda.grantInvoke(stateMachine.role)",
+    "cdk.ts: stateMachine.role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogDelivery', ...], resources: ['*'] }))"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-02",
+    "AWS-IAM-01",
+    "AWS-IAM-02",
+    "AWS-STEP-01",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "T1098",
+    "CWE-441",
+    "CWE-287"
+   ]
+  },
+  {
+   "id": "workflow-logs",
+   "name": "StateMachineLogGroup",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "workflow execution logs",
+    "workflow execution data"
+   ],
+   "security_config": [
+    "One-month retention",
+    "DESTROY removal policy",
+    "Receives ALL-level logs including execution data"
+   ],
+   "evidence": [
+    "cdk.ts: new logs.LogGroup(this, 'StateMachineLogGroup', { retention: logs.RetentionDays.ONE_MONTH, ... })",
+    "cdk.ts: logs: { level: stepfunctions.LogLevel.ALL, includeExecutionData: true }"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-GEN-01",
+    "AGENT-LEAK-01",
+    "AWS-STEP-01",
+    "CWE-778",
+    "T1685",
+    "CWE-693",
+    "T1485",
+    "CWE-200",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "api-workflow-role",
+   "name": "ApiGwStepFunctionsRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permission to start workflow executions"
+   ],
+   "security_config": [
+    "Trusts apigateway.amazonaws.com",
+    "Granted StartExecution on WorkflowStateMachine"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'ApiGwStepFunctionsRole', { assumedBy: new iam.ServicePrincipal('apigateway.amazonaws.com') }); stateMachine.grantStartExecution(sfIntegrationRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "api-callers",
+   "target": "api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "POST /process or POST /workflow requests",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: regional REST API and POST methods; no authorization configured"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "api",
+   "target": "primary",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "POST /process request through LambdaIntegration",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: processResource.addMethod('POST', new apigateway.LambdaIntegration(primaryLambda))"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "api",
+   "target": "api-access-logs",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "standard-field access logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: accessLogDestination: new apigateway.LogGroupLogDestination(new logs.LogGroup(this, 'ApiGatewayAccessLogs', ...))"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "api",
+   "target": "api-workflow-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "credentials for the Step Functions AWS integration",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: credentialsRole: sfIntegrationRole; role trusts apigateway.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "api",
+   "target": "workflow",
+   "type": "invokes",
+   "protocol": "SDK",
+   "data": "POST /workflow request mapped to StartExecution input",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new apigateway.AwsIntegration({ service: 'states', action: 'StartExecution', options: { credentialsRole: sfIntegrationRole, requestTemplates: ... } })"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "primary",
+   "target": "primary-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: PrimaryProcessorLambda role: primaryLambdaRole; PrimaryLambdaRole trusts lambda.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "secondary",
+   "target": "secondary-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: SecondaryProcessorLambda role: secondaryLambdaRole; SecondaryLambdaRole trusts lambda.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "primary-role",
+   "target": "data-store",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "read/write data permission; placeholder handler does not perform these operations",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: dataStoreTable.grantReadWriteData(primaryLambdaRole)"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "primary-role",
+   "target": "long-term-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "read/write objects permission; placeholder handler does not perform these operations",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: longTermStorageBucket.grantReadWrite(primaryLambdaRole)"
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "secondary-role",
+   "target": "long-term-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "read/write objects permission; placeholder handler does not perform these operations",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: longTermStorageBucket.grantReadWrite(secondaryLambdaRole)"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "primary-role",
+   "target": "main-topic",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "publish permission",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: mainSnsTopic.grantPublish(primaryLambdaRole)"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "primary-role",
+   "target": "error-topic",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "publish permission",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: errorSnsTopic.grantPublish(primaryLambdaRole)"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "primary-role",
+   "target": "event-bus",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "PutEvents permission",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: eventBus.grantPutEvents(primaryLambdaRole)"
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "event-bus",
+   "target": "event-rule",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "events filtered for source custom.app",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: EventBridgeToPrimaryLambdaRule eventBus: eventBus, eventPattern: { source: ['custom.app'] }"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "event-rule",
+   "target": "primary",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "matched application event",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: targets: [new targets.LambdaFunction(primaryLambda, ...)]"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "event-rule",
+   "target": "main-queue",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "failed target deliveries",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: LambdaFunction(primaryLambda, { deadLetterQueue: mainSqsQueue, retryAttempts: 2 })"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "main-topic",
+   "target": "main-topic-subscription",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "topic notifications",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: mainSnsTopic.addSubscription(new snsSubscriptions.LambdaSubscription(...))"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "main-topic-subscription",
+   "target": "primary",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "SNS notification",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new snsSubscriptions.LambdaSubscription(primaryLambda, ...)"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "main-topic-subscription",
+   "target": "main-queue",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "failed subscription deliveries",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: LambdaSubscription(primaryLambda, { deadLetterQueue: mainSqsQueue })"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "main-queue",
+   "target": "sqs-event-source",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "batches of processing or failed-delivery messages",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new lambdaEventSources.SqsEventSource(mainSqsQueue, ...)"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "sqs-event-source",
+   "target": "primary",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "SQS message batch",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: primaryLambda.addEventSource(new lambdaEventSources.SqsEventSource(...))"
+   ]
+  },
+  {
+   "id": "e22",
+   "source": "main-queue",
+   "target": "main-queue-dlq",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "messages exceeding five receives",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MainProcessingQueue deadLetterQueue: { maxReceiveCount: 5, queue: new sqs.Queue(this, 'MainProcessingQueueDLQ', ...) }"
+   ]
+  },
+  {
+   "id": "e23",
+   "source": "data-store",
+   "target": "dynamo-event-source",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "NEW_AND_OLD_IMAGES stream records",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: DataStoreTable stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES; DynamoEventSource(dataStoreTable, ...)"
+   ]
+  },
+  {
+   "id": "e24",
+   "source": "dynamo-event-source",
+   "target": "primary",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "DynamoDB stream record batch",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: primaryLambda.addEventSource(new lambdaEventSources.DynamoEventSource(dataStoreTable, ...))"
+   ]
+  },
+  {
+   "id": "e25",
+   "source": "dynamo-event-source",
+   "target": "main-queue",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "failed stream records",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: DynamoEventSource onFailure: new lambdaEventSources.SqsDlq(mainSqsQueue)"
+   ]
+  },
+  {
+   "id": "e26",
+   "source": "long-term-bucket",
+   "target": "primary",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "OBJECT_CREATED_PUT notifications for uploads/*.json",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: longTermStorageBucket.addEventNotification(s3.EventType.OBJECT_CREATED_PUT, new s3n.LambdaDestination(primaryLambda, ...), { prefix: 'uploads/', suffix: '.json' })"
+   ]
+  },
+  {
+   "id": "e27",
+   "source": "long-term-bucket",
+   "target": "main-queue",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "failed S3 notification deliveries",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new s3n.LambdaDestination(primaryLambda, { deadLetterQueue: mainSqsQueue })"
+   ]
+  },
+  {
+   "id": "e28",
+   "source": "primary",
+   "target": "error-topic",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "configured asynchronous invocation failure destination",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: primaryLambda onFailure: new lambdaEventSources.SnsDestination(errorSnsTopic)"
+   ]
+  },
+  {
+   "id": "e29",
+   "source": "secondary",
+   "target": "secondary-dlq",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "failed asynchronous Lambda events",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: secondaryLambda deadLetterQueueEnabled: true, deadLetterQueue: secondaryLambdaDLQ"
+   ]
+  },
+  {
+   "id": "e30",
+   "source": "kinesis-stream",
+   "target": "kinesis-event-source",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "Kinesis stream record batches",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new lambdaEventSources.KinesisEventSource(kinesisDataStream, ...)"
+   ]
+  },
+  {
+   "id": "e31",
+   "source": "kinesis-event-source",
+   "target": "secondary",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Kinesis record batch",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: secondaryLambda.addEventSource(new lambdaEventSources.KinesisEventSource(...))"
+   ]
+  },
+  {
+   "id": "e32",
+   "source": "kinesis-event-source",
+   "target": "secondary-dlq",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "failed Kinesis records",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: KinesisEventSource onFailure: new lambdaEventSources.SqsDlq(secondaryLambdaDLQ)"
+   ]
+  },
+  {
+   "id": "e33",
+   "source": "app-logs",
+   "target": "firehose-filter",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "all application log events",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: LogSubscriptionToFirehose logGroup: appLogGroup, filterPattern: logs.FilterPattern.allEvents()"
+   ]
+  },
+  {
+   "id": "e34",
+   "source": "firehose-filter",
+   "target": "cwl-firehose-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "CloudWatch Logs delivery permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: KinesisFirehoseStream(..., { role: firehoseSubscriptionRole }); role trusts regional logs service principal"
+   ]
+  },
+  {
+   "id": "e35",
+   "source": "firehose-filter",
+   "target": "firehose",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "application log records via DirectPut",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: destination: new targets.KinesisFirehoseStream(kinesisFirehoseDeliveryStream, ...)"
+   ]
+  },
+  {
+   "id": "e36",
+   "source": "app-logs",
+   "target": "kinesis-filter",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "all application log events",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: LogSubscriptionToKinesisStream logGroup: appLogGroup, filterPattern: logs.FilterPattern.allEvents()"
+   ]
+  },
+  {
+   "id": "e37",
+   "source": "kinesis-filter",
+   "target": "cwl-kinesis-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "CloudWatch Logs stream-delivery permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: KinesisStream(..., { role: kinesisSubscriptionRole }); role trusts regional logs service principal"
+   ]
+  },
+  {
+   "id": "e38",
+   "source": "kinesis-filter",
+   "target": "kinesis-stream",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "application log records",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: destination: new targets.KinesisStream(kinesisDataStream, ...)"
+   ]
+  },
+  {
+   "id": "e39",
+   "source": "firehose",
+   "target": "firehose-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "S3 delivery and delivery-log permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: s3DestinationConfiguration.roleArn: kinesisFirehoseRole.roleArn; role trusts firehose.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e40",
+   "source": "firehose",
+   "target": "log-archive-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "GZIP log archives and delivery-error output",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: s3DestinationConfiguration.bucketArn: logArchiveBucket.bucketArn, prefix: 'archived-logs/', errorOutputPrefix: 'archived-logs-errors/'"
+   ]
+  },
+  {
+   "id": "e41",
+   "source": "workflow",
+   "target": "workflow-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Step Functions execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: stateMachine.role; primaryLambda.grantInvoke(stateMachine.role)"
+   ]
+  },
+  {
+   "id": "e42",
+   "source": "workflow",
+   "target": "primary",
+   "type": "invokes",
+   "protocol": "SDK",
+   "data": "InvokePrimaryLambda task input and result",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new stepfunctionsTasks.LambdaInvoke(this, 'InvokePrimaryLambda', { lambdaFunction: primaryLambda, ... })"
+   ]
+  },
+  {
+   "id": "e43",
+   "source": "workflow",
+   "target": "secondary",
+   "type": "invokes",
+   "protocol": "SDK",
+   "data": "InvokeSecondaryLambda task input and result, conditional on $.status == SUCCESS",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new stepfunctionsTasks.LambdaInvoke(this, 'InvokeSecondaryLambda', ...); Choice.when(Condition.stringEquals('$.status', 'SUCCESS'), secondaryLambdaTask)"
+   ]
+  },
+  {
+   "id": "e44",
+   "source": "workflow",
+   "target": "workflow-logs",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "ALL-level execution logs including execution data",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: stateMachine logs: { destination: StateMachineLogGroup, level: stepfunctions.LogLevel.ALL, includeExecutionData: true }"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "Public API",
+   "nodes": [
+    "api-callers",
+    "api"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Application AWS account",
+   "nodes": [
+    "api-access-logs",
+    "primary",
+    "primary-role",
+    "secondary",
+    "secondary-role",
+    "long-term-bucket",
+    "data-store",
+    "main-queue",
+    "main-queue-dlq",
+    "secondary-dlq",
+    "main-topic",
+    "main-topic-subscription",
+    "error-topic",
+    "event-bus",
+    "event-rule",
+    "sqs-event-source",
+    "dynamo-event-source",
+    "kinesis-stream",
+    "kinesis-event-source",
+    "app-logs",
+    "firehose-filter",
+    "cwl-firehose-role",
+    "kinesis-filter",
+    "cwl-kinesis-role",
+    "firehose",
+    "firehose-role",
+    "log-archive-bucket",
+    "workflow",
+    "workflow-role",
+    "workflow-logs",
+    "api-workflow-role"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "api"
+ ],
+ "existing_controls": [
+  {
+   "control": "S3-managed encryption and block-all public access on both buckets",
+   "nodes": [
+    "long-term-bucket",
+    "log-archive-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: both buckets configure BucketEncryption.S3_MANAGED and BlockPublicAccess.BLOCK_ALL"
+   ]
+  },
+  {
+   "control": "KMS-managed encryption on the main queue, secondary dead-letter queue, and Kinesis stream",
+   "nodes": [
+    "main-queue",
+    "secondary-dlq",
+    "kinesis-stream"
+   ],
+   "evidence": [
+    "cdk.ts: QueueEncryption.KMS_MANAGED on MainProcessingQueue and SecondaryLambdaDLQ; StreamEncryption.KMS_MANAGED on KinesisRealtimeStream"
+   ]
+  },
+  {
+   "control": "DynamoDB point-in-time recovery",
+   "nodes": [
+    "data-store"
+   ],
+   "evidence": [
+    "cdk.ts: DataStoreTable pointInTimeRecovery: true"
+   ]
+  },
+  {
+   "control": "Scoped service-role grants and service-principal trust policies",
+   "nodes": [
+    "primary-role",
+    "secondary-role",
+    "firehose-role",
+    "cwl-firehose-role",
+    "cwl-kinesis-role",
+    "api-workflow-role",
+    "workflow-role"
+   ],
+   "evidence": [
+    "cdk.ts: role assumedBy declarations and resource grant calls; stateMachine.role Lambda invocation grants"
+   ]
+  },
+  {
+   "control": "Configured failure destinations and retries for event processing",
+   "nodes": [
+    "main-queue",
+    "main-queue-dlq",
+    "secondary-dlq",
+    "event-rule",
+    "dynamo-event-source",
+    "kinesis-event-source",
+    "main-topic-subscription"
+   ],
+   "evidence": [
+    "cdk.ts: queue deadLetterQueue, event target deadLetterQueue and retryAttempts, subscription deadLetterQueue, and event-source onFailure settings"
+   ]
+  },
+  {
+   "control": "API access logging and tracing; Step Functions execution logging and tracing",
+   "nodes": [
+    "api",
+    "api-access-logs",
+    "workflow",
+    "workflow-logs"
+   ],
+   "evidence": [
+    "cdk.ts: API deployOptions loggingLevel, tracingEnabled and accessLogDestination; state machine tracingEnabled and logs configuration"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The supplied cdk.json context applies, so both feature-flagged Kinesis and Step Functions constructs are included; environment is dev unless deployment overrides context.",
+  "API callers are modeled because the regional API exposes POST methods; no particular caller application or identity is specified.",
+  "For AWS-managed service integrations and SDK calls, authenticated and encrypted_in_transit describe assumed AWS service transport behavior, not explicit TLS settings in this CDK code.",
+  "IAM permission edges describe configured access, not observed runtime reads or writes: both inline Lambda handlers only log their events and return fixed responses.",
+  "API methods, state-machine states, S3 notification configuration, and Lambda log-retention-generated resources are represented on their containing nodes or by edges rather than as separate graph nodes. The Firehose delivery log group is named in configuration but is not explicitly created in this code.",
+  "The trust-boundary grouping represents the intended stack account; this code does not configure a VPC."
+ ],
+ "issues": []
+}

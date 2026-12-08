@@ -1,0 +1,241 @@
+{
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:45:04.019944+00:00",
+  "target": "gaming-screenshot-processor",
+  "overview": "",
+  "subsystems": [
+    {
+      "name": "Application",
+      "threats": [
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "The authorizer logs the entire event with `console.log('Custom Authorizer event:', JSON.stringify(event, null, 2))`. Someone who obtains those logs could replay a logged `Authorization` token to impersonate its bearer while the token remains valid.",
+          "Potential Impact": "Unauthorized requests under another user's identity.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1528",
+              "name": "Steal Application Access Token"
+            },
+            {
+              "id": "T1550",
+              "name": "Use Alternate Authentication Material"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "The custom authorizer sets every decision's `principalId` to the example value `user|a1b2c3d4`. If an Allow decision is produced, distinct callers are presented to backend functions as the same principal rather than their Cognito identity.",
+          "Potential Impact": "Caller impersonation and unreliable ownership decisions.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1656",
+              "name": "Impersonation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "The upload placeholder takes `imageId` from `event.queryStringParameters?.imageId` and returns it as an upload success, without binding the ID to a Cognito user or an uploaded object. A caller can claim to have uploaded an arbitrary image ID; no image is actually stored by this handler.",
+          "Potential Impact": "Misleading upload confirmations and, if that ID is later trusted, misattribution of images.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1036",
+              "name": "Masquerading"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "The image processor accepts `event.imageId` or a default and does not verify its source. When the TODO to write the processed bucket and metadata table is implemented, a crafted invocation from a principal able to invoke this Lambda could associate processing results with an attacker-chosen ID unless source and ownership are checked.",
+          "Potential Impact": "Incorrect or overwritten image-to-user metadata and processed-image references.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "Content moderation is enabled in context and the upload role can call `rekognition:DetectModerationLabels`, but the handler says the call is still a TODO. Once integrated, Rekognition's response crosses from an AWS-operated service into application decisions; altered or misassociated labels could change whether an image is accepted unless the result is correlated with the submitted image.",
+          "Potential Impact": "Incorrect moderation outcomes, including acceptance of prohibited images.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "The processed bucket is versioned, but CloudFront uses `CACHING_OPTIMIZED`. If an authorized writer replaces an image at an existing key, viewers may continue receiving the cached old version; no cache invalidation or versioned URL strategy is specified.",
+          "Potential Impact": "Viewers receive content that no longer matches the intended current image.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "The hard-coded `principalId: 'user|a1b2c3d4'` prevents authorizer decisions from distinguishing users. If access is allowed, a caller could deny making a particular upload or retrieval request because the recorded principal is shared.",
+          "Potential Impact": "Weak attribution during abuse investigations.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "The design specifies Lambda log retention of 7 days for the authorizer and 30 days for the other handlers, but no durable audit record for S3 object or DynamoDB item changes. A writer could dispute a change after the available application logs expire.",
+          "Potential Impact": "Difficulty determining who changed or deleted image data.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "CloudFront serves the processed bucket through an origin access identity, while its viewer behavior has no authentication requirement. CloudFront access logging is enabled, but an anonymous viewer can still deny being the person who fetched a particular image.",
+          "Potential Impact": "Limited accountability for image access or redistribution.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "Although the processed bucket has `blockPublicAccess: BLOCK_ALL`, CloudFront's default behavior permits public `GET` and `HEAD` through its origin access identity. Anyone who learns or guesses a processed-image path can request it without passing through the API's custom authorizer.",
+          "Potential Impact": "Exposure of users' screenshots to unauthorized viewers.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1530",
+              "name": "Data from Cloud Storage"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "All four handlers log their full event objects, and API Gateway sets `dataTraceEnabled: true`. Authorization headers, upload content or metadata, and retrieval identifiers may therefore enter logs accessible to log readers.",
+          "Potential Impact": "Disclosure of tokens and user-submitted data; logged tokens could enable replay.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1552",
+              "name": "Unsecured Credentials"
+            },
+            {
+              "id": "T1213",
+              "name": "Data from Information Repositories"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "The intended upload flow says it will `call Rekognition` for moderation. Once implemented, submitted image content or references will cross to that separately operated AWS service, which can handle that data independently of application-side bucket controls. The current placeholder does not make this call.",
+          "Potential Impact": "Image data becomes available outside the application's processing boundary.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "The planned `/retrieve/{imageId}` route is protected by an authorizer, but the retrieval TODO does not specify a check that the requested record belongs to the caller; it currently returns only a placeholder URL. If metadata reads are implemented using `imageId` alone, an authenticated user could probe another user's IDs and receive their metadata or image URLs.",
+          "Potential Impact": "Cross-user disclosure of image information.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1213",
+              "name": "Data from Information Repositories"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "API Gateway configures a `TokenAuthorizer` whose token is supplied as `event.authorizationToken`, but the placeholder Allow check looks at `event.headers?.authorization`. Ordinary token-authorizer events therefore do not meet that check and receive the default `Deny` decision.",
+          "Potential Impact": "Legitimate uploads and retrievals are unavailable with the shown handler.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The API exposes `/upload` and the CDK notes `TODO: Add request validator`; no API throttling or usage limit is specified. Repeated requests, including requests reaching the authorizer, could consume invocation capacity and generate extensive event logs.",
+          "Potential Impact": "Reduced availability and increased operating cost.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "With `enableDaxCache: true`, the DAX cluster has `replicationFactor: 1`, while the code also notes that its subnet group, security group and Lambda VPC placement are missing. If retrieval is changed to rely on DAX, a node failure or the described connectivity gap could prevent metadata lookups.",
+          "Potential Impact": "Failed image retrievals.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "CloudFront allows public image requests without a viewer authorization or rate-control setting shown. An attacker can repeatedly request processed-image URLs, driving edge or origin traffic independently of the authenticated API.",
+          "Potential Impact": "Higher delivery costs and possible degradation of image availability.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The API authorizes retrieval at the route level but does not specify per-image ownership enforcement. If the retrieval TODO is implemented as a lookup by `{imageId}` without comparing its `userId` to a validated caller identity, any authenticated user can read another user's records.",
+          "Potential Impact": "A user gains access to another user's image metadata.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The upload role has `rawImagesBucket.grantReadWrite` and permission to invoke the image processor; the processor role has read/write access to processed images and metadata. If the upload function is compromised when processing is implemented, attacker-controlled invocation data could cause the more privileged processor to make unauthorized downstream changes unless it independently validates the request.",
+          "Potential Impact": "A compromise of the upload component extends to processed images and metadata.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1648",
+              "name": "Serverless Execution"
+            },
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The conditional DAX service role receives `imageMetadataTable.grantReadWriteData` even though the retrieval Lambda is granted only DAX read operations. Compromise or misuse of that separately operated cache component could exercise table-write authority beyond the retrieval path's intended read access.",
+          "Potential Impact": "Unauthorized changes to image metadata.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        }
+      ],
+      "improvement_suggestions": [
+        "Provide the intended production Lambda implementations and deployment status: the shown handlers are placeholders and do not upload, process, retrieve stored metadata, or call Rekognition.",
+        "Specify token validation, API Gateway authorizer event handling, how Cognito identities reach handlers, and whether authorization is checked against each image's `userId`.",
+        "State whether processed images are meant to be public, unlisted, or private, and how CloudFront URLs, cache invalidation, and viewer access should work.",
+        "Describe upload size and format limits, request throttling, moderation failure handling, and which Rekognition results must be retained or trusted.",
+        "Clarify the DAX VPC configuration and whether retrieval must work when DAX is unavailable.",
+        "Describe audit requirements and access controls for API Gateway, Lambda, CloudFront, S3, DynamoDB and SNS logs or events."
+      ],
+      "files_analyzed": [],
+      "outcome": "completed",
+      "error_class": null
+    }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+    "kind": "quick",
+    "worker_model": "azure/gpt-6-sol",
+    "worker_provider": "OpenAI API",
+    "architect_model": null,
+    "architect_provider": null,
+    "llm_calls": 3,
+    "tool_calls": 3,
+    "tools_used": {
+      "list_references": 1,
+      "load_reference": 2
+    }
+  }
+}

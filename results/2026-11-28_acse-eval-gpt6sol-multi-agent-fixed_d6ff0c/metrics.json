@@ -1,0 +1,156 @@
+{
+ "n_scenarios": 10,
+ "variant": "fixed",
+ "errors": 0,
+ "threat_level": {
+  "precision": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "recall": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "f1": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "redundancy": {
+   "mean": 0.0,
+   "stdev": 0.0
+  }
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": {
+   "mean": 1.0,
+   "stdev": 0.0
+  },
+  "stride_false_positive": {
+   "mean": 0.08333333333333333,
+   "stdev": 0.11180339887498948
+  },
+  "affected_components_recall": {
+   "mean": 0.3747496947496947,
+   "stdev": 0.2311856157845683
+  },
+  "cwe_recall": {
+   "mean": 0.35845238095238097,
+   "stdev": 0.195367589169645
+  },
+  "mitre_recall": {
+   "mean": 0.21615079365079365,
+   "stdev": 0.17368753873295317
+  },
+  "owasp_recall": {
+   "mean": 0.7138095238095238,
+   "stdev": 0.0972746538243339
+  }
+ },
+ "tokens": {
+  "input": 1398997,
+  "output": 353888
+ },
+ "calls_total": 284,
+ "per_scenario": {
+  "aws-vdi-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 5,
+   "n_reference": 8,
+   "n_candidates": 5,
+   "rounds_run": 0,
+   "n_calls": 18
+  },
+  "contact-center-platform": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 12,
+   "n_reference": 5,
+   "n_candidates": 13,
+   "rounds_run": 0,
+   "n_calls": 32
+  },
+  "containerized-microservices": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 13,
+   "n_reference": 7,
+   "n_candidates": 13,
+   "rounds_run": 0,
+   "n_calls": 34
+  },
+  "crm-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 10,
+   "n_reference": 8,
+   "n_candidates": 10,
+   "rounds_run": 0,
+   "n_calls": 28
+  },
+  "eks-outposts": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 5,
+   "n_reference": 6,
+   "n_candidates": 6,
+   "rounds_run": 0,
+   "n_calls": 18
+  },
+  "ev-charging-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 13,
+   "n_reference": 7,
+   "n_candidates": 16,
+   "rounds_run": 0,
+   "n_calls": 34
+  },
+  "gaming-screenshot-processor": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 6,
+   "n_reference": 7,
+   "n_candidates": 8,
+   "rounds_run": 0,
+   "n_calls": 20
+  },
+  "serverless-event-driven-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 10,
+   "n_reference": 5,
+   "n_candidates": 11,
+   "rounds_run": 0,
+   "n_calls": 28
+  },
+  "social-media-backend": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 18,
+   "n_reference": 6,
+   "n_candidates": 19,
+   "rounds_run": 0,
+   "n_calls": 44
+  },
+  "unreal-engine-streaming": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 10,
+   "n_reference": 5,
+   "n_candidates": 11,
+   "rounds_run": 0,
+   "n_calls": 28
+  }
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "run": "2026-11-28_acse-eval-gpt6sol-multi-agent-fixed_d6ff0c",
+ "rule": {
+  "version": "judge-rule-v1-draft",
+  "judge_version": "judge-v1-draft-kimi-k2.6",
+  "top_per_reference": 5,
+  "top_per_generated": 2,
+  "cosine_floor": 0.86,
+  "partial_weight_sensitivity": 0.5
+ },
+ "judge": {
+  "version": "judge-v1-draft-kimi-k2.6",
+  "prompt_file": "prompts/matcher/judge_same_threat_v1.md",
+  "provider": "azure-openai",
+  "model": "Kimi-K2.6",
+  "temperature": 0.0,
+  "seed": 42,
+  "max_tokens": 8000,
+  "partial_counts_as_match": false,
+  "prompt_sha256_12": "4eaee2ea5122"
+ },
+ "n_scenarios": 10,
+ "n_scored": 0,
+ "fresh_judge_calls": 0,
+ "aggregate": {
+  "precision": null,
+  "recall": null,
+  "recall_excluding_partial": null,
+  "f1": null,
+  "false_positives": null
+ },
+ "aggregate_sensitivity_partial_half": null,
+ "aggregate_one_to_one": null,
+ "verdict_distribution": {},
+ "per_scenario": {
+  "aws-vdi-architecture": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "contact-center-platform": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "containerized-microservices": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "crm-system": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "eks-outposts": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "ev-charging-system": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "gaming-screenshot-processor": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "serverless-event-driven-architecture": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "social-media-backend": {
+   "error": "cannot read generated threats: 'text'"
+  },
+  "unreal-engine-streaming": {
+   "error": "cannot read generated threats: 'text'"
+  }
+ }
+}

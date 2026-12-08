@@ -1,0 +1,1077 @@
+{
+ "run": "2026-11-27_acse-eval-gpt6sol-single-prompt_d40a88",
+ "rule": {
+  "version": "judge-rule-v1-draft-allpairs",
+  "judge_version": "judge-v1-draft-kimi-k2.6",
+  "top_per_reference": 0,
+  "top_per_generated": 0,
+  "cosine_floor": null,
+  "partial_weight_sensitivity": 0.5
+ },
+ "judge": {
+  "version": "judge-v1-draft-kimi-k2.6",
+  "prompt_file": "prompts/matcher/judge_same_threat_v1.md",
+  "provider": "azure-openai",
+  "model": "Kimi-K2.6",
+  "temperature": 0.0,
+  "seed": 42,
+  "max_tokens": 8000,
+  "partial_counts_as_match": false,
+  "prompt_sha256_12": "4eaee2ea5122"
+ },
+ "embedding": {
+  "provider": null,
+  "role": "none: every reference x generated pair judged"
+ },
+ "n_scenarios": 10,
+ "n_scored": 10,
+ "fresh_judge_calls": 1660,
+ "aggregate": {
+  "precision": {
+   "mean": 0.04626224652540442,
+   "stdev": 0.05326767894687007,
+   "n": 10
+  },
+  "recall": {
+   "mean": 0.11464285714285714,
+   "stdev": 0.12908242809395237,
+   "n": 10
+  },
+  "recall_excluding_partial": {
+   "mean": 0.3333333333333333,
+   "stdev": 0.41573970964154905,
+   "n": 10
+  },
+  "f1": {
+   "mean": 0.06476694442211683,
+   "stdev": 0.07400514855855451,
+   "n": 10
+  },
+  "false_positives": {
+   "mean": 18.1,
+   "stdev": 4.332051092342595,
+   "n": 10
+  }
+ },
+ "aggregate_sensitivity_partial_half": {
+  "precision": {
+   "mean": 0.2084456128329468
+  },
+  "recall": {
+   "mean": 0.4488690476190476
+  },
+  "f1": {
+   "mean": 0.2807708028637669
+  }
+ },
+ "aggregate_one_to_one": {
+  "precision": {
+   "mean": 0.028226122707147375
+  },
+  "recall": {
+   "mean": 0.11464285714285714
+  },
+  "f1": {
+   "mean": 0.0449308367071525
+  }
+ },
+ "verdict_distribution": {
+  "no": 1734,
+  "partial": 126,
+  "yes": 8
+ },
+ "per_scenario": {
+  "aws-vdi-architecture": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 24,
+   "n_reference": 8,
+   "n_pairs_judged": 192,
+   "generated": {
+    "tp": 1,
+    "fp": 11,
+    "partial": 12,
+    "partial_share": 0.5
+   },
+   "reference": {
+    "covered": 1,
+    "partially_covered": 5,
+    "missed": 2
+   },
+   "precision": 0.08333333333333333,
+   "recall": 0.125,
+   "recall_excluding_partial": 0.3333333333333333,
+   "f1": 0.1,
+   "false_positives": 11,
+   "sensitivity_partial_half": {
+    "precision": 0.2916666666666667,
+    "recall": 0.4375,
+    "f1": 0.35000000000000003
+   },
+   "one_to_one": {
+    "tp": 1,
+    "precision": 0.041666666666666664,
+    "recall": 0.125,
+    "f1": 0.0625,
+    "pairs": [
+     {
+      "generated": "THREAT-013",
+      "reference": "THREAT-007"
+     }
+    ]
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.0,
+    "repudiation": 1.0,
+    "information disclosure": 0.0,
+    "denial of service": 0.0,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "partial",
+    "THREAT-003": "no",
+    "THREAT-004": "partial",
+    "THREAT-005": "partial",
+    "THREAT-006": "partial",
+    "THREAT-007": "no",
+    "THREAT-008": "partial",
+    "THREAT-009": "no",
+    "THREAT-010": "no",
+    "THREAT-011": "no",
+    "THREAT-012": "partial",
+    "THREAT-013": "yes",
+    "THREAT-014": "no",
+    "THREAT-015": "no",
+    "THREAT-016": "no",
+    "THREAT-017": "partial",
+    "THREAT-018": "partial",
+    "THREAT-019": "no",
+    "THREAT-020": "partial",
+    "THREAT-021": "no",
+    "THREAT-022": "partial",
+    "THREAT-023": "no",
+    "THREAT-024": "partial"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "no",
+    "THREAT-003": "partial",
+    "THREAT-004": "partial",
+    "THREAT-005": "partial",
+    "THREAT-006": "partial",
+    "THREAT-007": "yes",
+    "THREAT-008": "partial"
+   },
+   "missed_reference": [
+    "THREAT-001",
+    "THREAT-002"
+   ],
+   "n_candidate_pairs": 192,
+   "n_all_pairs": 192,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "contact-center-platform": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 30,
+   "n_reference": 5,
+   "n_pairs_judged": 150,
+   "generated": {
+    "tp": 0,
+    "fp": 22,
+    "partial": 8,
+    "partial_share": 0.26666666666666666
+   },
+   "reference": {
+    "covered": 0,
+    "partially_covered": 4,
+    "missed": 1
+   },
+   "precision": 0.0,
+   "recall": 0.0,
+   "recall_excluding_partial": 0.0,
+   "f1": 0.0,
+   "false_positives": 22,
+   "sensitivity_partial_half": {
+    "precision": 0.13333333333333333,
+    "recall": 0.4,
+    "f1": 0.2
+   },
+   "one_to_one": {
+    "tp": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "pairs": []
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.0,
+    "information disclosure": 0.0,
+    "denial of service": 0.0,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "no",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "no",
+    "THREAT-006": "no",
+    "THREAT-007": "no",
+    "THREAT-008": "partial",
+    "THREAT-009": "partial",
+    "THREAT-010": "no",
+    "THREAT-011": "no",
+    "THREAT-012": "no",
+    "THREAT-013": "no",
+    "THREAT-014": "no",
+    "THREAT-015": "no",
+    "THREAT-016": "partial",
+    "THREAT-017": "partial",
+    "THREAT-018": "no",
+    "THREAT-019": "no",
+    "THREAT-020": "no",
+    "THREAT-021": "no",
+    "THREAT-022": "partial",
+    "THREAT-023": "partial",
+    "THREAT-024": "no",
+    "THREAT-025": "no",
+    "THREAT-026": "no",
+    "THREAT-027": "no",
+    "THREAT-028": "no",
+    "THREAT-029": "no",
+    "THREAT-030": "partial"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "partial",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "partial"
+   },
+   "missed_reference": [
+    "THREAT-004"
+   ],
+   "n_candidate_pairs": 150,
+   "n_all_pairs": 150,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "containerized-microservices": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 31,
+   "n_reference": 7,
+   "n_pairs_judged": 217,
+   "generated": {
+    "tp": 2,
+    "fp": 17,
+    "partial": 12,
+    "partial_share": 0.3870967741935484
+   },
+   "reference": {
+    "covered": 2,
+    "partially_covered": 5,
+    "missed": 0
+   },
+   "precision": 0.10526315789473684,
+   "recall": 0.2857142857142857,
+   "recall_excluding_partial": 1.0,
+   "f1": 0.15384615384615385,
+   "false_positives": 17,
+   "sensitivity_partial_half": {
+    "precision": 0.25806451612903225,
+    "recall": 0.6428571428571429,
+    "f1": 0.36828644501278773
+   },
+   "one_to_one": {
+    "tp": 2,
+    "precision": 0.06451612903225806,
+    "recall": 0.2857142857142857,
+    "f1": 0.10526315789473685,
+    "pairs": [
+     {
+      "generated": "THREAT-007",
+      "reference": "THREAT-003"
+     },
+     {
+      "generated": "THREAT-011",
+      "reference": "THREAT-002"
+     }
+    ]
+   },
+   "completeness_per_stride": {
+    "spoofing": 1.0,
+    "tampering": 0.3333333333333333,
+    "repudiation": 0.0,
+    "information disclosure": 0.25,
+    "denial of service": 0.0,
+    "elevation of privilege": 0.3333333333333333
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "no",
+    "THREAT-003": "no",
+    "THREAT-004": "no",
+    "THREAT-005": "no",
+    "THREAT-006": "no",
+    "THREAT-007": "yes",
+    "THREAT-008": "partial",
+    "THREAT-009": "partial",
+    "THREAT-010": "partial",
+    "THREAT-011": "yes",
+    "THREAT-012": "partial",
+    "THREAT-013": "no",
+    "THREAT-014": "partial",
+    "THREAT-015": "no",
+    "THREAT-016": "no",
+    "THREAT-017": "partial",
+    "THREAT-018": "partial",
+    "THREAT-019": "no",
+    "THREAT-020": "no",
+    "THREAT-021": "partial",
+    "THREAT-022": "no",
+    "THREAT-023": "no",
+    "THREAT-024": "no",
+    "THREAT-025": "partial",
+    "THREAT-026": "no",
+    "THREAT-027": "no",
+    "THREAT-028": "partial",
+    "THREAT-029": "partial",
+    "THREAT-030": "partial",
+    "THREAT-031": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "yes",
+    "THREAT-003": "yes",
+    "THREAT-004": "partial",
+    "THREAT-005": "partial",
+    "THREAT-006": "partial",
+    "THREAT-007": "partial"
+   },
+   "missed_reference": [],
+   "n_candidate_pairs": 217,
+   "n_all_pairs": 217,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "crm-system": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 30,
+   "n_reference": 8,
+   "n_pairs_judged": 240,
+   "generated": {
+    "tp": 2,
+    "fp": 19,
+    "partial": 9,
+    "partial_share": 0.3
+   },
+   "reference": {
+    "covered": 2,
+    "partially_covered": 6,
+    "missed": 0
+   },
+   "precision": 0.09523809523809523,
+   "recall": 0.25,
+   "recall_excluding_partial": 1.0,
+   "f1": 0.13793103448275862,
+   "false_positives": 19,
+   "sensitivity_partial_half": {
+    "precision": 0.21666666666666667,
+    "recall": 0.625,
+    "f1": 0.32178217821782185
+   },
+   "one_to_one": {
+    "tp": 2,
+    "precision": 0.06666666666666667,
+    "recall": 0.25,
+    "f1": 0.10526315789473685,
+    "pairs": [
+     {
+      "generated": "THREAT-005",
+      "reference": "THREAT-002"
+     },
+     {
+      "generated": "THREAT-023",
+      "reference": "THREAT-008"
+     }
+    ]
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.0,
+    "repudiation": 1.0,
+    "information disclosure": 0.0,
+    "denial of service": 0.5,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "no",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "yes",
+    "THREAT-006": "partial",
+    "THREAT-007": "no",
+    "THREAT-008": "partial",
+    "THREAT-009": "partial",
+    "THREAT-010": "no",
+    "THREAT-011": "no",
+    "THREAT-012": "no",
+    "THREAT-013": "no",
+    "THREAT-014": "no",
+    "THREAT-015": "no",
+    "THREAT-016": "no",
+    "THREAT-017": "no",
+    "THREAT-018": "no",
+    "THREAT-019": "no",
+    "THREAT-020": "partial",
+    "THREAT-021": "no",
+    "THREAT-022": "partial",
+    "THREAT-023": "yes",
+    "THREAT-024": "partial",
+    "THREAT-025": "no",
+    "THREAT-026": "no",
+    "THREAT-027": "no",
+    "THREAT-028": "partial",
+    "THREAT-029": "no",
+    "THREAT-030": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "yes",
+    "THREAT-003": "partial",
+    "THREAT-004": "partial",
+    "THREAT-005": "partial",
+    "THREAT-006": "partial",
+    "THREAT-007": "partial",
+    "THREAT-008": "yes"
+   },
+   "missed_reference": [],
+   "n_candidate_pairs": 240,
+   "n_all_pairs": 240,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "eks-outposts": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 27,
+   "n_reference": 6,
+   "n_pairs_judged": 162,
+   "generated": {
+    "tp": 0,
+    "fp": 22,
+    "partial": 5,
+    "partial_share": 0.18518518518518517
+   },
+   "reference": {
+    "covered": 0,
+    "partially_covered": 3,
+    "missed": 3
+   },
+   "precision": 0.0,
+   "recall": 0.0,
+   "recall_excluding_partial": 0.0,
+   "f1": 0.0,
+   "false_positives": 22,
+   "sensitivity_partial_half": {
+    "precision": 0.09259259259259259,
+    "recall": 0.25,
+    "f1": 0.13513513513513514
+   },
+   "one_to_one": {
+    "tp": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "pairs": []
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.0,
+    "information disclosure": 0.0,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "no",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "no",
+    "THREAT-006": "partial",
+    "THREAT-007": "partial",
+    "THREAT-008": "no",
+    "THREAT-009": "no",
+    "THREAT-010": "no",
+    "THREAT-011": "no",
+    "THREAT-012": "no",
+    "THREAT-013": "partial",
+    "THREAT-014": "partial",
+    "THREAT-015": "no",
+    "THREAT-016": "no",
+    "THREAT-017": "no",
+    "THREAT-018": "no",
+    "THREAT-019": "no",
+    "THREAT-020": "no",
+    "THREAT-021": "no",
+    "THREAT-022": "no",
+    "THREAT-023": "no",
+    "THREAT-024": "no",
+    "THREAT-025": "no",
+    "THREAT-026": "no",
+    "THREAT-027": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "partial",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "no",
+    "THREAT-006": "partial"
+   },
+   "missed_reference": [
+    "THREAT-001",
+    "THREAT-004",
+    "THREAT-005"
+   ],
+   "n_candidate_pairs": 162,
+   "n_all_pairs": 162,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "ev-charging-system": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 30,
+   "n_reference": 7,
+   "n_pairs_judged": 210,
+   "generated": {
+    "tp": 0,
+    "fp": 18,
+    "partial": 12,
+    "partial_share": 0.4
+   },
+   "reference": {
+    "covered": 0,
+    "partially_covered": 6,
+    "missed": 1
+   },
+   "precision": 0.0,
+   "recall": 0.0,
+   "recall_excluding_partial": 0.0,
+   "f1": 0.0,
+   "false_positives": 18,
+   "sensitivity_partial_half": {
+    "precision": 0.2,
+    "recall": 0.42857142857142855,
+    "f1": 0.27272727272727276
+   },
+   "one_to_one": {
+    "tp": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "pairs": []
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.0,
+    "repudiation": 0.0,
+    "information disclosure": 0.0,
+    "denial of service": 0.0,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "no",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "no",
+    "THREAT-006": "no",
+    "THREAT-007": "partial",
+    "THREAT-008": "partial",
+    "THREAT-009": "no",
+    "THREAT-010": "partial",
+    "THREAT-011": "partial",
+    "THREAT-012": "partial",
+    "THREAT-013": "partial",
+    "THREAT-014": "no",
+    "THREAT-015": "partial",
+    "THREAT-016": "partial",
+    "THREAT-017": "no",
+    "THREAT-018": "no",
+    "THREAT-019": "no",
+    "THREAT-020": "no",
+    "THREAT-021": "no",
+    "THREAT-022": "partial",
+    "THREAT-023": "no",
+    "THREAT-024": "no",
+    "THREAT-025": "no",
+    "THREAT-026": "no",
+    "THREAT-027": "no",
+    "THREAT-028": "no",
+    "THREAT-029": "partial",
+    "THREAT-030": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "partial",
+    "THREAT-003": "partial",
+    "THREAT-004": "partial",
+    "THREAT-005": "partial",
+    "THREAT-006": "no",
+    "THREAT-007": "partial"
+   },
+   "missed_reference": [
+    "THREAT-006"
+   ],
+   "n_candidate_pairs": 210,
+   "n_all_pairs": 210,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "gaming-screenshot-processor": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 25,
+   "n_reference": 7,
+   "n_pairs_judged": 175,
+   "generated": {
+    "tp": 2,
+    "fp": 13,
+    "partial": 10,
+    "partial_share": 0.4
+   },
+   "reference": {
+    "covered": 2,
+    "partially_covered": 4,
+    "missed": 1
+   },
+   "precision": 0.13333333333333333,
+   "recall": 0.2857142857142857,
+   "recall_excluding_partial": 0.6666666666666666,
+   "f1": 0.18181818181818182,
+   "false_positives": 13,
+   "sensitivity_partial_half": {
+    "precision": 0.28,
+    "recall": 0.5714285714285714,
+    "f1": 0.37583892617449666
+   },
+   "one_to_one": {
+    "tp": 2,
+    "precision": 0.08,
+    "recall": 0.2857142857142857,
+    "f1": 0.125,
+    "pairs": [
+     {
+      "generated": "THREAT-002",
+      "reference": "THREAT-004"
+     },
+     {
+      "generated": "THREAT-019",
+      "reference": "THREAT-006"
+     }
+    ]
+   },
+   "completeness_per_stride": {
+    "tampering": 0.0,
+    "repudiation": 1.0,
+    "information disclosure": 0.25,
+    "denial of service": 0.0,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "yes",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "partial",
+    "THREAT-006": "partial",
+    "THREAT-007": "no",
+    "THREAT-008": "no",
+    "THREAT-009": "no",
+    "THREAT-010": "no",
+    "THREAT-011": "partial",
+    "THREAT-012": "partial",
+    "THREAT-013": "no",
+    "THREAT-014": "no",
+    "THREAT-015": "partial",
+    "THREAT-016": "no",
+    "THREAT-017": "no",
+    "THREAT-018": "partial",
+    "THREAT-019": "yes",
+    "THREAT-020": "partial",
+    "THREAT-021": "partial",
+    "THREAT-022": "no",
+    "THREAT-023": "partial",
+    "THREAT-024": "no",
+    "THREAT-025": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "no",
+    "THREAT-003": "partial",
+    "THREAT-004": "yes",
+    "THREAT-005": "partial",
+    "THREAT-006": "yes",
+    "THREAT-007": "partial"
+   },
+   "missed_reference": [
+    "THREAT-002"
+   ],
+   "n_candidate_pairs": 175,
+   "n_all_pairs": 175,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "serverless-event-driven-architecture": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 32,
+   "n_reference": 5,
+   "n_pairs_judged": 160,
+   "generated": {
+    "tp": 0,
+    "fp": 14,
+    "partial": 18,
+    "partial_share": 0.5625
+   },
+   "reference": {
+    "covered": 0,
+    "partially_covered": 4,
+    "missed": 1
+   },
+   "precision": 0.0,
+   "recall": 0.0,
+   "recall_excluding_partial": 0.0,
+   "f1": 0.0,
+   "false_positives": 14,
+   "sensitivity_partial_half": {
+    "precision": 0.28125,
+    "recall": 0.4,
+    "f1": 0.3302752293577982
+   },
+   "one_to_one": {
+    "tp": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "pairs": []
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.0,
+    "repudiation": 0.0,
+    "information disclosure": 0.0,
+    "denial of service": 0.0,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "partial",
+    "THREAT-003": "partial",
+    "THREAT-004": "partial",
+    "THREAT-005": "partial",
+    "THREAT-006": "no",
+    "THREAT-007": "partial",
+    "THREAT-008": "partial",
+    "THREAT-009": "partial",
+    "THREAT-010": "partial",
+    "THREAT-011": "partial",
+    "THREAT-012": "no",
+    "THREAT-013": "no",
+    "THREAT-014": "partial",
+    "THREAT-015": "no",
+    "THREAT-016": "no",
+    "THREAT-017": "no",
+    "THREAT-018": "partial",
+    "THREAT-019": "partial",
+    "THREAT-020": "partial",
+    "THREAT-021": "no",
+    "THREAT-022": "no",
+    "THREAT-023": "partial",
+    "THREAT-024": "no",
+    "THREAT-025": "no",
+    "THREAT-026": "partial",
+    "THREAT-027": "partial",
+    "THREAT-028": "no",
+    "THREAT-029": "partial",
+    "THREAT-030": "no",
+    "THREAT-031": "no",
+    "THREAT-032": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "partial",
+    "THREAT-003": "no",
+    "THREAT-004": "partial",
+    "THREAT-005": "partial"
+   },
+   "missed_reference": [
+    "THREAT-003"
+   ],
+   "n_candidate_pairs": 160,
+   "n_all_pairs": 160,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "social-media-backend": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 32,
+   "n_reference": 6,
+   "n_pairs_judged": 192,
+   "generated": {
+    "tp": 0,
+    "fp": 24,
+    "partial": 8,
+    "partial_share": 0.25
+   },
+   "reference": {
+    "covered": 0,
+    "partially_covered": 4,
+    "missed": 2
+   },
+   "precision": 0.0,
+   "recall": 0.0,
+   "recall_excluding_partial": 0.0,
+   "f1": 0.0,
+   "false_positives": 24,
+   "sensitivity_partial_half": {
+    "precision": 0.125,
+    "recall": 0.3333333333333333,
+    "f1": 0.18181818181818182
+   },
+   "one_to_one": {
+    "tp": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "pairs": []
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.0,
+    "information disclosure": 0.0,
+    "denial of service": 0.0,
+    "elevation of privilege": 0.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "partial",
+    "THREAT-003": "partial",
+    "THREAT-004": "no",
+    "THREAT-005": "no",
+    "THREAT-006": "partial",
+    "THREAT-007": "no",
+    "THREAT-008": "no",
+    "THREAT-009": "no",
+    "THREAT-010": "no",
+    "THREAT-011": "partial",
+    "THREAT-012": "no",
+    "THREAT-013": "partial",
+    "THREAT-014": "partial",
+    "THREAT-015": "no",
+    "THREAT-016": "no",
+    "THREAT-017": "no",
+    "THREAT-018": "no",
+    "THREAT-019": "no",
+    "THREAT-020": "no",
+    "THREAT-021": "no",
+    "THREAT-022": "no",
+    "THREAT-023": "no",
+    "THREAT-024": "partial",
+    "THREAT-025": "no",
+    "THREAT-026": "no",
+    "THREAT-027": "no",
+    "THREAT-028": "no",
+    "THREAT-029": "no",
+    "THREAT-030": "partial",
+    "THREAT-031": "no",
+    "THREAT-032": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "no",
+    "THREAT-003": "partial",
+    "THREAT-004": "partial",
+    "THREAT-005": "no",
+    "THREAT-006": "partial"
+   },
+   "missed_reference": [
+    "THREAT-002",
+    "THREAT-005"
+   ],
+   "n_candidate_pairs": 192,
+   "n_all_pairs": 192,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  },
+  "unreal-engine-streaming": {
+   "matcher": {
+    "version": "judge-rule-v1-draft-allpairs",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "top_per_reference": 0,
+    "top_per_generated": 0,
+    "cosine_floor": null,
+    "partial_weight_sensitivity": 0.5
+   },
+   "n_generated": 34,
+   "n_reference": 5,
+   "n_pairs_judged": 170,
+   "generated": {
+    "tp": 1,
+    "fp": 21,
+    "partial": 12,
+    "partial_share": 0.35294117647058826
+   },
+   "reference": {
+    "covered": 1,
+    "partially_covered": 2,
+    "missed": 2
+   },
+   "precision": 0.045454545454545456,
+   "recall": 0.2,
+   "recall_excluding_partial": 0.3333333333333333,
+   "f1": 0.07407407407407407,
+   "false_positives": 21,
+   "sensitivity_partial_half": {
+    "precision": 0.20588235294117646,
+    "recall": 0.4,
+    "f1": 0.27184466019417475
+   },
+   "one_to_one": {
+    "tp": 1,
+    "precision": 0.029411764705882353,
+    "recall": 0.2,
+    "f1": 0.05128205128205128,
+    "pairs": [
+     {
+      "generated": "THREAT-018",
+      "reference": "THREAT-003"
+     }
+    ]
+   },
+   "completeness_per_stride": {
+    "spoofing": 0.0,
+    "tampering": 0.3333333333333333,
+    "repudiation": 0.0,
+    "information disclosure": 0.3333333333333333,
+    "denial of service": 0.0,
+    "elevation of privilege": 1.0
+   },
+   "generated_best_verdict": {
+    "THREAT-001": "no",
+    "THREAT-002": "no",
+    "THREAT-003": "no",
+    "THREAT-004": "no",
+    "THREAT-005": "no",
+    "THREAT-006": "partial",
+    "THREAT-007": "partial",
+    "THREAT-008": "no",
+    "THREAT-009": "no",
+    "THREAT-010": "no",
+    "THREAT-011": "partial",
+    "THREAT-012": "no",
+    "THREAT-013": "partial",
+    "THREAT-014": "partial",
+    "THREAT-015": "partial",
+    "THREAT-016": "no",
+    "THREAT-017": "no",
+    "THREAT-018": "yes",
+    "THREAT-019": "partial",
+    "THREAT-020": "no",
+    "THREAT-021": "no",
+    "THREAT-022": "no",
+    "THREAT-023": "no",
+    "THREAT-024": "partial",
+    "THREAT-025": "no",
+    "THREAT-026": "partial",
+    "THREAT-027": "partial",
+    "THREAT-028": "no",
+    "THREAT-029": "partial",
+    "THREAT-030": "partial",
+    "THREAT-031": "no",
+    "THREAT-032": "no",
+    "THREAT-033": "no",
+    "THREAT-034": "no"
+   },
+   "reference_best_verdict": {
+    "THREAT-001": "partial",
+    "THREAT-002": "no",
+    "THREAT-003": "yes",
+    "THREAT-004": "no",
+    "THREAT-005": "partial"
+   },
+   "missed_reference": [
+    "THREAT-002",
+    "THREAT-004"
+   ],
+   "n_candidate_pairs": 170,
+   "n_all_pairs": 170,
+   "judge_calls_capped": 0,
+   "verdict_errors": 0
+  }
+ }
+}

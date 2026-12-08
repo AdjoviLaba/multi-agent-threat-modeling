@@ -1,0 +1,445 @@
+{
+ "cmd": [
+  "stride-gpt",
+  "quick",
+  "-i",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/contact-center-platform/description.md",
+  "-o",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/contact-center-platform/report.md",
+  "-f",
+  "markdown",
+  "--worker-model",
+  "azure/gpt-6-sol",
+  "--worker-api-key",
+  "<redacted>",
+  "--no-architect"
+ ],
+ "returncode": 0,
+ "latency_s": 37.521766662597656,
+ "stdout_tail": "╭──────────────────────────────────────────────────────────────────────────────╮\n│ STRIDE-GPT Quick Threat Model                                                │\n│                                                                              │\n│ Source:                                                                      │\n│ results/2026-11-27_acse-eval-gpt6sol-s │\n│ tride-gpt_50299c/raw/stride-gpt/contact-center-platform/description.md       │\n│ Model: OpenAI / azure/gpt-6-sol                                              │\n╰──────────────────────────────────────────────────────────────────────────────╯\nReport written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/contact-center-platform/report.md\nIntermediate written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/contact-center-platform/report.run.json\n\nA copy of this report has been saved to \n~/.stride-gpt/reports/quick/contact-center-platform_2026-11-27T184204\nZ.json\nHTML view: \n~/.stride-gpt/reports/quick/contact-center-platform_2026-11-27T184204\nZ.html\nView previous quick reports with: stride-gpt reports --quick\n",
+ "stderr_tail": "",
+ "report_json": "stride-gpt/contact-center-platform/threat-model.stride-gpt.json",
+ "report": {
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:42:04.183640+00:00",
+  "target": "contact-center-platform",
+  "overview": "",
+  "subsystems": [
+   {
+    "name": "Application",
+    "threats": [
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "The public API defines GET and POST methods on `/items` but specifies no authorizer or API key. A caller can present requests as though they came from a legitimate contact-center client; the API has no configured means to establish that identity.",
+      "Potential Impact": "Unauthorized callers can invoke the Lambda and, depending on its undisclosed handler logic, access or submit contact-center data.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "CloudFront points to API Gateway, but the regional API URL is also output as `ApiGatewayEndpoint`. No origin-only restriction is specified, so a caller can bypass CloudFront and present a direct API request that appears to the Lambda to be an ordinary invocation.",
+      "Potential Impact": "Any controls later applied only at CloudFront would not protect the direct API endpoint.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "Amazon Connect uses `identityManagementType: 'CONNECT_MANAGED'`. If an attacker obtains a Connect-managed agent or administrator login, they can act under that person's contact-center identity; the description does not specify MFA or other account protections.",
+      "Potential Impact": "The attacker could access calls or perform contact-center actions attributed to the impersonated user, subject to that account's permissions.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "The Fargate task pulls `amazon/amazon-ecs-sample` using `ContainerImage.fromRegistry`, without an image digest. If the externally supplied image or its distribution path is compromised, an attacker-controlled image can be presented as the expected service image on a future deployment.",
+      "Potential Impact": "Untrusted code could run behind the public load balancer.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1195",
+        "name": "Supply Chain Compromise"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "The unauthenticated `/items` POST method invokes `exampleLambda`. If the missing `lambda-handler` implementation writes submitted values to the interactions table or other stores, an arbitrary caller can submit forged interaction records; no input validation or integrity check is shown.",
+      "Potential Impact": "Contact-center records or downstream analytics could become inaccurate.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "One `lambdaExecutionRole` has `grantReadWriteData` on DynamoDB, `grantReadWrite` on S3, Kinesis and OpenSearch, and queue send/consume permissions. Compromise of the API-invoked Lambda would let the attacker alter several stores rather than only the resource needed for one operation.",
+      "Potential Impact": "Interactions, recordings, search results and event data could be corrupted across the platform.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "The OpenSearch security group permits `allTcp` from the entire VPC CIDR, beyond the narrower Lambda-to-port-443 rule. A compromised VPC workload could reach the domain and attempt to change indexed contact-center data if its domain-level authentication and authorization permit it; those effective access rules are not shown.",
+      "Potential Impact": "Search results and analytics could be manipulated.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "The unpinned external container image is a separate supply-chain boundary. A malicious image update could change responses served by the public Fargate service even when the CDK application code is unchanged.",
+      "Potential Impact": "Users could receive attacker-modified service content or responses.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1195",
+        "name": "Supply Chain Compromise"
+       },
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "The API enables method logging but configures no authorizer and no `accessLogDestination`. A caller who submits a damaging `/items` request can later deny it; the configured logs do not establish an authenticated caller identity.",
+      "Potential Impact": "Investigators may be unable to attribute unauthorized API actions to a person or client.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "S3 recordings are versioned, but no S3 object-level audit logging is specified. A principal using the Lambda role's recording-bucket read/write grant could replace an object version and dispute who made the change.",
+      "Potential Impact": "Changes to call-recording evidence may be difficult to attribute.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "The Step Functions `logs` configuration is commented out, while the role can start executions and the state machine invokes the Lambda and sends to SQS. Without execution logs tied to an initiator, a disputed workflow action may be difficult to reconstruct.",
+      "Potential Impact": "Investigations may not reliably establish which execution produced a message or downstream change.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "API Gateway's production stage sets `dataTraceEnabled: true`. Requests or responses containing contact details, interaction data or other confidential values could be written to API execution logs and exposed to anyone with access to those logs.",
+      "Potential Impact": "Sensitive customer information could be retained and disclosed outside its intended data stores.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The Fargate service has `publicLoadBalancer: true`, `listenerPort: 80`, and an output beginning `http://`. Traffic to that endpoint is not configured for HTTPS, so data users send to it could be observed or altered in transit.",
+      "Potential Impact": "Requests, responses or credentials could be exposed if the service handles them.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1040",
+        "name": "Network Sniffing"
+       },
+       {
+        "id": "T1557",
+        "name": "Adversary-in-the-Middle"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The API-invoked Lambda role can read the recordings bucket, interactions table and OpenSearch domain. A vulnerability in the undisclosed handler, or execution of attacker-controlled code under that role, could turn one API-facing workload into a reader of several contact-center repositories.",
+      "Potential Impact": "Recordings and interaction data could be disclosed in bulk.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1530",
+        "name": "Data from Cloud Storage"
+       },
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "The OpenSearch rule allowing all TCP traffic from the VPC CIDR increases the number of workloads that can reach the domain. If a compromised workload also satisfies the domain's access controls, it could query indexed contact-center data; the effective domain policy is not specified.",
+      "Potential Impact": "Indexed customer or interaction information could leak through a compromised internal workload.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The public GET and POST API methods show no throttling, request limits or WAF configuration. Repeated calls can drive Lambda invocations, potentially exhausting concurrency or increasing cost even when the handler rejects the requests.",
+      "Potential Impact": "Legitimate API requests could be delayed or fail, with unexpected operating costs.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       },
+       {
+        "id": "T1496",
+        "name": "Resource Hijacking"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "OpenSearch has `dataNodes: 1` and `zoneAwareness: { enabled: false }`. Failure or overload of that single node can make search unavailable without another configured node to take over.",
+      "Potential Impact": "Search-dependent contact-center functions could stop until the domain recovers.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The Kinesis stream has `shardCount: 1` and only 24 hours of retention. If Connect or Lambda sends events faster than that shard and its consumers can process them, the managed stream can withhold timely delivery and older unprocessed events can expire.",
+      "Potential Impact": "Real-time processing may stall and interaction events may be lost.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The FIFO SQS queue has no configured dead-letter queue. If a consumer is later connected, a message it repeatedly cannot process can be retried until the four-day retention period expires, delaying useful work in its message group.",
+      "Potential Impact": "Queued processing can backlog or lose messages after expiry.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "An unauthenticated call to `/items` invokes a Lambda whose shared role has read/write grants across recordings, interactions, search and events. If the undisclosed handler lets a caller influence those privileged operations, the caller can act with AWS permissions they do not themselves possess.",
+      "Potential Impact": "An external caller could gain effective access to multiple internal data services.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "The same Lambda role can `grantStartExecution` on `ContactCenterWorkflow`, which invokes the Lambda again and sends a message to SQS. A flaw in the API handler that exposes workflow starts could let a public caller initiate internal processing rather than merely perform an `/items` operation.",
+      "Potential Impact": "Unauthorized workflow executions and queue messages could trigger downstream privileged actions.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "The `ConnectInstanceAccessRole` trusts `connect.amazonaws.com`, while the example restriction to the specific instance ARN is commented out. If this role is made assumable through a Connect integration, a permitted use of the Connect service principal outside the intended instance could obtain its Kinesis read/write and Lex-invocation permissions.",
+      "Potential Impact": "A different Connect context could gain access intended only for this contact-center instance.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1199",
+        "name": "Trusted Relationship"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "The Lambda role is shared rather than scoped to one data path, and the Lambda security group permits all outbound traffic. Code execution in the API handler would give an attacker both the role's cross-service permissions and network reachability to the RDS and OpenSearch security groups.",
+      "Potential Impact": "A single workload compromise could expand into broader data access and manipulation.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1648",
+        "name": "Serverless Execution"
+       },
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     }
+    ],
+    "improvement_suggestions": [
+     "Provide the `lambda-handler` code and specify what GET and POST `/items` read or write, how inputs are validated, and whether requests contain personal or payment information.",
+     "Describe intended client authentication and authorization for API Gateway, Connect users, the public Fargate endpoint, and any direct API Gateway access.",
+     "Provide the effective OpenSearch domain access policy and fine-grained access mappings, plus how RDS credentials are delivered to authorized clients.",
+     "Clarify which Connect, Lex, Kinesis, SQS, SNS and Step Functions integrations are actually connected; several are placeholders or commented out in this CDK.",
+     "Specify audit requirements and configured API access logs, S3 data events, database audit logs, workflow logs, retention and alert recipients.",
+     "Clarify ownership and deployment controls for the container registry image and whether its digest is pinned; identify any other externally operated dependencies.",
+     "Describe expected traffic, availability targets, consumers and failure recovery so shard capacity, queue handling and single-node services can be assessed against real workloads."
+    ],
+    "files_analyzed": [],
+    "outcome": "completed",
+    "error_class": null
+   }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+   "kind": "quick",
+   "worker_model": "azure/gpt-6-sol",
+   "worker_provider": "OpenAI API",
+   "architect_model": null,
+   "architect_provider": null,
+   "llm_calls": 3,
+   "tool_calls": 3,
+   "tools_used": {
+    "list_references": 1,
+    "load_reference": 2
+   }
+  }
+ },
+ "run_manifest": {
+  "stride_gpt_version": "0.21.0",
+  "python_version": "3.12.3",
+  "started_at": "2026-11-27T18:41:30.845895Z",
+  "finished_at": "2026-11-27T18:42:04.183121Z",
+  "architect": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "worker": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "detected_app_type": "web",
+  "app_type_source": "default",
+  "target_path": "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/contact-center-platform/description.md",
+  "target_git_sha": null,
+  "config_hash": "88b31590bf15691f699292bc7e711611e5b52df8c9a14cd17eb6c185cf3967b2",
+  "references_loaded": [
+   "mitre_atlas",
+   "mitre_enterprise"
+  ],
+  "run_summary": {
+   "status": "completed",
+   "subsystems_planned": null,
+   "subsystems_analyzed": null,
+   "subsystem_outcomes": {},
+   "synthesis_error_class": null,
+   "llm_calls": 3,
+   "tool_calls": 3,
+   "resumed_subsystems": [],
+   "rerun_subsystems": [],
+   "token_usage_total": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "cached_prompt_tokens": null,
+    "uncached_prompt_tokens": null
+   },
+   "token_usage_by_phase": {},
+   "token_usage_by_subsystem": {},
+   "synthesis_items_dropped": 0,
+   "synthesis_dropped": [],
+   "key_files_found": null,
+   "key_files_shown": null
+  },
+  "mode": "quick"
+ },
+ "scenario": "contact-center-platform",
+ "n_generated": 23,
+ "n_reference": 5,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.16666666666666666,
+  "affected_components_recall": 0.25,
+  "cwe_recall": 0.0,
+  "mitre_recall": 0.5714285714285714,
+  "owasp_recall": 0.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 23,
+  "n_reference": 5,
+  "tp": 0,
+  "fp": 23,
+  "fn": 5,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005"
+  ],
+  "unmatched_generated": [
+   "T000",
+   "T001",
+   "T002",
+   "T003",
+   "T004",
+   "T005",
+   "T006",
+   "T007",
+   "T008",
+   "T009",
+   "T010",
+   "T011",
+   "T012",
+   "T013",
+   "T014",
+   "T015",
+   "T016",
+   "T017",
+   "T018",
+   "T019",
+   "T020",
+   "T021",
+   "T022"
+  ]
+ }
+}

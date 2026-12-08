@@ -1,0 +1,341 @@
+# Curated catalog of common AWS misconfiguration patterns used by the knowledge layer (architecture v1, layer 2).
+# STATUS: draft v1, written by the research team on 2026-11-26 from AWS public documentation and the AWS Foundational
+# Security Best Practices controls; not a copy of any single dataset. Each entry cites the AWS documentation page it
+# derives from. CWE / ATT&CK references are the closest standard identifiers; they are hints for the analysts, not ground truth.
+# Fields: id, service (as named in CDK constructs / AWS), node_types (graph node types it applies to), keywords (matched
+# against node name, aws_service, security_config and handles_data), pattern, stride, cwe, attack, source.
+version: aws-misconfig-v1-draft
+entries:
+  - id: AWS-S3-01
+    service: S3
+    node_types: [storage]
+    keywords: [s3, bucket, blockpublicaccess, public]
+    pattern: Bucket allows public read or write (missing Block Public Access, permissive bucket policy or ACL).
+    stride: [information disclosure, tampering]
+    cwe: [CWE-284]
+    attack: [T1530]
+    source: https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html
+  - id: AWS-S3-02
+    service: S3
+    node_types: [storage]
+    keywords: [s3, bucket, encryption, sse, kms]
+    pattern: Bucket objects not encrypted at rest with a customer-managed KMS key, or no bucket key policy.
+    stride: [information disclosure]
+    cwe: [CWE-311]
+    attack: [T1530]
+    source: https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html
+  - id: AWS-S3-03
+    service: S3
+    node_types: [storage]
+    keywords: [s3, bucket, versioning, lifecycle, logging]
+    pattern: No versioning, object lock or server access logging on a bucket holding important data (undetected deletion or tampering).
+    stride: [tampering, repudiation]
+    cwe: [CWE-778]
+    attack: [T1485]
+    source: https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html
+  - id: AWS-S3-04
+    service: S3
+    node_types: [storage]
+    keywords: [s3, bucket, policy, aws:SecureTransport, https]
+    pattern: Bucket policy does not deny non-TLS requests (aws:SecureTransport), allowing data in transit over HTTP.
+    stride: [information disclosure]
+    cwe: [CWE-319]
+    attack: [T1557]
+    source: https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html
+  - id: AWS-IAM-01
+    service: IAM
+    node_types: [identity, compute]
+    keywords: [iam, role, policy, "*", wildcard, administratoraccess, fullaccess]
+    pattern: Role or policy grants wildcard actions or resources (over-privileged principal), enabling privilege escalation and lateral movement.
+    stride: [elevation of privilege]
+    cwe: [CWE-269, CWE-250]
+    attack: [T1078.004, T1098]
+    source: https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html
+  - id: AWS-IAM-02
+    service: IAM
+    node_types: [identity]
+    keywords: [iam, role, trust, assumerole, principal, "sts"]
+    pattern: Role trust policy allows broad principals or lacks an external ID / condition (confused-deputy and cross-account assumption).
+    stride: [spoofing, elevation of privilege]
+    cwe: [CWE-441, CWE-287]
+    attack: [T1078.004, T1550]
+    source: https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html
+  - id: AWS-IAM-03
+    service: IAM
+    node_types: [identity, client]
+    keywords: [iam, user, access key, mfa, password, root]
+    pattern: Long-lived IAM user access keys or missing MFA for console or privileged users.
+    stride: [spoofing]
+    cwe: [CWE-308, CWE-798]
+    attack: [T1078.004, T1552.001]
+    source: https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html
+  - id: AWS-IAM-04
+    service: IAM
+    node_types: [identity, compute]
+    keywords: [iam, passrole, iam:PassRole, createpolicyversion, attachrolepolicy]
+    pattern: Permissions that allow privilege escalation via IAM itself (iam:PassRole, CreatePolicyVersion, AttachRolePolicy, UpdateAssumeRolePolicy).
+    stride: [elevation of privilege]
+    cwe: [CWE-269]
+    attack: [T1098.003, T1078.004]
+    source: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html
+  - id: AWS-SG-01
+    service: EC2 Security Groups
+    node_types: [network, compute]
+    keywords: [security group, securitygroup, ingress, 0.0.0.0/0, allTcp, anyipv4, port]
+    pattern: Security group allows inbound traffic from 0.0.0.0/0 or all TCP ports (exposed management ports, lateral movement).
+    stride: [spoofing, elevation of privilege, denial of service]
+    cwe: [CWE-284, CWE-668]
+    attack: [T1133, T1021, T1190]
+    source: https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html
+  - id: AWS-SG-02
+    service: EC2 Security Groups
+    node_types: [network]
+    keywords: [security group, egress, allowalloutbound, outbound]
+    pattern: Unrestricted egress (allowAllOutbound) enables data exfiltration and command-and-control from compromised workloads.
+    stride: [information disclosure]
+    cwe: [CWE-668]
+    attack: [T1041, T1071]
+    source: https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html
+  - id: AWS-VPC-01
+    service: VPC
+    node_types: [network, compute, database]
+    keywords: [vpc, subnet, public subnet, nacl, flow logs, flowlog]
+    pattern: Workloads or databases placed in public subnets, default-allow NACLs, or no VPC Flow Logs for detection.
+    stride: [information disclosure, repudiation]
+    cwe: [CWE-668, CWE-778]
+    attack: [T1190, T1046]
+    source: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-best-practices.html
+  - id: AWS-VPC-02
+    service: VPC
+    node_types: [network, compute]
+    keywords: [vpc, endpoint, vpc endpoint, privatelink, nat, internet gateway]
+    pattern: Services reached over the public internet instead of VPC endpoints / PrivateLink; NAT or internet gateway exposure.
+    stride: [information disclosure, tampering]
+    cwe: [CWE-319]
+    attack: [T1557, T1041]
+    source: https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html
+  - id: AWS-LAMBDA-01
+    service: Lambda
+    node_types: [compute]
+    keywords: [lambda, function, environment, env var, environment variables, secret]
+    pattern: Secrets stored in Lambda environment variables in plain text instead of Secrets Manager / Parameter Store.
+    stride: [information disclosure]
+    cwe: [CWE-312, CWE-798]
+    attack: [T1552.001]
+    source: https://docs.aws.amazon.com/lambda/latest/dg/configuration-envvars-encryption.html
+  - id: AWS-LAMBDA-02
+    service: Lambda
+    node_types: [compute]
+    keywords: [lambda, function, role, execution role, policy]
+    pattern: Lambda execution role broader than the function needs (least privilege violated), or shared between functions.
+    stride: [elevation of privilege]
+    cwe: [CWE-250, CWE-269]
+    attack: [T1078.004]
+    source: https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html
+  - id: AWS-LAMBDA-03
+    service: Lambda
+    node_types: [compute]
+    keywords: [lambda, function url, functionurl, authtype, none, reserved concurrency, timeout]
+    pattern: Function URL with AuthType NONE, or no reserved concurrency / timeout limits (public invocation, resource exhaustion).
+    stride: [spoofing, denial of service]
+    cwe: [CWE-306, CWE-400]
+    attack: [T1190, T1499]
+    source: https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html
+  - id: AWS-APIGW-01
+    service: API Gateway
+    node_types: [api]
+    keywords: [api gateway, apigateway, restapi, httpapi, authorizer, authorization, none, api key]
+    pattern: Routes or methods without an authorizer (authorizationType NONE), or API keys used as the only authentication.
+    stride: [spoofing, elevation of privilege]
+    cwe: [CWE-306, CWE-287]
+    attack: [T1190, T1078]
+    source: https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-to-api.html
+  - id: AWS-APIGW-02
+    service: API Gateway
+    node_types: [api]
+    keywords: [api gateway, apigateway, throttling, usage plan, waf, rate limit]
+    pattern: No throttling, usage plan or WAF on a public API (denial of service, abuse of business logic).
+    stride: [denial of service]
+    cwe: [CWE-770, CWE-400]
+    attack: [T1499, T1498]
+    source: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html
+  - id: AWS-APIGW-03
+    service: API Gateway
+    node_types: [api]
+    keywords: [api gateway, apigateway, logging, access log, execution log, x-ray, tracing]
+    pattern: Access logging and execution logging disabled on API stages (no audit trail for requests).
+    stride: [repudiation]
+    cwe: [CWE-778]
+    attack: [T1685.002]
+    source: https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-logging.html
+  - id: AWS-DDB-01
+    service: DynamoDB
+    node_types: [database]
+    keywords: [dynamodb, table, point in time, pitr, backup, deletion protection]
+    pattern: Table without point-in-time recovery, backups or deletion protection (irreversible tampering or destruction).
+    stride: [tampering, denial of service]
+    cwe: [CWE-693]
+    attack: [T1485]
+    source: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.html
+  - id: AWS-DDB-02
+    service: DynamoDB
+    node_types: [database]
+    keywords: [dynamodb, table, encryption, kms, customer managed]
+    pattern: Table encrypted only with the AWS-owned key rather than a customer-managed key with a restrictive key policy.
+    stride: [information disclosure]
+    cwe: [CWE-311]
+    attack: [T1530]
+    source: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/EncryptionAtRest.html
+  - id: AWS-RDS-01
+    service: RDS
+    node_types: [database]
+    keywords: [rds, database, publiclyaccessible, public, aurora, postgres, mysql]
+    pattern: Database instance publicly accessible or reachable from a permissive security group.
+    stride: [information disclosure, tampering]
+    cwe: [CWE-284, CWE-668]
+    attack: [T1190, T1213]
+    source: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_BestPractices.Security.html
+  - id: AWS-RDS-02
+    service: RDS
+    node_types: [database]
+    keywords: [rds, database, storage encrypted, storageencrypted, kms, iam authentication, password, credentials]
+    pattern: Storage not encrypted, static master password in code or parameters, or no IAM database authentication / Secrets Manager rotation.
+    stride: [information disclosure, spoofing]
+    cwe: [CWE-311, CWE-798]
+    attack: [T1552, T1078]
+    source: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html
+  - id: AWS-RDS-03
+    service: RDS
+    node_types: [database]
+    keywords: [rds, database, backup, retention, multi-az, multiaz, deletion protection]
+    pattern: No automated backups, short retention, single AZ or no deletion protection (availability and recovery).
+    stride: [denial of service, tampering]
+    cwe: [CWE-693]
+    attack: [T1485, T1490]
+    source: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html
+  - id: AWS-KMS-01
+    service: KMS
+    node_types: [secret, storage, database]
+    keywords: [kms, key, key policy, rotation, enablekeyrotation]
+    pattern: Customer-managed key without rotation or with a permissive key policy (kms:* to broad principals).
+    stride: [information disclosure, elevation of privilege]
+    cwe: [CWE-324, CWE-284]
+    attack: [T1552, T1078.004]
+    source: https://docs.aws.amazon.com/kms/latest/developerguide/best-practices.html
+  - id: AWS-SECRETS-01
+    service: Secrets Manager
+    node_types: [secret]
+    keywords: [secrets manager, secret, rotation, secretsmanager, parameter store, ssm]
+    pattern: Secret without rotation, or readable by broad principals; secret value embedded in templates or outputs.
+    stride: [information disclosure, spoofing]
+    cwe: [CWE-798, CWE-522]
+    attack: [T1552.001, T1555.006]
+    source: https://docs.aws.amazon.com/secretsmanager/latest/userguide/best-practices.html
+  - id: AWS-CT-01
+    service: CloudTrail
+    node_types: [monitoring]
+    keywords: [cloudtrail, trail, logging, audit, log validation, multi-region]
+    pattern: No multi-region CloudTrail with log file validation and protected log bucket (audit evasion, repudiation).
+    stride: [repudiation]
+    cwe: [CWE-778, CWE-223]
+    attack: [T1685.002]
+    source: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/best-practices-security.html
+  - id: AWS-CW-01
+    service: CloudWatch
+    node_types: [monitoring, compute]
+    keywords: [cloudwatch, logs, log group, retention, alarm, metric, guardduty, security hub]
+    pattern: Missing log retention, alarms or detection services (GuardDuty, Security Hub) for the workload.
+    stride: [repudiation]
+    cwe: [CWE-778]
+    attack: [T1685]
+    source: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html
+  - id: AWS-SQS-01
+    service: SQS / SNS / EventBridge
+    node_types: [queue]
+    keywords: [sqs, sns, queue, topic, eventbridge, event bus, policy, encryption, dead letter, dlq]
+    pattern: Queue or topic policy allows broad publishers or subscribers, no server-side encryption, or no dead-letter queue (poisoning, loss).
+    stride: [tampering, information disclosure, denial of service]
+    cwe: [CWE-284, CWE-311]
+    attack: [T1565, T1499]
+    source: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-security-best-practices.html
+  - id: AWS-EKS-01
+    service: EKS / ECS
+    node_types: [compute]
+    keywords: [eks, ecs, kubernetes, cluster, container, task definition, pod, image, privileged, host network]
+    pattern: Public cluster endpoint, overly broad node or task roles, privileged containers, unscanned images.
+    stride: [elevation of privilege, tampering]
+    cwe: [CWE-250, CWE-284]
+    attack: [T1610, T1611, T1525]
+    source: https://docs.aws.amazon.com/eks/latest/best-practices/security.html
+  - id: AWS-EC2-01
+    service: EC2
+    node_types: [compute]
+    keywords: [ec2, instance, imdsv1, metadata, instance profile, user data, ami]
+    pattern: IMDSv1 enabled (credential theft via SSRF), secrets in user data, or broad instance profile.
+    stride: [spoofing, information disclosure, elevation of privilege]
+    cwe: [CWE-918, CWE-798]
+    attack: [T1552.005, T1078.004]
+    source: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html
+  - id: AWS-COGNITO-01
+    service: Cognito
+    node_types: [identity, api]
+    keywords: [cognito, user pool, identity pool, unauthenticated, mfa, password policy]
+    pattern: Identity pool allows unauthenticated identities, weak password policy, or no MFA / advanced security.
+    stride: [spoofing, elevation of privilege]
+    cwe: [CWE-287, CWE-521]
+    attack: [T1078, T1110]
+    source: https://docs.aws.amazon.com/cognito/latest/developerguide/security-best-practices.html
+  - id: AWS-CF-01
+    service: CloudFront
+    node_types: [api, network]
+    keywords: [cloudfront, distribution, origin access, oac, oai, viewer protocol, https, waf]
+    pattern: Origin reachable without Origin Access Control, HTTP allowed to viewers, or no WAF on the distribution.
+    stride: [information disclosure, denial of service]
+    cwe: [CWE-319, CWE-284]
+    attack: [T1557, T1498]
+    source: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/security-best-practices.html
+  - id: AWS-WS-01
+    service: WorkSpaces / AppStream
+    node_types: [compute, client]
+    keywords: [workspaces, appstream, vdi, directory, bundle, image, user volume]
+    pattern: VDI volumes not encrypted, outdated base images, or directory integration with weak policies.
+    stride: [information disclosure, elevation of privilege]
+    cwe: [CWE-311, CWE-1104]
+    attack: [T1021, T1078.002]
+    source: https://docs.aws.amazon.com/workspaces/latest/adminguide/security.html
+  - id: AWS-DS-01
+    service: Directory Service
+    node_types: [identity]
+    keywords: [directory service, managed ad, microsoft ad, active directory, ldap, domain]
+    pattern: Managed AD without LDAPS enforcement, password / lockout policies, or monitoring of privileged group changes.
+    stride: [spoofing, elevation of privilege, repudiation]
+    cwe: [CWE-287, CWE-319]
+    attack: [T1078.002, T1558]
+    source: https://docs.aws.amazon.com/directoryservice/latest/admin-guide/security.html
+  - id: AWS-FSX-01
+    service: FSx
+    node_types: [storage]
+    keywords: [fsx, file system, smb, windows file server, share]
+    pattern: FSx file system without encryption in transit enforcement, broad share permissions, or no audit logging.
+    stride: [information disclosure, tampering, repudiation]
+    cwe: [CWE-311, CWE-284]
+    attack: [T1039, T1021.002]
+    source: https://docs.aws.amazon.com/fsx/latest/WindowsGuide/security.html
+  - id: AWS-STEP-01
+    service: Step Functions / EventBridge
+    node_types: [compute, queue]
+    keywords: [step functions, state machine, eventbridge, rule, schedule, workflow]
+    pattern: State machine role broader than needed, or event rules triggerable by untrusted sources.
+    stride: [elevation of privilege, tampering]
+    cwe: [CWE-250, CWE-284]
+    attack: [T1078.004, T1565]
+    source: https://docs.aws.amazon.com/step-functions/latest/dg/security.html
+  - id: AWS-GEN-01
+    service: generic
+    node_types: [compute, api, storage, database, queue]
+    keywords: [tag, cdk, stack, removal policy, removalpolicy, destroy, retain]
+    pattern: RemovalPolicy DESTROY on stateful resources (data loss on stack update or deletion).
+    stride: [denial of service, tampering]
+    cwe: [CWE-693]
+    attack: [T1485]
+    source: https://docs.aws.amazon.com/cdk/v2/guide/resources.html

@@ -1,0 +1,663 @@
+{
+ "version": "a41e846f6f92",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "imported-vpc",
+   "name": "ImportedVpc",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Existing VPC selected by vpcId; its existing network configuration is not defined here."
+   ],
+   "evidence": [
+    "cdk.ts: ec2.Vpc.fromLookup(this, 'ImportedVpc', { vpcId })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AGENT-LEAK-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "imported-subnet-0",
+   "name": "ImportedSubnet0",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Existing subnet selected by the first outpostSubnetIds entry; subnet routing and network ACLs are not defined here."
+   ],
+   "evidence": [
+    "cdk.ts: outpostSubnetIds.map((subnetId, index) => ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...))",
+    "cdk.json: outpostSubnetIds contains two entries"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-SG-01",
+    "AWS-VPC-02",
+    "AWS-IAM-02",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-284",
+    "T1133"
+   ]
+  },
+  {
+   "id": "imported-subnet-1",
+   "name": "ImportedSubnet1",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Existing subnet selected by the second outpostSubnetIds entry; subnet routing and network ACLs are not defined here."
+   ],
+   "evidence": [
+    "cdk.ts: outpostSubnetIds.map((subnetId, index) => ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...))",
+    "cdk.json: outpostSubnetIds contains two entries"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-SG-01",
+    "AWS-VPC-02",
+    "AWS-IAM-02",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-284",
+    "T1133"
+   ]
+  },
+  {
+   "id": "referenced-outpost",
+   "name": "Outpost referenced by outpostArn",
+   "type": "network",
+   "aws_service": "AWS Outposts",
+   "handles_data": [],
+   "security_config": [
+    "Referenced by ARN in a worker-role policy and an Auto Scaling group tag; no Outpost resource or configuration is created here."
+   ],
+   "evidence": [
+    "cdk.json: eksOutposts.outpostArn",
+    "cdk.ts: resources: [outpostArn, `arn:aws:outposts:${props.awsRegion}:${props.awsAccount}:site/*`]",
+    "cdk.ts: cdk.Tags.of(workerAsg).add('aws:outpostArn', outpostArn)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "eks-service",
+   "name": "EKS service principal",
+   "type": "external",
+   "aws_service": "Amazon EKS",
+   "handles_data": [
+    "EKS cluster management requests"
+   ],
+   "security_config": [
+    "Trusted principal for EksClusterRole: eks.amazonaws.com."
+   ],
+   "evidence": [
+    "cdk.ts: assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-EKS-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-250",
+    "CWE-284"
+   ]
+  },
+  {
+   "id": "ec2-service",
+   "name": "EC2 service principal",
+   "type": "external",
+   "aws_service": "Amazon EC2",
+   "handles_data": [
+    "Worker-instance role credentials"
+   ],
+   "security_config": [
+    "Trusted principal for EksWorkerNodeRole: ec2.amazonaws.com."
+   ],
+   "evidence": [
+    "cdk.ts: assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com')"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-EC2-01",
+    "AGENT-DEPUTY-01",
+    "AWS-EKS-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-918",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "eks-cluster-role",
+   "name": "EksClusterRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "EKS cluster service permissions"
+   ],
+   "security_config": [
+    "Trusts eks.amazonaws.com.",
+    "Attaches AmazonEKSClusterPolicy and AmazonEKSVPCResourceController AWS-managed policies."
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'EksClusterRole', { assumedBy: new iam.ServicePrincipal('eks.amazonaws.com'), managedPolicies: [...] })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-EKS-01",
+    "AWS-LAMBDA-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "worker-node-role",
+   "name": "EksWorkerNodeRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "Worker-instance credentials and permissions"
+   ],
+   "security_config": [
+    "Trusts ec2.amazonaws.com.",
+    "Attaches AmazonEKSWorkerNodePolicy, AmazonEC2ContainerRegistryReadOnly, AmazonEKS_CNI_Policy, and AmazonSSMManagedInstanceCore.",
+    "Allows outposts:GetOutpostInstanceTypes, outposts:ListOutposts, and outposts:ListSites on the specified Outpost ARN and account's site ARN pattern."
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'EksWorkerNodeRole', { assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com'), managedPolicies: [...] })",
+    "cdk.ts: workerNodeRole.addToPolicy(new iam.PolicyStatement({ actions: [...], resources: [outpostArn, `arn:aws:outposts:${props.awsRegion}:${props.awsAccount}:site/*`] }))"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-EKS-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "cluster-security-group",
+   "name": "EksClusterSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Attached to the EKS cluster.",
+    "Allows all outbound traffic.",
+    "Allows inbound TCP 443 from EksWorkerNodeSecurityGroup."
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'EksClusterSecurityGroup', { vpc, allowAllOutbound: true })",
+    "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-EKS-01",
+    "AWS-SG-02",
+    "AWS-VPC-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "worker-security-group",
+   "name": "EksWorkerNodeSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Assigned to the worker launch template.",
+    "Allows all outbound traffic.",
+    "Allows inbound traffic on all TCP ports from EksClusterSecurityGroup; no inbound SSH rule is configured."
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'EksWorkerNodeSecurityGroup', { vpc, allowAllOutbound: true })",
+    "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "eks-cluster",
+   "name": "EksOutpostsCluster",
+   "type": "api",
+   "aws_service": "Amazon EKS",
+   "handles_data": [
+    "Kubernetes API requests",
+    "Cluster configuration and workload metadata"
+   ],
+   "security_config": [
+    "Cluster name is eks-outposts-local-cluster in the supplied context.",
+    "Kubernetes version is 1.29 in the supplied context.",
+    "Endpoint access is explicitly PRIVATE.",
+    "Uses EksClusterRole, EksClusterSecurityGroup, and the two selected subnets."
+   ],
+   "evidence": [
+    "cdk.ts: new eks.Cluster(this, 'EksOutpostsCluster', { clusterName: eksClusterName, version: eks.KubernetesVersion.of(eksClusterVersion), vpcSubnets: [{ subnets: selectedSubnets }], role: eksClusterRole, securityGroup: clusterSecurityGroup, endpointAccess: eks.EndpointAccess.PRIVATE })",
+    "cdk.json: eksClusterName and eksClusterVersion"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-IAM-02",
+    "AGENT-DEPUTY-01",
+    "AGENT-LEAK-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-441"
+   ]
+  },
+  {
+   "id": "worker-launch-template",
+   "name": "WorkerNodeLaunchTemplate",
+   "type": "compute",
+   "aws_service": "Amazon EC2",
+   "handles_data": [
+    "Worker instance configuration",
+    "Worker IAM role assignment",
+    "Optional SSH key-pair name"
+   ],
+   "security_config": [
+    "Uses an EKS-optimized AMI, EksWorkerNodeRole, and EksWorkerNodeSecurityGroup.",
+    "Specifies workerNodeSshKeyName as the key-pair name; no SSH ingress rule is configured.",
+    "Initial Linux user data is created and the Auto Scaling group is connected to the cluster for bootstrapping."
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.LaunchTemplate(this, 'WorkerNodeLaunchTemplate', { machineImage: eksOptimizedAmi.getImage(this), role: workerNodeRole, keyName: workerNodeSshKeyName, securityGroup: workerNodeSecurityGroup, userData: ec2.UserData.forLinux() })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EC2-01",
+    "AWS-EKS-01",
+    "AWS-IAM-01",
+    "AWS-SG-01",
+    "CWE-918",
+    "CWE-798",
+    "T1552.005",
+    "T1078.004",
+    "CWE-250",
+    "CWE-284"
+   ]
+  },
+  {
+   "id": "worker-asg",
+   "name": "EksWorkerAsg",
+   "type": "compute",
+   "aws_service": "Amazon EC2 Auto Scaling",
+   "handles_data": [
+    "Kubernetes worker-node workloads",
+    "Worker-instance role credentials"
+   ],
+   "security_config": [
+    "Launches instances from WorkerNodeLaunchTemplate in the two selected subnets.",
+    "Configured with minimum 2, desired 4, and maximum 6 instances in the supplied context.",
+    "Uses EC2 health checks with a five-minute grace period.",
+    "Removal policy is DESTROY.",
+    "Connected to the EKS cluster for node bootstrapping."
+   ],
+   "evidence": [
+    "cdk.ts: new autoscaling.AutoScalingGroup(this, 'EksWorkerAsg', { vpcSubnets: { subnets: selectedSubnets }, launchTemplate: workerNodeLaunchTemplate, minCapacity: minNodeCount, maxCapacity: maxNodeCount, desiredCapacity: desiredNodeCount, healthCheck: autoscaling.HealthCheck.ec2({ grace: cdk.Duration.minutes(5) }), removalPolicy: cdk.RemovalPolicy.DESTROY })",
+    "cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-EC2-01",
+    "AWS-GEN-01",
+    "AWS-IAM-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-918"
+   ]
+  },
+  {
+   "id": "cluster-oidc-provider",
+   "name": "EksOutpostsCluster OpenID Connect provider",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "Cluster OIDC issuer identity used for web-identity federation"
+   ],
+   "security_config": [
+    "Obtained from cluster.openIdConnectProvider and used as the federated principal for MyPodIdentityRole."
+   ],
+   "evidence": [
+    "cdk.ts: const oidcProvider = cluster.openIdConnectProvider",
+    "cdk.ts: new iam.FederatedPrincipal(oidcProvider.openIdConnectProviderArn, ..., 'sts:AssumeRoleWithWebIdentity')"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-EKS-01",
+    "AWS-IAM-01",
+    "AWS-IAM-03",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-250",
+    "CWE-284"
+   ]
+  },
+  {
+   "id": "pod-identity-role",
+   "name": "MyPodIdentityRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "Potential web-identity role credentials for the specified service-account subject"
+   ],
+   "security_config": [
+    "Trusts the cluster OIDC provider for sts:AssumeRoleWithWebIdentity only when the OIDC sub claim equals system:serviceaccount:default:my-service-account.",
+    "No permission policy is attached in the supplied code."
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'MyPodIdentityRole', { assumedBy: new iam.FederatedPrincipal(oidcProvider.openIdConnectProviderArn, { StringEquals: new cdk.CfnJson(this, 'PodIdentityCondition', { value: { [`${oidcProvider.openIdConnectProviderIssuer}:sub`]: 'system:serviceaccount:default:my-service-account' } }) }, 'sts:AssumeRoleWithWebIdentity') })",
+    "cdk.ts: example podIdentityRole.addToPolicy(...) is commented out"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-EKS-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "app-config-parameter",
+   "name": "AppConfigParameter",
+   "type": "storage",
+   "aws_service": "AWS Systems Manager Parameter Store",
+   "handles_data": [
+    "Application configuration string; supplied sample value is SampleValue123"
+   ],
+   "security_config": [
+    "Created as a STANDARD-tier StringParameter, not a SecureString.",
+    "No application read permission or reader is configured in the supplied code."
+   ],
+   "evidence": [
+    "cdk.ts: new ssm.StringParameter(this, 'AppConfigParameter', { parameterName: ssmParameterName, stringValue: ssmParameterValue, tier: ssm.ParameterTier.STANDARD })",
+    "cdk.json: ssmParameterName and ssmParameterValue"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SECRETS-01",
+    "AGENT-LEAK-01",
+    "CWE-798",
+    "CWE-522",
+    "T1552.001",
+    "T1555.006",
+    "CWE-200"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "eks-service",
+   "target": "eks-cluster-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "EKS service obtains the cluster role's permissions.",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: EksClusterRole assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')",
+    "cdk.ts: cluster role: eksClusterRole"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "ec2-service",
+   "target": "worker-node-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "EC2 assumes the worker role for instances launched with the template.",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: EksWorkerNodeRole assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com')",
+    "cdk.ts: WorkerNodeLaunchTemplate role: workerNodeRole"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "worker-asg",
+   "target": "worker-launch-template",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Auto Scaling uses the launch template to create worker instances.",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: EksWorkerAsg launchTemplate: workerNodeLaunchTemplate"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "worker-asg",
+   "target": "eks-cluster",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Worker-node bootstrap and registration traffic to the Kubernetes API.",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})",
+    "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), 'Allow worker nodes to connect to EKS control plane HTTPS')"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "eks-cluster",
+   "target": "worker-asg",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Control-plane-to-worker TCP traffic permitted for operations such as exec, logs, or metrics; specific application ports and transport encryption are not specified.",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), 'Allow EKS control plane to communicate with worker nodes')"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "eks-cluster",
+   "target": "cluster-oidc-provider",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Cluster OIDC issuer identity used to configure the IAM provider.",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: const oidcProvider = cluster.openIdConnectProvider"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "pod-identity-role",
+   "target": "cluster-oidc-provider",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Web-identity trust restricted to the default/my-service-account subject.",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: FederatedPrincipal(oidcProvider.openIdConnectProviderArn, { StringEquals: ... 'system:serviceaccount:default:my-service-account' }, 'sts:AssumeRoleWithWebIdentity')"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "Selected VPC and referenced Outpost network",
+   "nodes": [
+    "imported-vpc",
+    "imported-subnet-0",
+    "imported-subnet-1",
+    "referenced-outpost",
+    "cluster-security-group",
+    "worker-security-group",
+    "eks-cluster",
+    "worker-launch-template",
+    "worker-asg"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "AWS account identity and parameter resources",
+   "nodes": [
+    "eks-cluster-role",
+    "worker-node-role",
+    "cluster-oidc-provider",
+    "pod-identity-role",
+    "app-config-parameter"
+   ],
+   "exposure": "account"
+  },
+  {
+   "name": "AWS service principals",
+   "nodes": [
+    "eks-service",
+    "ec2-service"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "eks-cluster"
+ ],
+ "existing_controls": [
+  {
+   "control": "Private-only EKS API endpoint access",
+   "nodes": [
+    "eks-cluster"
+   ],
+   "evidence": [
+    "cdk.ts: endpointAccess: eks.EndpointAccess.PRIVATE"
+   ]
+  },
+  {
+   "control": "Security-group ingress limits worker-to-cluster traffic to TCP 443 and permits cluster-to-worker traffic on all TCP ports",
+   "nodes": [
+    "cluster-security-group",
+    "worker-security-group",
+    "eks-cluster",
+    "worker-asg"
+   ],
+   "evidence": [
+    "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)",
+    "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)"
+   ]
+  },
+  {
+   "control": "IAM service-principal trust and attached AWS-managed policies",
+   "nodes": [
+    "eks-cluster-role",
+    "worker-node-role"
+   ],
+   "evidence": [
+    "cdk.ts: EksClusterRole and EksWorkerNodeRole assumedBy and managedPolicies definitions"
+   ]
+  },
+  {
+   "control": "OIDC subject-restricted web-identity trust",
+   "nodes": [
+    "pod-identity-role",
+    "cluster-oidc-provider"
+   ],
+   "evidence": [
+    "cdk.ts: MyPodIdentityRole FederatedPrincipal with StringEquals on issuer:sub"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The account, Region, VPC, subnet, and Outpost identifiers in cdk.json are placeholders and must be replaced for deployment.",
+  "The code targets subnets described as Outpost subnets but does not establish their actual Outpost association. Its comments explicitly state that the CDK cluster definition may not provision a true EKS local control plane.",
+  "Subnet routing, network ACLs, existing VPC controls, and reachability of the private EKS endpoint are not specified.",
+  "AWS role-assumption and Auto Scaling control-plane calls are represented as authenticated, encrypted AWS service interactions; those transport details are not explicitly configured in this code.",
+  "The named Kubernetes service account is a condition in an IAM trust policy, not a service account created by this CDK code. No use of MyPodIdentityRole or read of AppConfigParameter is configured.",
+  "The optional SSH key-pair name does not establish an SSH entry point because no inbound SSH security-group rule is configured."
+ ],
+ "issues": [
+  "node app-config-parameter has no edge"
+ ]
+}

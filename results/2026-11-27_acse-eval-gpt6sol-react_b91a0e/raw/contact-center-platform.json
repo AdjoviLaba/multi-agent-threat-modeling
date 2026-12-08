@@ -1,0 +1,2539 @@
+{
+ "scenario": "contact-center-platform",
+ "threats": [
+  {
+   "threatID": "THREAT-001",
+   "threatName": "Unauthenticated public API methods can invoke a data-privileged Lambda",
+   "affectedComponents": [
+    "API Gateway /items GET and POST",
+    "ExampleLambdaFunction",
+    "recordings and interaction data"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Information Disclosure",
+     "Tampering",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures",
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-306",
+   "vulnerabilityDetails": {
+    "howItWorks": "Both methods omit an authorizer and API key requirement. For these API Gateway methods, the default authorization is NONE; invoking them reaches a Lambda whose role has data-store privileges. The unavailable handler code prevents a conclusion about which records the methods actually expose or modify.",
+    "exploitationScenario": "An internet user calls the published /items endpoint without credentials and exercises any read, write, or costly operations implemented by the handler."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-001-A",
+     "description": "Authenticate callers and enforce per-operation authorization.",
+     "implementationDetails": "Configure Cognito, IAM, or a Lambda authorizer on both methods; validate tenant and record ownership in the handler and test denied requests.",
+     "awsServiceContext": [
+      "API Gateway",
+      "Amazon Cognito",
+      "AWS Lambda"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:273-285 regional REST API and stage",
+    "cdk.ts:293-307 Lambda environment and role",
+    "cdk.ts:313-316 GET and POST added without authorizers",
+    "cdk.ts:501-507 API URL output"
+   ]
+  },
+  {
+   "threatID": "THREAT-002",
+   "threatName": "Production API data tracing can record sensitive request and response content",
+   "affectedComponents": [
+    "API Gateway prod stage",
+    "CloudWatch execution logs"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures",
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage Object"
+    ]
+   },
+   "cwe": "CWE-532",
+   "vulnerabilityDetails": {
+    "howItWorks": "INFO method logging and dataTraceEnabled are configured for prod. Execution logs can capture payloads containing contact-center PII, credentials, or interaction details; whether particular fields appear depends on requests and handler responses.",
+    "exploitationScenario": "An actor with access to execution logs reads customer information that was needlessly copied into log events."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-002-A",
+     "description": "Disable full request/response tracing and minimize logged data.",
+     "implementationDetails": "Set dataTraceEnabled to false; use structured, redacted access logs, restrict log-reader IAM permissions, and define retention appropriate to the data.",
+     "awsServiceContext": [
+      "API Gateway",
+      "CloudWatch Logs",
+      "IAM"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:278-282 prod stage, INFO logging, and dataTraceEnabled: true"
+   ]
+  },
+  {
+   "threatID": "THREAT-003",
+   "threatName": "Direct regional API endpoint bypasses CloudFront-layer controls",
+   "affectedComponents": [
+    "API Gateway regional endpoint",
+    "CloudFront distribution"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "CloudFront fronts a REGIONAL REST API, but the stack does not disable its default execute-api endpoint or authenticate requests from the distribution. CloudFront-only restrictions added later would not protect direct API calls.",
+    "exploitationScenario": "An attacker obtains the API's direct URL and invokes /items without passing through prospective CloudFront rules or telemetry."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-003-A",
+     "description": "Make origin access enforceable, not merely conventional.",
+     "implementationDetails": "Disable the default execute-api endpoint where an appropriate custom-domain design permits, and enforce an origin-specific authentication control or equivalent API-side authorization; apply necessary controls at API Gateway as well.",
+     "awsServiceContext": [
+      "API Gateway",
+      "CloudFront",
+      "AWS WAF"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:275-285 REGIONAL API",
+    "cdk.ts:319-325 CloudFront uses RestApiOrigin",
+    "cdk.ts:501-507 direct API and distribution URLs are output"
+   ]
+  },
+  {
+   "threatID": "THREAT-004",
+   "threatName": "Public load balancer serves the ECS application over HTTP",
+   "affectedComponents": [
+    "ECS Fargate service",
+    "Application Load Balancer",
+    "service clients"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Tampering",
+     "Spoofing"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1040 - Network Sniffing"
+    ]
+   },
+   "cwe": "CWE-319",
+   "vulnerabilityDetails": {
+    "howItWorks": "The load balancer is public, listens on port 80, and has no certificate or HTTPS redirect. Traffic to the displayed service URL is unencrypted.",
+    "exploitationScenario": "A network-positioned adversary observes or alters requests and responses to the ECS endpoint, including any credentials or customer information subsequently handled by that service."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Low"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-004-A",
+     "description": "Require TLS on the public ECS entry point.",
+     "implementationDetails": "Provision an ACM certificate, add an HTTPS listener, redirect HTTP to HTTPS, and validate backend transport requirements.",
+     "awsServiceContext": [
+      "Elastic Load Balancing",
+      "AWS Certificate Manager",
+      "Amazon ECS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:353-372 publicLoadBalancer: true, listenerPort: 80, certificate and redirect commented out",
+    "cdk.ts:510-512 output explicitly uses http://"
+   ]
+  },
+  {
+   "threatID": "THREAT-005",
+   "threatName": "Public entry points have no configured application-layer protection",
+   "affectedComponents": [
+    "CloudFront",
+    "API Gateway",
+    "public ECS ALB"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-770",
+   "vulnerabilityDetails": {
+    "howItWorks": "The internet-facing distribution, API, and load balancer are created without a Web ACL; the API definition also specifies no route-specific throttling or usage controls. This increases exposure to automated abuse and expensive requests, although downstream defaults may impose some limits.",
+    "exploitationScenario": "An attacker floods public methods or the ECS listener, exhausting application capacity or increasing processing cost."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-005-A",
+     "description": "Apply layered request filtering and rate controls.",
+     "implementationDetails": "Associate appropriately scoped AWS WAF Web ACLs with CloudFront/API Gateway/ALB; add rate-based rules, API method throttles where appropriate, alarms, and load tests. Protect the direct API origin too.",
+     "awsServiceContext": [
+      "AWS WAF",
+      "CloudFront",
+      "API Gateway",
+      "Elastic Load Balancing"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:273-290 API construction without configured WAF or route throttles",
+    "cdk.ts:318-335 CloudFront distribution without Web ACL",
+    "cdk.ts:353-372 public ALB service without Web ACL"
+   ]
+  },
+  {
+   "threatID": "THREAT-006",
+   "threatName": "Unpinned public container image creates a supply-chain exposure",
+   "affectedComponents": [
+    "ECS Fargate task",
+    "container image source"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A08:2021-Software and Data Integrity Failures"
+    ],
+    "mitreATT&CK": [
+     "T1195.002 - Compromise Software Supply Chain"
+    ]
+   },
+   "cwe": "CWE-829",
+   "vulnerabilityDetails": {
+    "howItWorks": "The Fargate task uses a registry image by name rather than a reviewed immutable digest. Image changes or compromise of the upstream supply chain could change deployed code; the shown sample image is not evidence of a known compromise.",
+    "exploitationScenario": "A malicious or vulnerable replacement image is pulled during deployment and executes within the internet-facing task."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "High",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-006-A",
+     "description": "Deploy reviewed, immutable container artifacts.",
+     "implementationDetails": "Build an application image in a controlled pipeline, scan it, store it in ECR, pin the digest, and restrict image-publishing and deployment permissions.",
+     "awsServiceContext": [
+      "Amazon ECS",
+      "Amazon ECR",
+      "IAM"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:351-364 Fargate task uses ContainerImage.fromRegistry(\"amazon/amazon-ecs-sample\")"
+   ]
+  },
+  {
+   "threatID": "THREAT-007",
+   "threatName": "Lambda uses an aging Node.js runtime",
+   "affectedComponents": [
+    "ExampleLambdaFunction"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A06:2021-Vulnerable and Outdated Components"
+    ],
+    "mitreATT&CK": [
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-1104",
+   "vulnerabilityDetails": {
+    "howItWorks": "The function specifies NODEJS_18_X. Its support and security-update status should be verified against the current Lambda lifecycle; retaining a runtime after support ends increases exposure to unpatched components.",
+    "exploitationScenario": "An attacker reaches the public API integration and exploits a runtime or dependency vulnerability if one is present."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-007-A",
+     "description": "Move to a currently supported runtime and maintain dependencies.",
+     "implementationDetails": "Upgrade and test the function on a supported Node.js Lambda runtime; add dependency scanning and a documented upgrade cadence.",
+     "awsServiceContext": [
+      "AWS Lambda"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:293-297 runtime: Runtime.NODEJS_18_X and API-integrated function",
+    "cdk.ts:313-316 public methods invoke the function"
+   ]
+  },
+  {
+   "threatID": "THREAT-008",
+   "threatName": "One Lambda role has read/write privileges across unrelated data and workflow services",
+   "affectedComponents": [
+    "LambdaExecutionRole",
+    "S3 recordings",
+    "DynamoDB interactions",
+    "OpenSearch",
+    "Kinesis",
+    "SQS",
+    "SNS",
+    "Step Functions"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Information Disclosure",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1078.004 - Valid Accounts: Cloud Accounts",
+     "T1530 - Data from Cloud Storage Object"
+    ]
+   },
+   "cwe": "CWE-269",
+   "vulnerabilityDetails": {
+    "howItWorks": "The API-facing function uses a role granted broad read/write access to multiple stores and the stream, queue consume/send, topic publish, and workflow starts. Resource-scoped grants still confer more capabilities than each request path may need.",
+    "exploitationScenario": "After compromising the handler, an attacker uses its temporary role credentials to read recordings, change interaction records or search data, inject stream and queue events, and start workflows."
+   },
+   "impact": {
+    "confidentiality": "Critical",
+    "integrity": "Critical",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-008-A",
+     "description": "Separate roles by workload and grant only required actions.",
+     "implementationDetails": "Split public request handling from ingestion, processing, and administration; grant narrowly scoped actions and resources per function, remove unused permissions, and test with IAM Access Analyzer.",
+     "awsServiceContext": [
+      "IAM",
+      "AWS Lambda",
+      "IAM Access Analyzer"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:113-120 execution role",
+    "cdk.ts:159 recordings read/write",
+    "cdk.ts:172 interactions read/write",
+    "cdk.ts:228 OpenSearch read/write",
+    "cdk.ts:297 function uses role",
+    "cdk.ts:402 stream read/write",
+    "cdk.ts:422-430 queue and topic grants",
+    "cdk.ts:464 workflow start grant"
+   ]
+  },
+  {
+   "threatID": "THREAT-009",
+   "threatName": "Unrestricted Lambda security-group egress enables outbound abuse",
+   "affectedComponents": [
+    "LambdaSecurityGroup",
+    "VPC-attached Lambda",
+    "customer data stores"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1041 - Exfiltration Over C2 Channel"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The Lambda security group explicitly allows all outbound traffic. If its selected subnets have a working NAT route, compromised code could contact arbitrary external destinations; actual internet reachability depends on VPC routing.",
+    "exploitationScenario": "A compromised function reads permitted customer data and sends it to an attacker-controlled endpoint."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-009-A",
+     "description": "Constrain outbound connectivity to necessary services.",
+     "implementationDetails": "Use dedicated private subnets, VPC endpoints and endpoint policies where suitable, restricted egress rules or inspected egress, and alert on unexpected destinations.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "Security Groups",
+      "VPC Endpoints"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:92-97 Lambda security group allowAllOutbound: true",
+    "cdk.ts:297-300 Lambda VPC and private-with-egress subnet selection"
+   ]
+  },
+  {
+   "threatID": "THREAT-010",
+   "threatName": "OpenSearch accepts all TCP traffic from the entire VPC CIDR",
+   "affectedComponents": [
+    "OpenSearch domain",
+    "OpenSearch security group",
+    "other VPC workloads"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Information Disclosure",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1021 - Remote Services"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "Although a Lambda-to-443 rule exists, a second rule permits every TCP port from any source address within the VPC CIDR. VPC placement, encryption, and fine-grained access control provide additional layers but do not justify this network reach.",
+    "exploitationScenario": "An adversary controlling another VPC host probes the domain and attempts to reach search endpoints or exploit an accessible service."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-010-A",
+     "description": "Limit domain ingress to approved clients and ports.",
+     "implementationDetails": "Remove the CIDR-wide all-TCP rule; allow port 443 only from specific client security groups and retain appropriately restrictive domain and index-level authorization.",
+     "awsServiceContext": [
+      "Amazon OpenSearch Service",
+      "Amazon VPC",
+      "Security Groups"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:106-111 targeted Lambda-to-443 rule",
+    "cdk.ts:200-205 VPC OpenSearch deployment",
+    "cdk.ts:214-228 access controls and grant",
+    "cdk.ts:229 VPC-wide all-TCP ingress"
+   ]
+  },
+  {
+   "threatID": "THREAT-011",
+   "threatName": "Single-node OpenSearch domain lacks availability redundancy",
+   "affectedComponents": [
+    "OpenSearch domain",
+    "search-dependent processing"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-400",
+   "vulnerabilityDetails": {
+    "howItWorks": "The domain has one data node and zone awareness disabled. Node or Availability Zone failure, maintenance, or resource exhaustion can interrupt search operations; this is an availability weakness, not proof of an attacker-induced failure.",
+    "exploitationScenario": "An attacker-generated query surge compounds the capacity constraint and disrupts search-backed processing."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-011-A",
+     "description": "Provide capacity and multi-AZ resilience appropriate to production.",
+     "implementationDetails": "Use multiple data nodes with zone awareness, assess dedicated masters and storage sizing, and alarm on domain health and resource pressure.",
+     "awsServiceContext": [
+      "Amazon OpenSearch Service",
+      "CloudWatch"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:206-225 10-GB volume, one data node, and zoneAwareness.enabled: false"
+   ]
+  },
+  {
+   "threatID": "THREAT-012",
+   "threatName": "Recording bucket does not explicitly reject insecure transport",
+   "affectedComponents": [
+    "S3 recordings bucket",
+    "clients with bucket permissions"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1040 - Network Sniffing"
+    ]
+   },
+   "cwe": "CWE-319",
+   "vulnerabilityDetails": {
+    "howItWorks": "The bucket enables SSE-S3 and blocks public access, but sets no enforceSSL option or equivalent deny policy for aws:SecureTransport=false. An authorized client using an HTTP-capable path could transmit recording requests without the bucket enforcing TLS.",
+    "exploitationScenario": "A misconfigured authorized client uses HTTP, exposing requests or responses to a network-positioned observer."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-012-A",
+     "description": "Enforce encrypted transport at the bucket.",
+     "implementationDetails": "Set enforceSSL: true or add a bucket-policy Deny for aws:SecureTransport=false; test authorized clients over HTTPS.",
+     "awsServiceContext": [
+      "Amazon S3"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:134-158 bucket configuration has SSE-S3 and public-access blocking but no enforceSSL setting"
+   ]
+  },
+  {
+   "threatID": "THREAT-013",
+   "threatName": "Recordings lack configured immutable retention and bucket access auditing",
+   "affectedComponents": [
+    "S3 recordings bucket",
+    "incident investigation and recovery"
+   ],
+   "frameworks": {
+    "stride": [
+     "Repudiation",
+     "Tampering",
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures",
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage Object"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "Versioning and RETAIN are useful safeguards, but neither makes objects immutable or records object-level access. No Object Lock, bucket access logging, or S3 data-event trail is defined here. Broad Lambda write access makes unauthorized alteration particularly consequential.",
+    "exploitationScenario": "A compromised writer deletes or alters recordings; investigators cannot reliably attribute individual object operations using controls defined in this stack, and retention alone does not prevent tampering."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-013-A",
+     "description": "Add tamper resistance and object-level auditability.",
+     "implementationDetails": "Evaluate S3 Object Lock with an approved retention policy, enable CloudTrail S3 data events or suitable access logging, protect audit destinations, and test version recovery.",
+     "awsServiceContext": [
+      "Amazon S3",
+      "AWS CloudTrail"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:135-159 versioned bucket, lifecycle expiration, RETAIN, and Lambda read/write grant; no Object Lock or object-access audit configuration"
+   ]
+  },
+  {
+   "threatID": "THREAT-014",
+   "threatName": "DynamoDB interaction records have no configured point-in-time recovery",
+   "affectedComponents": [
+    "InteractionsTable"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1485 - Data Destruction"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "The table retains its resource on stack deletion and has a stream, but no point-in-time recovery setting. Those features do not provide the same recovery path after erroneous or malicious item updates and deletes.",
+    "exploitationScenario": "An actor with the Lambda role bulk-modifies interactions, and operators cannot restore the table to an arbitrary pre-incident point using a recovery control configured in this stack."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "High",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-014-A",
+     "description": "Enable and test DynamoDB point-in-time recovery.",
+     "implementationDetails": "Set pointInTimeRecovery to true, restrict destructive IAM actions, and rehearse restores into a separate table.",
+     "awsServiceContext": [
+      "Amazon DynamoDB",
+      "IAM"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:161-172 table definition includes RETAIN and stream but not point-in-time recovery; role has read/write access"
+   ]
+  },
+  {
+   "threatID": "THREAT-015",
+   "threatName": "Single-AZ RDS database is an availability single point of failure",
+   "affectedComponents": [
+    "ContactCenterRDS",
+    "Lambda database clients"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-400",
+   "vulnerabilityDetails": {
+    "howItWorks": "RDS has encrypted storage and seven-day automated backups, but multiAz is false. Backups do not provide immediate failover during instance or AZ disruption.",
+    "exploitationScenario": "A database outage interrupts contact-center requests that depend on PostgreSQL until recovery or replacement completes."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-015-A",
+     "description": "Provision database redundancy and recovery controls.",
+     "implementationDetails": "Enable Multi-AZ for production, review backup retention and deletion protection, and test failover and restore objectives.",
+     "awsServiceContext": [
+      "Amazon RDS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:174-197 PostgreSQL instance, seven-day backups, storage encryption, and multiAz: false"
+   ]
+  },
+  {
+   "threatID": "THREAT-016",
+   "threatName": "FIFO processing queue has no dead-letter queue",
+   "affectedComponents": [
+    "ContactCenterProcessingQueue.fifo",
+    "Step Functions queue producer",
+    "Lambda queue permissions"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-400",
+   "vulnerabilityDetails": {
+    "howItWorks": "The queue has a five-minute visibility timeout and four-day retention, but its DLQ block is commented out. A repeatedly failing message can delay processing and eventually expire without a dedicated failure destination.",
+    "exploitationScenario": "Malformed workflow input produces a message consumers cannot process, causing repeated retries and loss of the failed item after retention."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-016-A",
+     "description": "Isolate poison messages and monitor processing lag.",
+     "implementationDetails": "Create an encrypted FIFO DLQ, set maxReceiveCount, alarm on DLQ depth and message age, and define a safe replay process.",
+     "awsServiceContext": [
+      "Amazon SQS",
+      "CloudWatch",
+      "AWS Step Functions"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:409-423 FIFO queue and commented-out deadLetterQueue",
+    "cdk.ts:446-449 workflow sends messages to the queue"
+   ]
+  },
+  {
+   "threatID": "THREAT-017",
+   "threatName": "Notification topic has no explicit encryption-at-rest configuration",
+   "affectedComponents": [
+    "ContactCenterNotificationsTopic"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage Object"
+    ]
+   },
+   "cwe": "CWE-311",
+   "vulnerabilityDetails": {
+    "howItWorks": "The SNS topic is created without a KMS master key or encryption setting. The stack does not show subscriber payloads, so the sensitivity of actual notifications is unknown; unencrypted storage is a risk if they contain customer data.",
+    "exploitationScenario": "Sensitive notification content is published to the topic without an at-rest encryption control specified by this stack."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-017-A",
+     "description": "Encrypt notifications and minimize their contents.",
+     "implementationDetails": "Configure an appropriate KMS key for SNS, scope publisher and key permissions, and avoid including recordings or unnecessary PII in messages.",
+     "awsServiceContext": [
+      "Amazon SNS",
+      "AWS KMS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:425-430 SNS topic configuration omits an encryption key and grants Lambda publish"
+   ]
+  },
+  {
+   "threatID": "THREAT-018",
+   "threatName": "Step Functions execution logging is disabled",
+   "affectedComponents": [
+    "ContactCenterWorkflow",
+    "workflow investigations"
+   ],
+   "frameworks": {
+    "stride": [
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1562.008 - Impair Defenses: Disable or Modify Cloud Logs"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "X-Ray tracing is enabled, but the CloudWatch execution-logging block is commented out. Traces are not a substitute for an appropriately protected execution event log; the ATT&CK mapping describes the resulting detection gap, not an observed attacker action.",
+    "exploitationScenario": "After a compromised function starts unauthorized executions, responders lack the configured CloudWatch execution logs needed to investigate workflow transitions."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-018-A",
+     "description": "Enable protected, privacy-conscious execution logging.",
+     "implementationDetails": "Configure a CloudWatch Logs destination and suitable event level; avoid logging sensitive execution payloads, set retention, and alert on anomalous starts and failures.",
+     "awsServiceContext": [
+      "AWS Step Functions",
+      "CloudWatch Logs"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:453-464 tracingEnabled: true and execution logs commented out; Lambda may start executions"
+   ]
+  },
+  {
+   "threatID": "THREAT-019",
+   "threatName": "Connect service-role trust is not scoped to the intended instance",
+   "affectedComponents": [
+    "ConnectInstanceAccessRole",
+    "Kinesis stream",
+    "Lex bot"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1078.004 - Valid Accounts: Cloud Accounts"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The role trusts connect.amazonaws.com without an aws:SourceArn or aws:SourceAccount condition; the comments explicitly note the missing restriction. Its grants include stream read/write and bot invocation, increasing consequences if the service principal is used from an unintended source.",
+    "exploitationScenario": "A confused-deputy path, if available, causes the role to be assumed for a Connect resource other than the intended instance and accesses its granted resources."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-019-A",
+     "description": "Bind service-role assumption to the intended Connect source.",
+     "implementationDetails": "Add trust-policy conditions for the instance ARN and account where supported, validate the resulting integration, and reduce Kinesis access to required actions.",
+     "awsServiceContext": [
+      "Amazon Connect",
+      "IAM",
+      "Amazon Kinesis"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:233-240 Connect instance",
+    "cdk.ts:480-488 role trusts connect.amazonaws.com, source-ARN condition commented out, and Kinesis/Lex grants"
+   ]
+  },
+  {
+   "threatID": "THREAT-020",
+   "threatName": "Connect-managed identities require an explicit strong-authentication design",
+   "affectedComponents": [
+    "Amazon Connect instance",
+    "contact-center agents and administrators"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1078 - Valid Accounts"
+    ]
+   },
+   "cwe": "CWE-308",
+   "vulnerabilityDetails": {
+    "howItWorks": "The instance selects CONNECT_MANAGED identity management; this stack defines no SAML federation, MFA enforcement, or agent permission profiles. This does not prove MFA is absent from externally managed settings, but the IaC does not establish those controls.",
+    "exploitationScenario": "If weak agent credentials or permissions are configured outside this stack, an attacker signs in as an agent or administrator and accesses contact-center functions."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-020-A",
+     "description": "Establish and verify agent authentication and authorization controls.",
+     "implementationDetails": "Prefer an enterprise identity provider with enforced MFA where feasible; otherwise enforce strong Connect-managed account controls, least-privilege security profiles, and sign-in monitoring.",
+     "awsServiceContext": [
+      "Amazon Connect",
+      "IAM Identity Center"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:233-245 identityManagementType: 'CONNECT_MANAGED' and instance URL; no authentication policy is defined in this stack"
+   ]
+  },
+  {
+   "threatID": "THREAT-021",
+   "threatName": "One-shard stream and 24-hour retention limit resilience to spikes and outages",
+   "affectedComponents": [
+    "ContactCenterEvents Kinesis stream",
+    "event producers and consumers"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-400",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stream has a single shard and retains records for 24 hours. A surge can exceed shard throughput, and a consumer outage lasting beyond retention can make unprocessed events unrecoverable from the stream. KMS encryption does not address those limits.",
+    "exploitationScenario": "Malicious or unexpected event volume throttles ingestion while downstream processing falls behind, resulting in delayed or lost interaction events."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-021-A",
+     "description": "Size and monitor stream capacity and replay windows.",
+     "implementationDetails": "Consider on-demand capacity or additional shards, increase retention to the tested recovery objective, and alarm on write throttling and consumer lag.",
+     "awsServiceContext": [
+      "Amazon Kinesis Data Streams",
+      "CloudWatch"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:393-402 shardCount: 1, retentionPeriod: 24 hours, and Lambda read/write grant"
+   ]
+  },
+  {
+   "threatID": "THREAT-022",
+   "threatName": "Default VPC lookup conflicts with private-subnet requirements",
+   "affectedComponents": [
+    "deployment VPC",
+    "Lambda",
+    "RDS",
+    "OpenSearch"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-16",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack looks up the default VPC but requires PRIVATE_WITH_EGRESS subnets for three resources. A standard, unmodified default VPC generally has only public subnets. In that case synthesis or deployment may fail; moving databases into public subnets as a workaround would create a separate exposure. This finding depends on the actual looked-up VPC inventory.",
+    "exploitationScenario": "An urgent deployment fails because no eligible subnets exist, delaying security fixes or prompting an unsafe public-subnet workaround."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-022-A",
+     "description": "Use a verified VPC with explicitly defined private subnets.",
+     "implementationDetails": "Create or import a VPC whose private subnets and routes satisfy the workload, validate subnet selection during CI synthesis, and keep databases off public subnets.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "AWS CDK",
+      "Amazon RDS",
+      "AWS Lambda",
+      "Amazon OpenSearch Service"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:66-90 default VPC lookup; custom VPC is commented out",
+    "cdk.ts:181-183 RDS private-with-egress selection",
+    "cdk.ts:203-205 OpenSearch private-with-egress selection",
+    "cdk.ts:297-300 Lambda private-with-egress selection"
+   ]
+  },
+  {
+   "threatID": "THREAT-023",
+   "threatName": "CloudFront certificate ARN remains a placeholder",
+   "affectedComponents": [
+    "CloudFront API distribution",
+    "api.example.com DNS record"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-16",
+   "vulnerabilityDetails": {
+    "howItWorks": "The distribution specifies a custom domain but imports an ACM ARN ending in the literal placeholder YOUR_CERT_ID. Unless replaced before deployment with a valid us-east-1 certificate covering the domain, CloudFront cannot serve the intended custom hostname successfully.",
+    "exploitationScenario": "The API's intended custom domain is unavailable during deployment or rollout, causing clients to fall back to another endpoint or fail."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-023-A",
+     "description": "Provision and validate the real CloudFront certificate before deployment.",
+     "implementationDetails": "Create or import a validated ACM certificate in us-east-1 for the API hostname, pass its ARN through a validated configuration value, and gate deployment on certificate and DNS checks.",
+     "awsServiceContext": [
+      "CloudFront",
+      "AWS Certificate Manager",
+      "Amazon Route 53"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:326-342 custom domain, placeholder certificate ARN, and DNS alias"
+   ]
+  },
+  {
+   "threatID": "THREAT-024",
+   "threatName": "Error alarm has no configured notification or response action",
+   "affectedComponents": [
+    "HighLambdaErrorRate alarm",
+    "security and operations responders"
+   ],
+   "frameworks": {
+    "stride": [
+     "Repudiation",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack creates an alarm for Lambda errors but attaches no alarm action. An error surge may become visible in CloudWatch without notifying responders through any path defined here; other monitoring outside this stack is unknown.",
+    "exploitationScenario": "Repeated malformed requests cause sustained handler failures, but no configured alarm action pages the team to investigate or mitigate the abuse."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-024-A",
+     "description": "Route actionable alarms to responders and test them.",
+     "implementationDetails": "Attach an SNS, Incident Manager, or equivalent alarm action; add API latency, 4xx/5xx, ALB, queue, stream, and data-store health alarms with runbooks.",
+     "awsServiceContext": [
+      "CloudWatch",
+      "Amazon SNS",
+      "AWS Systems Manager Incident Manager"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:466-476 HighLambdaErrorRate alarm is created without addAlarmAction or another response configuration"
+   ]
+  },
+  {
+   "threatID": "THREAT-025",
+   "threatName": "Optional EKS cluster would use unconstrained default control-plane endpoint settings",
+   "affectedComponents": [
+    "EksCluster, only if enableEKS becomes true",
+    "Kubernetes control plane"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The conditional EKS definition does not constrain endpointAccess or publicAccessCidrs. If enabled, the default public API endpoint may be reachable from broad networks, although Kubernetes and AWS authentication still apply. The supplied configuration currently disables EKS, so this is a future-configuration risk, not a deployed exposure.",
+    "exploitationScenario": "After the flag is enabled, an attacker reaches the Kubernetes API from the internet and attempts credential-based or vulnerability exploitation."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-025-A",
+     "description": "Set explicit EKS endpoint and audit controls before enabling the feature.",
+     "implementationDetails": "Prefer private endpoint access or narrowly limited public CIDRs; configure control-plane audit logging and reviewed Kubernetes/RBAC access before changing the flag.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "Amazon VPC",
+      "CloudWatch Logs"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:25-27 enableEKS: false",
+    "cdk.ts:374-390 conditional cluster definition omits endpoint-access restrictions"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "step": 1,
+   "action": "list_files",
+   "input": {},
+   "parse_error": null,
+   "output_tokens": 96,
+   "input_tokens": 584,
+   "observation_chars": 101
+  },
+  {
+   "step": 2,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 1,
+    "end": 180
+   },
+   "parse_error": null,
+   "output_tokens": 137,
+   "input_tokens": 664,
+   "observation_chars": 8789
+  },
+  {
+   "step": 3,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 181,
+    "end": 360
+   },
+   "parse_error": null,
+   "output_tokens": 87,
+   "input_tokens": 3310,
+   "observation_chars": 9650
+  },
+  {
+   "step": 4,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 361,
+    "end": 531
+   },
+   "parse_error": null,
+   "output_tokens": 82,
+   "input_tokens": 5943,
+   "observation_chars": 9345
+  },
+  {
+   "step": 5,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.json",
+    "start": 1,
+    "end": 43
+   },
+   "parse_error": null,
+   "output_tokens": 2221,
+   "input_tokens": 8520,
+   "observation_chars": 1801
+  },
+  {
+   "step": 6,
+   "action": "finish",
+   "input": {
+    "threats": [
+     {
+      "threatID": "THREAT-001",
+      "threatName": "Unauthenticated public API methods can invoke a data-privileged Lambda",
+      "affectedComponents": [
+       "API Gateway /items GET and POST",
+       "ExampleLambdaFunction",
+       "recordings and interaction data"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Information Disclosure",
+        "Tampering",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A07:2021-Identification and Authentication Failures",
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-306",
+      "vulnerabilityDetails": {
+       "howItWorks": "Both methods omit an authorizer and API key requirement. For these API Gateway methods, the default authorization is NONE; invoking them reaches a Lambda whose role has data-store privileges. The unavailable handler code prevents a conclusion about which records the methods actually expose or modify.",
+       "exploitationScenario": "An internet user calls the published /items endpoint without credentials and exercises any read, write, or costly operations implemented by the handler."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-001-A",
+        "description": "Authenticate callers and enforce per-operation authorization.",
+        "implementationDetails": "Configure Cognito, IAM, or a Lambda authorizer on both methods; validate tenant and record ownership in the handler and test denied requests.",
+        "awsServiceContext": [
+         "API Gateway",
+         "Amazon Cognito",
+         "AWS Lambda"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:273-285 regional REST API and stage",
+       "cdk.ts:293-307 Lambda environment and role",
+       "cdk.ts:313-316 GET and POST added without authorizers",
+       "cdk.ts:501-507 API URL output"
+      ]
+     },
+     {
+      "threatID": "THREAT-002",
+      "threatName": "Production API data tracing can record sensitive request and response content",
+      "affectedComponents": [
+       "API Gateway prod stage",
+       "CloudWatch execution logs"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures",
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage Object"
+       ]
+      },
+      "cwe": "CWE-532",
+      "vulnerabilityDetails": {
+       "howItWorks": "INFO method logging and dataTraceEnabled are configured for prod. Execution logs can capture payloads containing contact-center PII, credentials, or interaction details; whether particular fields appear depends on requests and handler responses.",
+       "exploitationScenario": "An actor with access to execution logs reads customer information that was needlessly copied into log events."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Low",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-002-A",
+        "description": "Disable full request/response tracing and minimize logged data.",
+        "implementationDetails": "Set dataTraceEnabled to false; use structured, redacted access logs, restrict log-reader IAM permissions, and define retention appropriate to the data.",
+        "awsServiceContext": [
+         "API Gateway",
+         "CloudWatch Logs",
+         "IAM"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:278-282 prod stage, INFO logging, and dataTraceEnabled: true"
+      ]
+     },
+     {
+      "threatID": "THREAT-003",
+      "threatName": "Direct regional API endpoint bypasses CloudFront-layer controls",
+      "affectedComponents": [
+       "API Gateway regional endpoint",
+       "CloudFront distribution"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "CloudFront fronts a REGIONAL REST API, but the stack does not disable its default execute-api endpoint or authenticate requests from the distribution. CloudFront-only restrictions added later would not protect direct API calls.",
+       "exploitationScenario": "An attacker obtains the API's direct URL and invokes /items without passing through prospective CloudFront rules or telemetry."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-003-A",
+        "description": "Make origin access enforceable, not merely conventional.",
+        "implementationDetails": "Disable the default execute-api endpoint where an appropriate custom-domain design permits, and enforce an origin-specific authentication control or equivalent API-side authorization; apply necessary controls at API Gateway as well.",
+        "awsServiceContext": [
+         "API Gateway",
+         "CloudFront",
+         "AWS WAF"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:275-285 REGIONAL API",
+       "cdk.ts:319-325 CloudFront uses RestApiOrigin",
+       "cdk.ts:501-507 direct API and distribution URLs are output"
+      ]
+     },
+     {
+      "threatID": "THREAT-004",
+      "threatName": "Public load balancer serves the ECS application over HTTP",
+      "affectedComponents": [
+       "ECS Fargate service",
+       "Application Load Balancer",
+       "service clients"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Tampering",
+        "Spoofing"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1040 - Network Sniffing"
+       ]
+      },
+      "cwe": "CWE-319",
+      "vulnerabilityDetails": {
+       "howItWorks": "The load balancer is public, listens on port 80, and has no certificate or HTTPS redirect. Traffic to the displayed service URL is unencrypted.",
+       "exploitationScenario": "A network-positioned adversary observes or alters requests and responses to the ECS endpoint, including any credentials or customer information subsequently handled by that service."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Low"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-004-A",
+        "description": "Require TLS on the public ECS entry point.",
+        "implementationDetails": "Provision an ACM certificate, add an HTTPS listener, redirect HTTP to HTTPS, and validate backend transport requirements.",
+        "awsServiceContext": [
+         "Elastic Load Balancing",
+         "AWS Certificate Manager",
+         "Amazon ECS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:353-372 publicLoadBalancer: true, listenerPort: 80, certificate and redirect commented out",
+       "cdk.ts:510-512 output explicitly uses http://"
+      ]
+     },
+     {
+      "threatID": "THREAT-005",
+      "threatName": "Public entry points have no configured application-layer protection",
+      "affectedComponents": [
+       "CloudFront",
+       "API Gateway",
+       "public ECS ALB"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-770",
+      "vulnerabilityDetails": {
+       "howItWorks": "The internet-facing distribution, API, and load balancer are created without a Web ACL; the API definition also specifies no route-specific throttling or usage controls. This increases exposure to automated abuse and expensive requests, although downstream defaults may impose some limits.",
+       "exploitationScenario": "An attacker floods public methods or the ECS listener, exhausting application capacity or increasing processing cost."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-005-A",
+        "description": "Apply layered request filtering and rate controls.",
+        "implementationDetails": "Associate appropriately scoped AWS WAF Web ACLs with CloudFront/API Gateway/ALB; add rate-based rules, API method throttles where appropriate, alarms, and load tests. Protect the direct API origin too.",
+        "awsServiceContext": [
+         "AWS WAF",
+         "CloudFront",
+         "API Gateway",
+         "Elastic Load Balancing"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:273-290 API construction without configured WAF or route throttles",
+       "cdk.ts:318-335 CloudFront distribution without Web ACL",
+       "cdk.ts:353-372 public ALB service without Web ACL"
+      ]
+     },
+     {
+      "threatID": "THREAT-006",
+      "threatName": "Unpinned public container image creates a supply-chain exposure",
+      "affectedComponents": [
+       "ECS Fargate task",
+       "container image source"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A08:2021-Software and Data Integrity Failures"
+       ],
+       "mitreATT&CK": [
+        "T1195.002 - Compromise Software Supply Chain"
+       ]
+      },
+      "cwe": "CWE-829",
+      "vulnerabilityDetails": {
+       "howItWorks": "The Fargate task uses a registry image by name rather than a reviewed immutable digest. Image changes or compromise of the upstream supply chain could change deployed code; the shown sample image is not evidence of a known compromise.",
+       "exploitationScenario": "A malicious or vulnerable replacement image is pulled during deployment and executes within the internet-facing task."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "High",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-006-A",
+        "description": "Deploy reviewed, immutable container artifacts.",
+        "implementationDetails": "Build an application image in a controlled pipeline, scan it, store it in ECR, pin the digest, and restrict image-publishing and deployment permissions.",
+        "awsServiceContext": [
+         "Amazon ECS",
+         "Amazon ECR",
+         "IAM"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:351-364 Fargate task uses ContainerImage.fromRegistry(\"amazon/amazon-ecs-sample\")"
+      ]
+     },
+     {
+      "threatID": "THREAT-007",
+      "threatName": "Lambda uses an aging Node.js runtime",
+      "affectedComponents": [
+       "ExampleLambdaFunction"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A06:2021-Vulnerable and Outdated Components"
+       ],
+       "mitreATT&CK": [
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-1104",
+      "vulnerabilityDetails": {
+       "howItWorks": "The function specifies NODEJS_18_X. Its support and security-update status should be verified against the current Lambda lifecycle; retaining a runtime after support ends increases exposure to unpatched components.",
+       "exploitationScenario": "An attacker reaches the public API integration and exploits a runtime or dependency vulnerability if one is present."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-007-A",
+        "description": "Move to a currently supported runtime and maintain dependencies.",
+        "implementationDetails": "Upgrade and test the function on a supported Node.js Lambda runtime; add dependency scanning and a documented upgrade cadence.",
+        "awsServiceContext": [
+         "AWS Lambda"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:293-297 runtime: Runtime.NODEJS_18_X and API-integrated function",
+       "cdk.ts:313-316 public methods invoke the function"
+      ]
+     },
+     {
+      "threatID": "THREAT-008",
+      "threatName": "One Lambda role has read/write privileges across unrelated data and workflow services",
+      "affectedComponents": [
+       "LambdaExecutionRole",
+       "S3 recordings",
+       "DynamoDB interactions",
+       "OpenSearch",
+       "Kinesis",
+       "SQS",
+       "SNS",
+       "Step Functions"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Information Disclosure",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1078.004 - Valid Accounts: Cloud Accounts",
+        "T1530 - Data from Cloud Storage Object"
+       ]
+      },
+      "cwe": "CWE-269",
+      "vulnerabilityDetails": {
+       "howItWorks": "The API-facing function uses a role granted broad read/write access to multiple stores and the stream, queue consume/send, topic publish, and workflow starts. Resource-scoped grants still confer more capabilities than each request path may need.",
+       "exploitationScenario": "After compromising the handler, an attacker uses its temporary role credentials to read recordings, change interaction records or search data, inject stream and queue events, and start workflows."
+      },
+      "impact": {
+       "confidentiality": "Critical",
+       "integrity": "Critical",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-008-A",
+        "description": "Separate roles by workload and grant only required actions.",
+        "implementationDetails": "Split public request handling from ingestion, processing, and administration; grant narrowly scoped actions and resources per function, remove unused permissions, and test with IAM Access Analyzer.",
+        "awsServiceContext": [
+         "IAM",
+         "AWS Lambda",
+         "IAM Access Analyzer"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:113-120 execution role",
+       "cdk.ts:159 recordings read/write",
+       "cdk.ts:172 interactions read/write",
+       "cdk.ts:228 OpenSearch read/write",
+       "cdk.ts:297 function uses role",
+       "cdk.ts:402 stream read/write",
+       "cdk.ts:422-430 queue and topic grants",
+       "cdk.ts:464 workflow start grant"
+      ]
+     },
+     {
+      "threatID": "THREAT-009",
+      "threatName": "Unrestricted Lambda security-group egress enables outbound abuse",
+      "affectedComponents": [
+       "LambdaSecurityGroup",
+       "VPC-attached Lambda",
+       "customer data stores"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1041 - Exfiltration Over C2 Channel"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The Lambda security group explicitly allows all outbound traffic. If its selected subnets have a working NAT route, compromised code could contact arbitrary external destinations; actual internet reachability depends on VPC routing.",
+       "exploitationScenario": "A compromised function reads permitted customer data and sends it to an attacker-controlled endpoint."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-009-A",
+        "description": "Constrain outbound connectivity to necessary services.",
+        "implementationDetails": "Use dedicated private subnets, VPC endpoints and endpoint policies where suitable, restricted egress rules or inspected egress, and alert on unexpected destinations.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "Security Groups",
+         "VPC Endpoints"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:92-97 Lambda security group allowAllOutbound: true",
+       "cdk.ts:297-300 Lambda VPC and private-with-egress subnet selection"
+      ]
+     },
+     {
+      "threatID": "THREAT-010",
+      "threatName": "OpenSearch accepts all TCP traffic from the entire VPC CIDR",
+      "affectedComponents": [
+       "OpenSearch domain",
+       "OpenSearch security group",
+       "other VPC workloads"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Information Disclosure",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1021 - Remote Services"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "Although a Lambda-to-443 rule exists, a second rule permits every TCP port from any source address within the VPC CIDR. VPC placement, encryption, and fine-grained access control provide additional layers but do not justify this network reach.",
+       "exploitationScenario": "An adversary controlling another VPC host probes the domain and attempts to reach search endpoints or exploit an accessible service."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-010-A",
+        "description": "Limit domain ingress to approved clients and ports.",
+        "implementationDetails": "Remove the CIDR-wide all-TCP rule; allow port 443 only from specific client security groups and retain appropriately restrictive domain and index-level authorization.",
+        "awsServiceContext": [
+         "Amazon OpenSearch Service",
+         "Amazon VPC",
+         "Security Groups"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:106-111 targeted Lambda-to-443 rule",
+       "cdk.ts:200-205 VPC OpenSearch deployment",
+       "cdk.ts:214-228 access controls and grant",
+       "cdk.ts:229 VPC-wide all-TCP ingress"
+      ]
+     },
+     {
+      "threatID": "THREAT-011",
+      "threatName": "Single-node OpenSearch domain lacks availability redundancy",
+      "affectedComponents": [
+       "OpenSearch domain",
+       "search-dependent processing"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-400",
+      "vulnerabilityDetails": {
+       "howItWorks": "The domain has one data node and zone awareness disabled. Node or Availability Zone failure, maintenance, or resource exhaustion can interrupt search operations; this is an availability weakness, not proof of an attacker-induced failure.",
+       "exploitationScenario": "An attacker-generated query surge compounds the capacity constraint and disrupts search-backed processing."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-011-A",
+        "description": "Provide capacity and multi-AZ resilience appropriate to production.",
+        "implementationDetails": "Use multiple data nodes with zone awareness, assess dedicated masters and storage sizing, and alarm on domain health and resource pressure.",
+        "awsServiceContext": [
+         "Amazon OpenSearch Service",
+         "CloudWatch"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:206-225 10-GB volume, one data node, and zoneAwareness.enabled: false"
+      ]
+     },
+     {
+      "threatID": "THREAT-012",
+      "threatName": "Recording bucket does not explicitly reject insecure transport",
+      "affectedComponents": [
+       "S3 recordings bucket",
+       "clients with bucket permissions"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1040 - Network Sniffing"
+       ]
+      },
+      "cwe": "CWE-319",
+      "vulnerabilityDetails": {
+       "howItWorks": "The bucket enables SSE-S3 and blocks public access, but sets no enforceSSL option or equivalent deny policy for aws:SecureTransport=false. An authorized client using an HTTP-capable path could transmit recording requests without the bucket enforcing TLS.",
+       "exploitationScenario": "A misconfigured authorized client uses HTTP, exposing requests or responses to a network-positioned observer."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-012-A",
+        "description": "Enforce encrypted transport at the bucket.",
+        "implementationDetails": "Set enforceSSL: true or add a bucket-policy Deny for aws:SecureTransport=false; test authorized clients over HTTPS.",
+        "awsServiceContext": [
+         "Amazon S3"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:134-158 bucket configuration has SSE-S3 and public-access blocking but no enforceSSL setting"
+      ]
+     },
+     {
+      "threatID": "THREAT-013",
+      "threatName": "Recordings lack configured immutable retention and bucket access auditing",
+      "affectedComponents": [
+       "S3 recordings bucket",
+       "incident investigation and recovery"
+      ],
+      "frameworks": {
+       "stride": [
+        "Repudiation",
+        "Tampering",
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures",
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage Object"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "Versioning and RETAIN are useful safeguards, but neither makes objects immutable or records object-level access. No Object Lock, bucket access logging, or S3 data-event trail is defined here. Broad Lambda write access makes unauthorized alteration particularly consequential.",
+       "exploitationScenario": "A compromised writer deletes or alters recordings; investigators cannot reliably attribute individual object operations using controls defined in this stack, and retention alone does not prevent tampering."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-013-A",
+        "description": "Add tamper resistance and object-level auditability.",
+        "implementationDetails": "Evaluate S3 Object Lock with an approved retention policy, enable CloudTrail S3 data events or suitable access logging, protect audit destinations, and test version recovery.",
+        "awsServiceContext": [
+         "Amazon S3",
+         "AWS CloudTrail"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:135-159 versioned bucket, lifecycle expiration, RETAIN, and Lambda read/write grant; no Object Lock or object-access audit configuration"
+      ]
+     },
+     {
+      "threatID": "THREAT-014",
+      "threatName": "DynamoDB interaction records have no configured point-in-time recovery",
+      "affectedComponents": [
+       "InteractionsTable"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1485 - Data Destruction"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "The table retains its resource on stack deletion and has a stream, but no point-in-time recovery setting. Those features do not provide the same recovery path after erroneous or malicious item updates and deletes.",
+       "exploitationScenario": "An actor with the Lambda role bulk-modifies interactions, and operators cannot restore the table to an arbitrary pre-incident point using a recovery control configured in this stack."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "High",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-014-A",
+        "description": "Enable and test DynamoDB point-in-time recovery.",
+        "implementationDetails": "Set pointInTimeRecovery to true, restrict destructive IAM actions, and rehearse restores into a separate table.",
+        "awsServiceContext": [
+         "Amazon DynamoDB",
+         "IAM"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:161-172 table definition includes RETAIN and stream but not point-in-time recovery; role has read/write access"
+      ]
+     },
+     {
+      "threatID": "THREAT-015",
+      "threatName": "Single-AZ RDS database is an availability single point of failure",
+      "affectedComponents": [
+       "ContactCenterRDS",
+       "Lambda database clients"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-400",
+      "vulnerabilityDetails": {
+       "howItWorks": "RDS has encrypted storage and seven-day automated backups, but multiAz is false. Backups do not provide immediate failover during instance or AZ disruption.",
+       "exploitationScenario": "A database outage interrupts contact-center requests that depend on PostgreSQL until recovery or replacement completes."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-015-A",
+        "description": "Provision database redundancy and recovery controls.",
+        "implementationDetails": "Enable Multi-AZ for production, review backup retention and deletion protection, and test failover and restore objectives.",
+        "awsServiceContext": [
+         "Amazon RDS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:174-197 PostgreSQL instance, seven-day backups, storage encryption, and multiAz: false"
+      ]
+     },
+     {
+      "threatID": "THREAT-016",
+      "threatName": "FIFO processing queue has no dead-letter queue",
+      "affectedComponents": [
+       "ContactCenterProcessingQueue.fifo",
+       "Step Functions queue producer",
+       "Lambda queue permissions"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-400",
+      "vulnerabilityDetails": {
+       "howItWorks": "The queue has a five-minute visibility timeout and four-day retention, but its DLQ block is commented out. A repeatedly failing message can delay processing and eventually expire without a dedicated failure destination.",
+       "exploitationScenario": "Malformed workflow input produces a message consumers cannot process, causing repeated retries and loss of the failed item after retention."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-016-A",
+        "description": "Isolate poison messages and monitor processing lag.",
+        "implementationDetails": "Create an encrypted FIFO DLQ, set maxReceiveCount, alarm on DLQ depth and message age, and define a safe replay process.",
+        "awsServiceContext": [
+         "Amazon SQS",
+         "CloudWatch",
+         "AWS Step Functions"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:409-423 FIFO queue and commented-out deadLetterQueue",
+       "cdk.ts:446-449 workflow sends messages to the queue"
+      ]
+     },
+     {
+      "threatID": "THREAT-017",
+      "threatName": "Notification topic has no explicit encryption-at-rest configuration",
+      "affectedComponents": [
+       "ContactCenterNotificationsTopic"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage Object"
+       ]
+      },
+      "cwe": "CWE-311",
+      "vulnerabilityDetails": {
+       "howItWorks": "The SNS topic is created without a KMS master key or encryption setting. The stack does not show subscriber payloads, so the sensitivity of actual notifications is unknown; unencrypted storage is a risk if they contain customer data.",
+       "exploitationScenario": "Sensitive notification content is published to the topic without an at-rest encryption control specified by this stack."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Low",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-017-A",
+        "description": "Encrypt notifications and minimize their contents.",
+        "implementationDetails": "Configure an appropriate KMS key for SNS, scope publisher and key permissions, and avoid including recordings or unnecessary PII in messages.",
+        "awsServiceContext": [
+         "Amazon SNS",
+         "AWS KMS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:425-430 SNS topic configuration omits an encryption key and grants Lambda publish"
+      ]
+     },
+     {
+      "threatID": "THREAT-018",
+      "threatName": "Step Functions execution logging is disabled",
+      "affectedComponents": [
+       "ContactCenterWorkflow",
+       "workflow investigations"
+      ],
+      "frameworks": {
+       "stride": [
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1562.008 - Impair Defenses: Disable or Modify Cloud Logs"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "X-Ray tracing is enabled, but the CloudWatch execution-logging block is commented out. Traces are not a substitute for an appropriately protected execution event log; the ATT&CK mapping describes the resulting detection gap, not an observed attacker action.",
+       "exploitationScenario": "After a compromised function starts unauthorized executions, responders lack the configured CloudWatch execution logs needed to investigate workflow transitions."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-018-A",
+        "description": "Enable protected, privacy-conscious execution logging.",
+        "implementationDetails": "Configure a CloudWatch Logs destination and suitable event level; avoid logging sensitive execution payloads, set retention, and alert on anomalous starts and failures.",
+        "awsServiceContext": [
+         "AWS Step Functions",
+         "CloudWatch Logs"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:453-464 tracingEnabled: true and execution logs commented out; Lambda may start executions"
+      ]
+     },
+     {
+      "threatID": "THREAT-019",
+      "threatName": "Connect service-role trust is not scoped to the intended instance",
+      "affectedComponents": [
+       "ConnectInstanceAccessRole",
+       "Kinesis stream",
+       "Lex bot"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1078.004 - Valid Accounts: Cloud Accounts"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The role trusts connect.amazonaws.com without an aws:SourceArn or aws:SourceAccount condition; the comments explicitly note the missing restriction. Its grants include stream read/write and bot invocation, increasing consequences if the service principal is used from an unintended source.",
+       "exploitationScenario": "A confused-deputy path, if available, causes the role to be assumed for a Connect resource other than the intended instance and accesses its granted resources."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-019-A",
+        "description": "Bind service-role assumption to the intended Connect source.",
+        "implementationDetails": "Add trust-policy conditions for the instance ARN and account where supported, validate the resulting integration, and reduce Kinesis access to required actions.",
+        "awsServiceContext": [
+         "Amazon Connect",
+         "IAM",
+         "Amazon Kinesis"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:233-240 Connect instance",
+       "cdk.ts:480-488 role trusts connect.amazonaws.com, source-ARN condition commented out, and Kinesis/Lex grants"
+      ]
+     },
+     {
+      "threatID": "THREAT-020",
+      "threatName": "Connect-managed identities require an explicit strong-authentication design",
+      "affectedComponents": [
+       "Amazon Connect instance",
+       "contact-center agents and administrators"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1078 - Valid Accounts"
+       ]
+      },
+      "cwe": "CWE-308",
+      "vulnerabilityDetails": {
+       "howItWorks": "The instance selects CONNECT_MANAGED identity management; this stack defines no SAML federation, MFA enforcement, or agent permission profiles. This does not prove MFA is absent from externally managed settings, but the IaC does not establish those controls.",
+       "exploitationScenario": "If weak agent credentials or permissions are configured outside this stack, an attacker signs in as an agent or administrator and accesses contact-center functions."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-020-A",
+        "description": "Establish and verify agent authentication and authorization controls.",
+        "implementationDetails": "Prefer an enterprise identity provider with enforced MFA where feasible; otherwise enforce strong Connect-managed account controls, least-privilege security profiles, and sign-in monitoring.",
+        "awsServiceContext": [
+         "Amazon Connect",
+         "IAM Identity Center"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:233-245 identityManagementType: 'CONNECT_MANAGED' and instance URL; no authentication policy is defined in this stack"
+      ]
+     },
+     {
+      "threatID": "THREAT-021",
+      "threatName": "One-shard stream and 24-hour retention limit resilience to spikes and outages",
+      "affectedComponents": [
+       "ContactCenterEvents Kinesis stream",
+       "event producers and consumers"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-400",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stream has a single shard and retains records for 24 hours. A surge can exceed shard throughput, and a consumer outage lasting beyond retention can make unprocessed events unrecoverable from the stream. KMS encryption does not address those limits.",
+       "exploitationScenario": "Malicious or unexpected event volume throttles ingestion while downstream processing falls behind, resulting in delayed or lost interaction events."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-021-A",
+        "description": "Size and monitor stream capacity and replay windows.",
+        "implementationDetails": "Consider on-demand capacity or additional shards, increase retention to the tested recovery objective, and alarm on write throttling and consumer lag.",
+        "awsServiceContext": [
+         "Amazon Kinesis Data Streams",
+         "CloudWatch"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:393-402 shardCount: 1, retentionPeriod: 24 hours, and Lambda read/write grant"
+      ]
+     },
+     {
+      "threatID": "THREAT-022",
+      "threatName": "Default VPC lookup conflicts with private-subnet requirements",
+      "affectedComponents": [
+       "deployment VPC",
+       "Lambda",
+       "RDS",
+       "OpenSearch"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-16",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack looks up the default VPC but requires PRIVATE_WITH_EGRESS subnets for three resources. A standard, unmodified default VPC generally has only public subnets. In that case synthesis or deployment may fail; moving databases into public subnets as a workaround would create a separate exposure. This finding depends on the actual looked-up VPC inventory.",
+       "exploitationScenario": "An urgent deployment fails because no eligible subnets exist, delaying security fixes or prompting an unsafe public-subnet workaround."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-022-A",
+        "description": "Use a verified VPC with explicitly defined private subnets.",
+        "implementationDetails": "Create or import a VPC whose private subnets and routes satisfy the workload, validate subnet selection during CI synthesis, and keep databases off public subnets.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "AWS CDK",
+         "Amazon RDS",
+         "AWS Lambda",
+         "Amazon OpenSearch Service"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:66-90 default VPC lookup; custom VPC is commented out",
+       "cdk.ts:181-183 RDS private-with-egress selection",
+       "cdk.ts:203-205 OpenSearch private-with-egress selection",
+       "cdk.ts:297-300 Lambda private-with-egress selection"
+      ]
+     },
+     {
+      "threatID": "THREAT-023",
+      "threatName": "CloudFront certificate ARN remains a placeholder",
+      "affectedComponents": [
+       "CloudFront API distribution",
+       "api.example.com DNS record"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-16",
+      "vulnerabilityDetails": {
+       "howItWorks": "The distribution specifies a custom domain but imports an ACM ARN ending in the literal placeholder YOUR_CERT_ID. Unless replaced before deployment with a valid us-east-1 certificate covering the domain, CloudFront cannot serve the intended custom hostname successfully.",
+       "exploitationScenario": "The API's intended custom domain is unavailable during deployment or rollout, causing clients to fall back to another endpoint or fail."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-023-A",
+        "description": "Provision and validate the real CloudFront certificate before deployment.",
+        "implementationDetails": "Create or import a validated ACM certificate in us-east-1 for the API hostname, pass its ARN through a validated configuration value, and gate deployment on certificate and DNS checks.",
+        "awsServiceContext": [
+         "CloudFront",
+         "AWS Certificate Manager",
+         "Amazon Route 53"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:326-342 custom domain, placeholder certificate ARN, and DNS alias"
+      ]
+     },
+     {
+      "threatID": "THREAT-024",
+      "threatName": "Error alarm has no configured notification or response action",
+      "affectedComponents": [
+       "HighLambdaErrorRate alarm",
+       "security and operations responders"
+      ],
+      "frameworks": {
+       "stride": [
+        "Repudiation",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack creates an alarm for Lambda errors but attaches no alarm action. An error surge may become visible in CloudWatch without notifying responders through any path defined here; other monitoring outside this stack is unknown.",
+       "exploitationScenario": "Repeated malformed requests cause sustained handler failures, but no configured alarm action pages the team to investigate or mitigate the abuse."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-024-A",
+        "description": "Route actionable alarms to responders and test them.",
+        "implementationDetails": "Attach an SNS, Incident Manager, or equivalent alarm action; add API latency, 4xx/5xx, ALB, queue, stream, and data-store health alarms with runbooks.",
+        "awsServiceContext": [
+         "CloudWatch",
+         "Amazon SNS",
+         "AWS Systems Manager Incident Manager"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:466-476 HighLambdaErrorRate alarm is created without addAlarmAction or another response configuration"
+      ]
+     },
+     {
+      "threatID": "THREAT-025",
+      "threatName": "Optional EKS cluster would use unconstrained default control-plane endpoint settings",
+      "affectedComponents": [
+       "EksCluster, only if enableEKS becomes true",
+       "Kubernetes control plane"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The conditional EKS definition does not constrain endpointAccess or publicAccessCidrs. If enabled, the default public API endpoint may be reachable from broad networks, although Kubernetes and AWS authentication still apply. The supplied configuration currently disables EKS, so this is a future-configuration risk, not a deployed exposure.",
+       "exploitationScenario": "After the flag is enabled, an attacker reaches the Kubernetes API from the internet and attempts credential-based or vulnerability exploitation."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-025-A",
+        "description": "Set explicit EKS endpoint and audit controls before enabling the feature.",
+        "implementationDetails": "Prefer private endpoint access or narrowly limited public CIDRs; configure control-plane audit logging and reviewed Kubernetes/RBAC access before changing the flag.",
+        "awsServiceContext": [
+         "Amazon EKS",
+         "Amazon VPC",
+         "CloudWatch Logs"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:25-27 enableEKS: false",
+       "cdk.ts:374-390 conditional cluster definition omits endpoint-access restrictions"
+      ]
+     }
+    ]
+   },
+   "parse_error": null,
+   "output_tokens": 12508,
+   "input_tokens": 9154,
+   "n_threats": 25
+  }
+ ],
+ "finished": true,
+ "stop_reason": "finish",
+ "n_steps": 6,
+ "tool_calls": {
+  "list_files": 1,
+  "read_file": 4,
+  "search_code": 0,
+  "lookup_knowledge": 0
+ },
+ "completion": {
+  "error": null,
+  "input_tokens": 28175,
+  "output_tokens": 15131
+ },
+ "parse_error": null,
+ "n_generated": 25,
+ "n_reference": 5,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.16666666666666666,
+  "affected_components_recall": 0.35,
+  "cwe_recall": 0.4,
+  "mitre_recall": 0.42857142857142855,
+  "owasp_recall": 0.8
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 25,
+  "n_reference": 5,
+  "tp": 0,
+  "fp": 25,
+  "fn": 5,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005"
+  ],
+  "unmatched_generated": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007",
+   "THREAT-008",
+   "THREAT-009",
+   "THREAT-010",
+   "THREAT-011",
+   "THREAT-012",
+   "THREAT-013",
+   "THREAT-014",
+   "THREAT-015",
+   "THREAT-016",
+   "THREAT-017",
+   "THREAT-018",
+   "THREAT-019",
+   "THREAT-020",
+   "THREAT-021",
+   "THREAT-022",
+   "THREAT-023",
+   "THREAT-024",
+   "THREAT-025"
+  ]
+ }
+}

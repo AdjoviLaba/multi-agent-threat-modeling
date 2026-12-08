@@ -1,0 +1,1937 @@
+{
+ "version": "b873fd577acb",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "web-users",
+   "name": "Web users",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "sign-in information",
+    "API requests"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: UserPool selfSignUpEnabled; AppClient callbackUrls reference localhost:3000"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-IAM-03",
+    "AGENT-PI-02",
+    "AWS-IAM-02",
+    "CWE-308",
+    "CWE-798",
+    "T1078.004",
+    "T1552.001",
+    "CWE-77",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "vpc",
+   "name": "SocialMediaBackend-Vpc-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "10.0.0.0/16 CIDR",
+    "public and private-with-egress subnets across at most two Availability Zones",
+    "one NAT gateway"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.Vpc(...), subnetConfiguration, natGateways: 1",
+    "cdk.json: context.vpcCidr"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-SG-02",
+    "AWS-RDS-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "alb-sg",
+   "name": "SocialMediaBackend-AlbSg-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC security group",
+   "handles_data": [],
+   "security_config": [
+    "inbound TCP 80 and 443 from any IPv4 address",
+    "inbound TCP 80 from ApiIntegrationSg",
+    "all outbound allowed"
+   ],
+   "evidence": [
+    "cdk.ts: albSg.addIngressRule(ec2.Peer.anyIpv4(), ... 80/443); albSg.addIngressRule(apiIntegrationSg, ... 80)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "ecs-sg",
+   "name": "SocialMediaBackend-EcsFargateSg-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC security group",
+   "handles_data": [],
+   "security_config": [
+    "inbound TCP 8080 from AlbSg",
+    "all outbound allowed"
+   ],
+   "evidence": [
+    "cdk.ts: ecsFargateSg.addIngressRule(albSg, ec2.Port.tcp(8080), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "aurora-sg",
+   "name": "SocialMediaBackend-AuroraSg-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC security group",
+   "handles_data": [],
+   "security_config": [
+    "inbound TCP 5432 from EcsFargateSg",
+    "all outbound allowed"
+   ],
+   "evidence": [
+    "cdk.ts: auroraSg.addIngressRule(ecsFargateSg, ec2.Port.tcp(5432), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "redis-sg",
+   "name": "SocialMediaBackend-RedisSg-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC security group",
+   "handles_data": [],
+   "security_config": [
+    "inbound TCP 6379 from EcsFargateSg",
+    "all outbound allowed"
+   ],
+   "evidence": [
+    "cdk.ts: redisSg.addIngressRule(ecsFargateSg, ec2.Port.tcp(6379), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "msk-sg",
+   "name": "SocialMediaBackend-MskSg-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC security group",
+   "handles_data": [],
+   "security_config": [
+    "inbound all TCP ports from EcsFargateSg",
+    "all outbound allowed"
+   ],
+   "evidence": [
+    "cdk.ts: mskSg.addIngressRule(ecsFargateSg, ec2.Port.allTcp(), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "opensearch-sg",
+   "name": "SocialMediaBackend-OpenSearchSg-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC security group",
+   "handles_data": [],
+   "security_config": [
+    "inbound TCP 443 from EcsFargateSg",
+    "all outbound allowed"
+   ],
+   "evidence": [
+    "cdk.ts: openSearchSg.addIngressRule(ecsFargateSg, ec2.Port.tcp(443), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "api-integration-sg",
+   "name": "SocialMediaBackend-ApiIntegrationSg-dev",
+   "type": "network",
+   "aws_service": "Amazon VPC security group",
+   "handles_data": [],
+   "security_config": [
+    "all outbound allowed",
+    "referenced by AlbSg TCP 80 ingress rule"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(...ApiIntegrationSg...); albSg.addIngressRule(apiIntegrationSg, ...)"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "ecs-cluster",
+   "name": "SocialMediaBackend-Cluster-dev",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [],
+   "security_config": [
+    "placed in the application VPC"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs.Cluster(..., { vpc, clusterName: `${appName}-Cluster-${envName}` })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "ecs-task-role",
+   "name": "SocialMediaBackend-EcsTaskRole-dev",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions for application data stores",
+    "permission to read the Aurora secret"
+   ],
+   "security_config": [
+    "trusts ecs-tasks.amazonaws.com",
+    "shared by all four task definitions",
+    "grants for S3, Aurora connect, DynamoDB, MSK and OpenSearch",
+    "Aurora secret read grant when the secret exists",
+    "cloudwatch:PutMetricData on all resources"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(... assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'))",
+    "cdk.ts: taskRole: ecsTaskRole; resource.grant...(...taskDefinition.taskRole); ecsTaskRole.addToPolicy(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-EKS-01",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "ecs-log-group",
+   "name": "SocialMediaBackend-EcsLogGroup-dev",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "container logs"
+   ],
+   "security_config": [
+    "one-month retention",
+    "DESTROY removal policy"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudwatch.LogGroup(... retention: ONE_MONTH, removalPolicy: DESTROY); new ecs.AwsLogDriver(...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-EKS-01",
+    "AWS-GEN-01",
+    "AGENT-LEAK-01",
+    "CWE-778",
+    "T1685",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611"
+   ]
+  },
+  {
+   "id": "user-task-definition",
+   "name": "SocialMediaBackend-UserService-TaskDef-dev",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [
+    "database connection configuration",
+    "Aurora secret ARN when available"
+   ],
+   "security_config": [
+    "shared EcsTaskRole",
+    "public ECR sample image",
+    "container port 8080",
+    "CloudWatch logging"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('UserService', userServiceImage); new ecs.FargateTaskDefinition(... taskRole: ecsTaskRole); addContainer(... portMappings: [{ containerPort: 8080 }])"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-RDS-01",
+    "AWS-CW-01",
+    "AWS-IAM-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "content-task-definition",
+   "name": "SocialMediaBackend-ContentService-TaskDef-dev",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [
+    "session table name",
+    "OpenSearch endpoint"
+   ],
+   "security_config": [
+    "shared EcsTaskRole",
+    "public ECR sample image",
+    "container port 8080",
+    "CloudWatch logging"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('ContentService', contentServiceImage); addEnvironment('SESSION_TABLE_NAME', ...); addEnvironment('ES_DOMAIN_ENDPOINT', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-CW-01",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "social-task-definition",
+   "name": "SocialMediaBackend-SocialService-TaskDef-dev",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [
+    "Redis endpoint",
+    "Kafka broker addresses"
+   ],
+   "security_config": [
+    "shared EcsTaskRole",
+    "public ECR sample image",
+    "container port 8080",
+    "CloudWatch logging"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('SocialService', socialServiceImage); addEnvironment('REDIS_HOST', ...); addEnvironment('KAFKA_BROKERS', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-CW-01",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "notification-task-definition",
+   "name": "SocialMediaBackend-NotificationService-TaskDef-dev",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [
+    "media-bucket access permissions"
+   ],
+   "security_config": [
+    "shared EcsTaskRole",
+    "public ECR sample image",
+    "container port 8080",
+    "CloudWatch logging"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('NotificationService', notificationServiceImage); mediaBucket.grantReadWrite(notificationService.taskDefinition.taskRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-S3-01",
+    "AWS-S3-03",
+    "AWS-CW-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "T1530"
+   ]
+  },
+  {
+   "id": "user-service",
+   "name": "SocialMediaBackend-UserService-dev",
+   "type": "compute",
+   "aws_service": "AWS Fargate",
+   "handles_data": [
+    "user data",
+    "Aurora connection configuration"
+   ],
+   "security_config": [
+    "one desired task",
+    "private-with-egress subnet",
+    "no public IP",
+    "EcsFargateSg"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('UserService', ...); new ecs.FargateService(... vpcSubnets: PRIVATE_WITH_EGRESS, assignPublicIp: false)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-01",
+    "AWS-EC2-01",
+    "AWS-EKS-01",
+    "AWS-IAM-03",
+    "CWE-284",
+    "CWE-668",
+    "T1190",
+    "T1213",
+    "CWE-918",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "content-service",
+   "name": "SocialMediaBackend-ContentService-dev",
+   "type": "compute",
+   "aws_service": "AWS Fargate",
+   "handles_data": [
+    "session data",
+    "search data"
+   ],
+   "security_config": [
+    "private-with-egress subnet",
+    "no public IP",
+    "EcsFargateSg",
+    "task-count autoscaling from one to five"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('ContentService', ...); if (serviceName === 'ContentService') service.autoScaleTaskCount(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-RDS-01",
+    "AWS-S3-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "content-cpu-scaling",
+   "name": "SocialMediaBackend-CpuScaling-dev",
+   "type": "monitoring",
+   "aws_service": "Amazon ECS Application Auto Scaling",
+   "handles_data": [
+    "ContentService CPU utilization"
+   ],
+   "security_config": [
+    "target CPU utilization 70%",
+    "60-second scale-in and scale-out cooldowns",
+    "task-count limits one to five"
+   ],
+   "evidence": [
+    "cdk.ts: scalableTarget.scaleOnCpuUtilization(... targetUtilizationPercent: 70, scaleInCooldown: Duration.seconds(60), scaleOutCooldown: Duration.seconds(60))"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-EKS-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525"
+   ]
+  },
+  {
+   "id": "social-service",
+   "name": "SocialMediaBackend-SocialService-dev",
+   "type": "compute",
+   "aws_service": "AWS Fargate",
+   "handles_data": [
+    "cached data",
+    "Kafka events"
+   ],
+   "security_config": [
+    "one desired task",
+    "private-with-egress subnet",
+    "no public IP",
+    "EcsFargateSg"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('SocialService', ...); new ecs.FargateService(... assignPublicIp: false)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-RDS-01",
+    "AWS-S3-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "notification-service",
+   "name": "SocialMediaBackend-NotificationService-dev",
+   "type": "compute",
+   "aws_service": "AWS Fargate",
+   "handles_data": [
+    "media objects"
+   ],
+   "security_config": [
+    "one desired task",
+    "private-with-egress subnet",
+    "no public IP",
+    "EcsFargateSg"
+   ],
+   "evidence": [
+    "cdk.ts: createFargateService('NotificationService', ...); mediaBucket.grantReadWrite(notificationService.taskDefinition.taskRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-RDS-01",
+    "AWS-S3-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "alb",
+   "name": "SocialMediaBackend-Alb-dev",
+   "type": "network",
+   "aws_service": "Application Load Balancer",
+   "handles_data": [
+    "inbound HTTP requests"
+   ],
+   "security_config": [
+    "internet-facing",
+    "AlbSg attached",
+    "WAF Web ACL association configured when enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new elbv2.ApplicationLoadBalancer(... internetFacing: true, securityGroup: albSg)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AGENT-PI-02",
+    "AWS-APIGW-02",
+    "AWS-IAM-02",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-77",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "alb-http-listener",
+   "name": "SocialMediaBackend-HttpListener-dev",
+   "type": "network",
+   "aws_service": "Application Load Balancer",
+   "handles_data": [
+    "inbound HTTP requests"
+   ],
+   "security_config": [
+    "port 80",
+    "open: true",
+    "no active target-group configuration in the supplied code"
+   ],
+   "evidence": [
+    "cdk.ts: alb.addListener(... { port: 80, open: true }); listener.addTargets(...) is commented out"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-SG-01",
+    "AGENT-LEAK-01",
+    "AWS-IAM-02",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "CWE-200"
+   ]
+  },
+  {
+   "id": "api",
+   "name": "SocialMediaBackend-API-dev",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "API requests and responses",
+    "request data in execution traces"
+   ],
+   "security_config": [
+    "dev stage",
+    "INFO method logging",
+    "data tracing and metrics enabled",
+    "CORS allows all origins and methods"
+   ],
+   "evidence": [
+    "cdk.ts: new apigw.RestApi(... deployOptions: { stageName: envName, loggingLevel: INFO, dataTraceEnabled: true, metricsEnabled: true }, defaultCorsPreflightOptions: { allowOrigins: ALL_ORIGINS, allowMethods: ALL_METHODS })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-GEN-01",
+    "CWE-778",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078"
+   ]
+  },
+  {
+   "id": "users-method",
+   "name": "ANY /users",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "requests to /users"
+   ],
+   "security_config": [
+    "ANY method",
+    "HTTP proxy integration through VpcLink",
+    "no authorizer applied in active code"
+   ],
+   "evidence": [
+    "cdk.ts: const usersResource = api.root.addResource('users'); usersResource.addMethod('ANY', new apigw.Integration({ type: HTTP_PROXY, ... }))",
+    "cdk.ts: authorizer application to usersResource.methods is commented out"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "AWS-IAM-03",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-770",
+    "CWE-400"
+   ]
+  },
+  {
+   "id": "vpc-link",
+   "name": "SocialMediaBackend-PrivateLink-dev",
+   "type": "network",
+   "aws_service": "Amazon API Gateway VPC Link",
+   "handles_data": [
+    "proxied /users HTTP requests"
+   ],
+   "security_config": [
+    "ALB specified as target"
+   ],
+   "evidence": [
+    "cdk.ts: new apigw.VpcLink(... { targets: [alb], vpcLinkName: ... }); connectionType: apigw.ConnectionType.VPC_LINK"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-02",
+    "AWS-VPC-01",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "CWE-319",
+    "T1557",
+    "T1041",
+    "CWE-668",
+    "CWE-778",
+    "T1190"
+   ]
+  },
+  {
+   "id": "user-pool",
+   "name": "SocialMediaBackend-Users-dev",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "user identities",
+    "email addresses",
+    "profile pictures",
+    "nicknames",
+    "authentication data"
+   ],
+   "security_config": [
+    "self-sign-up",
+    "email and preferred-username sign-in",
+    "email auto-verification",
+    "eight-character password minimum with lowercase, uppercase, digit and symbol requirements",
+    "email-only account recovery",
+    "advanced security ENFORCED when feature flag is enabled",
+    "DESTROY removal policy"
+   ],
+   "evidence": [
+    "cdk.ts: new cognito.UserPool(... selfSignUpEnabled: true, passwordPolicy: ..., advancedSecurityMode: props.enableCognitoAdvancedSecurity ? ENFORCED : OFF)",
+    "cdk.json: featureFlags.enableCognitoAdvancedSecurity: true"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-COGNITO-01",
+    "AWS-IAM-03",
+    "AWS-GEN-01",
+    "AGENT-DEPUTY-01",
+    "CWE-287",
+    "CWE-521",
+    "T1078",
+    "T1110",
+    "CWE-308",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "user-pool-client",
+   "name": "SocialMediaBackend-WebClient-dev",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "OAuth authorization responses"
+   ],
+   "security_config": [
+    "authorization-code and implicit OAuth flows",
+    "email, openid and profile scopes",
+    "localhost:3000 callback and logout URLs",
+    "no client secret"
+   ],
+   "evidence": [
+    "cdk.ts: userPool.addClient(... oAuth: { flows: { authorizationCodeGrant: true, implicitCodeFlow: true }, ... callbackUrls: ['http://localhost:3000/callback'] }, generateSecret: false)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-COGNITO-01",
+    "AGENT-PI-02",
+    "AWS-IAM-03",
+    "AWS-APIGW-01",
+    "CWE-287",
+    "CWE-521",
+    "T1078",
+    "T1110",
+    "CWE-77",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "cognito-authorizer",
+   "name": "SocialMediaBackend-UserPoolAuthorizer-dev",
+   "type": "identity",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "Cognito identity tokens if invoked"
+   ],
+   "security_config": [
+    "configured to use UserPool",
+    "not attached to the active /users method"
+   ],
+   "evidence": [
+    "cdk.ts: new apigw.CognitoUserPoolsAuthorizer(... cognitoUserPools: [userPool])",
+    "cdk.ts: method authorization assignment is commented out"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-COGNITO-01",
+    "AWS-IAM-03",
+    "AWS-APIGW-02",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-521",
+    "T1110"
+   ]
+  },
+  {
+   "id": "media-bucket",
+   "name": "SocialMediaBackend-MediaBucket-dev",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "media objects"
+   ],
+   "security_config": [
+    "versioning",
+    "S3-managed encryption",
+    "block all public access",
+    "RETAIN removal policy",
+    "object expiration after 365 days",
+    "NotificationService task role granted read/write"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(... versioned: true, encryption: S3_MANAGED, blockPublicAccess: BLOCK_ALL, lifecycleRules: ...); mediaBucket.grantReadWrite(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-284",
+    "T1530",
+    "CWE-311",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "aurora",
+   "name": "SocialMediaBackend-aurora-dev",
+   "type": "database",
+   "aws_service": "Amazon Aurora PostgreSQL",
+   "handles_data": [
+    "user data",
+    "database credentials through its generated secret"
+   ],
+   "security_config": [
+    "private-with-egress subnet",
+    "AuroraSg",
+    "one-day backup retention in dev",
+    "RETAIN removal policy",
+    "UserService task role granted connect"
+   ],
+   "evidence": [
+    "cdk.ts: new rds.DatabaseCluster(... defaultDatabaseName: `${appName}UserData${envName}`, instanceProps: { vpcSubnets: PRIVATE_WITH_EGRESS, securityGroups: [auroraSg] }, backup: { retention: ... }); auroraCluster.grantConnect(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-01",
+    "AWS-RDS-03",
+    "AWS-GEN-01",
+    "AWS-RDS-02",
+    "CWE-284",
+    "CWE-668",
+    "T1190",
+    "T1213",
+    "CWE-693",
+    "T1485"
+   ]
+  },
+  {
+   "id": "aurora-secret",
+   "name": "Aurora cluster secret",
+   "type": "secret",
+   "aws_service": "AWS Secrets Manager",
+   "handles_data": [
+    "Aurora database credentials"
+   ],
+   "security_config": [
+    "EcsTaskRole granted read access if auroraCluster.secret exists"
+   ],
+   "evidence": [
+    "cdk.ts: if (auroraCluster.secret) { auroraCluster.secret.grantRead(ecsTaskRole); ... addEnvironment('DB_SECRET_ARN', auroraCluster.secret.secretArn) }"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-SECRETS-01",
+    "AWS-EKS-01",
+    "AWS-RDS-01",
+    "AGENT-DEPUTY-01",
+    "CWE-798",
+    "CWE-522",
+    "T1552.001",
+    "T1555.006",
+    "CWE-250",
+    "CWE-284"
+   ]
+  },
+  {
+   "id": "session-table",
+   "name": "SocialMediaBackend-Sessions-dev",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB",
+   "handles_data": [
+    "session data"
+   ],
+   "security_config": [
+    "sessionId string partition key",
+    "on-demand billing",
+    "DESTROY removal policy",
+    "ContentService task role granted read/write data"
+   ],
+   "evidence": [
+    "cdk.ts: new dynamodb.Table(... partitionKey: { name: 'sessionId', type: STRING }, billingMode: PAY_PER_REQUEST, removalPolicy: DESTROY); sessionTable.grantReadWriteData(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-01",
+    "AWS-DDB-02",
+    "AWS-GEN-01",
+    "AWS-IAM-01",
+    "CWE-693",
+    "T1485",
+    "CWE-311",
+    "T1530",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "redis-subnet-group",
+   "name": "SocialMediaBackend-redis-subnet-dev",
+   "type": "network",
+   "aws_service": "Amazon ElastiCache",
+   "handles_data": [],
+   "security_config": [
+    "contains VPC private subnet IDs"
+   ],
+   "evidence": [
+    "cdk.ts: new elasticache.CfnSubnetGroup(... subnetIds: vpc.privateSubnets.map(...))"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "redis",
+   "name": "SocialMediaBackend-redis-dev",
+   "type": "database",
+   "aws_service": "Amazon ElastiCache for Redis",
+   "handles_data": [
+    "cached application data"
+   ],
+   "security_config": [
+    "one cache node",
+    "RedisSg",
+    "private subnet group",
+    "automatic minor-version upgrades",
+    "no active transit-encryption, at-rest-encryption or IAM-auth configuration shown"
+   ],
+   "evidence": [
+    "cdk.ts: new elasticache.CfnCacheCluster(... engine: 'redis', numCacheNodes: 1, vpcSecurityGroupIds: [redisSg.securityGroupId], cacheSubnetGroupName: ...); encryption settings are commented out"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-DDB-02",
+    "AWS-VPC-01",
+    "AGENT-LEAK-01",
+    "AWS-IAM-01",
+    "CWE-311",
+    "T1530",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046"
+   ]
+  },
+  {
+   "id": "msk",
+   "name": "SocialMediaBackend-kafka-dev",
+   "type": "queue",
+   "aws_service": "Amazon MSK",
+   "handles_data": [
+    "Kafka events"
+   ],
+   "security_config": [
+    "private-with-egress subnet",
+    "MskSg",
+    "one broker",
+    "100 GiB broker storage",
+    "DESTROY removal policy",
+    "SocialService task role granted produce and consume",
+    "client authentication and transport-encryption settings are not explicitly configured"
+   ],
+   "evidence": [
+    "cdk.ts: new msk.Cluster(... numberOfBrokerNodes: 1, securityGroups: [mskSg], ebsStorageInfo: { volumeSize: 100 }); mskCluster.grantConsume(...); mskCluster.grantProduce(...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-GEN-01",
+    "AWS-SQS-01",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "CWE-693",
+    "T1485",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499"
+   ]
+  },
+  {
+   "id": "opensearch",
+   "name": "SocialMediaBackend-search-dev",
+   "type": "database",
+   "aws_service": "Amazon OpenSearch Service",
+   "handles_data": [
+    "search indexes and indexed application content"
+   ],
+   "security_config": [
+    "VPC private-with-egress subnet",
+    "OpenSearchSg",
+    "one data node",
+    "DESTROY removal policy",
+    "ContentService task role granted read/write",
+    "fine-grained access control, encryption-at-rest, node-to-node encryption and enforceHttps are not active settings"
+   ],
+   "evidence": [
+    "cdk.ts: new opensearch.Domain(... vpcSubnets: [{ subnetType: PRIVATE_WITH_EGRESS }], securityGroups: [openSearchSg], capacity: { dataNodes: 1 }, ...); esDomain.grantReadWrite(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AGENT-DATA-01",
+    "AWS-GEN-01",
+    "AWS-VPC-01",
+    "AWS-IAM-01",
+    "CWE-20",
+    "CWE-345",
+    "CWE-693",
+    "T1485",
+    "CWE-668",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "cloudfront",
+   "name": "SocialMediaBackend-CloudFrontDist-dev",
+   "type": "network",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "viewer requests",
+    "cacheable GET, HEAD and OPTIONS responses"
+   ],
+   "security_config": [
+    "redirect viewers to HTTPS",
+    "HTTPS-only API origin",
+    "all HTTP methods allowed",
+    "CACHING_OPTIMIZED cache policy",
+    "ALL_VIEWER_EXCEPT_HOST_HEADER origin request policy",
+    "no active Web ACL association"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.Distribution(... viewerProtocolPolicy: REDIRECT_TO_HTTPS, allowedMethods: ALLOW_ALL, cachedMethods: CACHE_GET_HEAD_OPTIONS, cachePolicy: CACHING_OPTIMIZED)",
+    "cdk.ts: origins.HttpOrigin(... protocolPolicy: HTTPS_ONLY); webAclId is commented out"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-S3-04",
+    "AGENT-PI-02",
+    "AWS-IAM-01",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-77",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "web-acl",
+   "name": "SocialMediaBackend-WafAcl-dev",
+   "type": "network",
+   "aws_service": "AWS WAF",
+   "handles_data": [
+    "sampled HTTP requests",
+    "WAF metrics"
+   ],
+   "security_config": [
+    "REGIONAL scope",
+    "default allow",
+    "AWS managed Common Rule Set and SQLi Rule Set",
+    "sampled requests and CloudWatch metrics enabled"
+   ],
+   "evidence": [
+    "cdk.ts: if (props.enableWafProtection) new wafv2.CfnWebACL(... scope: 'REGIONAL', defaultAction: { allow: {} }, rules: [...CommonRuleSet, ...SQLiRuleSet])",
+    "cdk.json: featureFlags.enableWafProtection: true"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-CW-01",
+    "AGENT-PI-02",
+    "AWS-APIGW-02",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-778",
+    "T1685"
+   ]
+  },
+  {
+   "id": "web-acl-alb-association",
+   "name": "SocialMediaBackend-WebAclAssocAlb-dev",
+   "type": "network",
+   "aws_service": "AWS WAF",
+   "handles_data": [],
+   "security_config": [
+    "associates the regional Web ACL with the ALB"
+   ],
+   "evidence": [
+    "cdk.ts: new wafv2.CfnWebACLAssociation(... resourceArn: alb.loadBalancerArn, webAclArn: webAcl.attrArn)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AGENT-PI-02",
+    "AWS-APIGW-02",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-77",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "api-error-alarm",
+   "name": "SocialMediaBackend-HighApiErrorRateAlarm-dev",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch",
+   "handles_data": [
+    "API Gateway 5XX metrics"
+   ],
+   "security_config": [
+    "alarm threshold five 5XX errors per five minutes for two evaluation periods",
+    "no alarm action configured"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudwatch.Alarm(... metric: api.metricServerError(...), threshold: 5, evaluationPeriods: 2)"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-CW-01",
+    "AGENT-TOOL-01",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "CWE-778",
+    "T1685",
+    "CWE-250",
+    "CWE-20",
+    "CWE-306",
+    "CWE-287"
+   ]
+  },
+  {
+   "id": "alb-error-alarm",
+   "name": "SocialMediaBackend-HighAlb5xxAlarm-dev",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch",
+   "handles_data": [
+    "ALB 5XX metrics"
+   ],
+   "security_config": [
+    "alarm threshold ten ALB 5XX errors per five minutes for one evaluation period",
+    "no alarm action configured"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudwatch.Alarm(... metric: alb.metricHttpCodeElb(ELB_5XX_COUNT, ...), threshold: 10, evaluationPeriods: 1)"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-CW-01",
+    "AGENT-TOOL-01",
+    "CWE-778",
+    "T1685",
+    "CWE-250",
+    "CWE-20"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "web-users",
+   "target": "cloudfront",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "viewer API requests and responses",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: distribution.defaultBehavior.viewerProtocolPolicy: REDIRECT_TO_HTTPS"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "cloudfront",
+   "target": "api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "forwarded viewer requests to the API Gateway dev stage",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: origins.HttpOrigin(API hostname, { protocolPolicy: HTTPS_ONLY, originPath: `/${envName}` }); distribution.defaultBehavior.origin: cloudfrontOrigin"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "web-users",
+   "target": "api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "requests directly to the exported API Gateway URL",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new CfnOutput(... { value: api.url }); /users authorizer assignment is commented out"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "web-users",
+   "target": "alb-http-listener",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "direct requests to the internet-facing ALB on HTTP port 80",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: internetFacing: true; alb.addListener(... { port: 80, open: true }); albSg permits TCP 80 from any IPv4 address"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "web-users",
+   "target": "user-pool-client",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "OAuth sign-in and authorization requests through the configured public client",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: userPool.addClient(... authorizationCodeGrant: true, implicitCodeFlow: true, generateSecret: false)"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "user-pool-client",
+   "target": "user-pool",
+   "type": "trusts",
+   "protocol": "HTTPS",
+   "data": "application-client configuration for the user pool",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: const userPoolClient = userPool.addClient(...)"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "cognito-authorizer",
+   "target": "user-pool",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "configured user pool for token validation; no active API method uses this authorizer",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new apigw.CognitoUserPoolsAuthorizer(... cognitoUserPools: [userPool])"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "api",
+   "target": "users-method",
+   "type": "invokes",
+   "protocol": "HTTPS",
+   "data": "ANY /users requests",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: api.root.addResource('users'); usersResource.addMethod('ANY', ...)"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "users-method",
+   "target": "vpc-link",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "HTTP proxy integration requests",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: IntegrationType.HTTP_PROXY; connectionType: VPC_LINK; vpcLink: vpcLink; uri: `http://${alb.loadBalancerDnsName}/users`"
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "vpc-link",
+   "target": "alb-http-listener",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "proxied HTTP /users requests on port 80",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: VpcLink targets: [alb]; integration URI uses http:// and /users; ALB listener port: 80"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "alb-http-listener",
+   "target": "alb",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "requests accepted by the ALB HTTP listener; no backend target is configured",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: alb.addListener(... { port: 80 }); listener.addTargets(...) is commented out"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "web-acl",
+   "target": "web-acl-alb-association",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Web ACL ARN supplied to the association",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: CfnWebACLAssociation(... webAclArn: webAcl.attrArn)"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "web-acl-alb-association",
+   "target": "alb",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "ALB is the Web ACL's associated protected resource",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: CfnWebACLAssociation(... resourceArn: alb.loadBalancerArn)"
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "user-service",
+   "target": "user-task-definition",
+   "type": "invokes",
+   "protocol": "other",
+   "data": "runs the UserService task definition",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new ecs.FargateService(... taskDefinition) in createFargateService('UserService', ...)"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "content-service",
+   "target": "content-task-definition",
+   "type": "invokes",
+   "protocol": "other",
+   "data": "runs the ContentService task definition",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new ecs.FargateService(... taskDefinition) in createFargateService('ContentService', ...)"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "social-service",
+   "target": "social-task-definition",
+   "type": "invokes",
+   "protocol": "other",
+   "data": "runs the SocialService task definition",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new ecs.FargateService(... taskDefinition) in createFargateService('SocialService', ...)"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "notification-service",
+   "target": "notification-task-definition",
+   "type": "invokes",
+   "protocol": "other",
+   "data": "runs the NotificationService task definition",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new ecs.FargateService(... taskDefinition) in createFargateService('NotificationService', ...)"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "user-task-definition",
+   "target": "ecs-task-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "shared ECS task-role credentials",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: FargateTaskDefinition(... taskRole: ecsTaskRole); role assumedBy ecs-tasks.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "content-task-definition",
+   "target": "ecs-task-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "shared ECS task-role credentials",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: FargateTaskDefinition(... taskRole: ecsTaskRole)"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "social-task-definition",
+   "target": "ecs-task-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "shared ECS task-role credentials",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: FargateTaskDefinition(... taskRole: ecsTaskRole)"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "notification-task-definition",
+   "target": "ecs-task-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "shared ECS task-role credentials",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: FargateTaskDefinition(... taskRole: ecsTaskRole)"
+   ]
+  },
+  {
+   "id": "e22",
+   "source": "ecs-task-role",
+   "target": "aurora-secret",
+   "type": "reads_secret",
+   "protocol": "SDK",
+   "data": "permission to read database credentials; runtime retrieval is not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: if (auroraCluster.secret) auroraCluster.secret.grantRead(ecsTaskRole)"
+   ]
+  },
+  {
+   "id": "e23",
+   "source": "aurora",
+   "target": "aurora-secret",
+   "type": "reads_secret",
+   "protocol": "other",
+   "data": "database cluster's associated credential secret",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: auroraCluster.secret?.secretArn; if (auroraCluster.secret) ..."
+   ]
+  },
+  {
+   "id": "e24",
+   "source": "user-service",
+   "target": "aurora",
+   "type": "data_flow",
+   "protocol": "SQL",
+   "data": "intended user-database connection; host, port and database name are passed to the container",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: auroraCluster.grantConnect(userService.taskDefinition.taskRole); UserService DB_HOST, DB_PORT and DB_NAME environment variables; auroraSg allows ECS TCP 5432"
+   ]
+  },
+  {
+   "id": "e25",
+   "source": "content-service",
+   "target": "session-table",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "authorized session-table reads and writes; table name passed to the container",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: sessionTable.grantReadWriteData(contentService.taskDefinition.taskRole); addEnvironment('SESSION_TABLE_NAME', ...)"
+   ]
+  },
+  {
+   "id": "e26",
+   "source": "content-service",
+   "target": "opensearch",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "authorized search-domain reads and writes; domain endpoint passed to the container",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: esDomain.grantReadWrite(contentService.taskDefinition.taskRole); addEnvironment('ES_DOMAIN_ENDPOINT', ...); openSearchSg permits TCP 443; enforceHttps is commented out"
+   ]
+  },
+  {
+   "id": "e27",
+   "source": "social-service",
+   "target": "redis",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "intended Redis cache traffic using the supplied endpoint and port",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: SocialService REDIS_HOST and REDIS_PORT environment variables; redisSg permits ECS TCP 6379; IAM auth is not configured"
+   ]
+  },
+  {
+   "id": "e28",
+   "source": "social-service",
+   "target": "msk",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Kafka event production and consumption using supplied bootstrap brokers",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: mskCluster.grantConsume(socialService.taskDefinition.taskRole); grantProduce(...); addEnvironment('KAFKA_BROKERS', ...); transport configuration is commented out"
+   ]
+  },
+  {
+   "id": "e29",
+   "source": "notification-service",
+   "target": "media-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "authorized media-object reads and writes",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: mediaBucket.grantReadWrite(notificationService.taskDefinition.taskRole)"
+   ]
+  },
+  {
+   "id": "e30",
+   "source": "redis-subnet-group",
+   "target": "redis",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "private-subnet placement for the cache cluster",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: redisCluster.cacheSubnetGroupName: redisSubnetGroup.cacheSubnetGroupName; redisCluster.addDependency(redisSubnetGroup)"
+   ]
+  },
+  {
+   "id": "e31",
+   "source": "user-task-definition",
+   "target": "ecs-log-group",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "container logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: commonTaskProps.logDriver: new ecs.AwsLogDriver({ logGroup: new cloudwatch.LogGroup(...) }); addContainer(... logging: commonTaskProps.logDriver)"
+   ]
+  },
+  {
+   "id": "e32",
+   "source": "content-task-definition",
+   "target": "ecs-log-group",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "container logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: addContainer(... logging: commonTaskProps.logDriver)"
+   ]
+  },
+  {
+   "id": "e33",
+   "source": "social-task-definition",
+   "target": "ecs-log-group",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "container logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: addContainer(... logging: commonTaskProps.logDriver)"
+   ]
+  },
+  {
+   "id": "e34",
+   "source": "notification-task-definition",
+   "target": "ecs-log-group",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "container logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: addContainer(... logging: commonTaskProps.logDriver)"
+   ]
+  },
+  {
+   "id": "e35",
+   "source": "api",
+   "target": "api-error-alarm",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "API Gateway server-error metric",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: metric: api.metricServerError(...)"
+   ]
+  },
+  {
+   "id": "e36",
+   "source": "alb",
+   "target": "alb-error-alarm",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "ALB-generated 5XX metric",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: metric: alb.metricHttpCodeElb(ELB_5XX_COUNT, ...)"
+   ]
+  },
+  {
+   "id": "e37",
+   "source": "content-service",
+   "target": "content-cpu-scaling",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "CPU utilization used to scale ContentService task count",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: service.autoScaleTaskCount(...); scalableTarget.scaleOnCpuUtilization(...)"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "Public clients",
+   "nodes": [
+    "web-users"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Public AWS endpoints",
+   "nodes": [
+    "cloudfront",
+    "api",
+    "users-method",
+    "alb",
+    "alb-http-listener",
+    "user-pool",
+    "user-pool-client"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "VPC application network",
+   "nodes": [
+    "vpc",
+    "alb-sg",
+    "ecs-sg",
+    "aurora-sg",
+    "redis-sg",
+    "msk-sg",
+    "opensearch-sg",
+    "api-integration-sg",
+    "vpc-link",
+    "ecs-cluster",
+    "user-service",
+    "content-service",
+    "social-service",
+    "notification-service",
+    "aurora",
+    "redis-subnet-group",
+    "redis",
+    "msk",
+    "opensearch"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "AWS account control and managed data",
+   "nodes": [
+    "ecs-task-role",
+    "user-task-definition",
+    "content-task-definition",
+    "social-task-definition",
+    "notification-task-definition",
+    "ecs-log-group",
+    "content-cpu-scaling",
+    "cognito-authorizer",
+    "media-bucket",
+    "aurora-secret",
+    "session-table",
+    "web-acl",
+    "web-acl-alb-association",
+    "api-error-alarm",
+    "alb-error-alarm"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "cloudfront",
+  "api",
+  "users-method",
+  "alb-http-listener",
+  "user-pool-client"
+ ],
+ "existing_controls": [
+  {
+   "control": "VPC security groups restrict inbound traffic to the ECS services and private data stores",
+   "nodes": [
+    "alb-sg",
+    "ecs-sg",
+    "aurora-sg",
+    "redis-sg",
+    "msk-sg",
+    "opensearch-sg",
+    "user-service",
+    "content-service",
+    "social-service",
+    "notification-service",
+    "aurora",
+    "redis",
+    "msk",
+    "opensearch"
+   ],
+   "evidence": [
+    "cdk.ts: security-group ingress rules and securityGroups assignments"
+   ]
+  },
+  {
+   "control": "Fargate tasks have no public IP and use private-with-egress subnets",
+   "nodes": [
+    "user-service",
+    "content-service",
+    "social-service",
+    "notification-service"
+   ],
+   "evidence": [
+    "cdk.ts: FargateService(... vpcSubnets: { subnetType: PRIVATE_WITH_EGRESS }, assignPublicIp: false)"
+   ]
+  },
+  {
+   "control": "CloudFront redirects viewers to HTTPS and uses an HTTPS-only API origin",
+   "nodes": [
+    "cloudfront",
+    "api"
+   ],
+   "evidence": [
+    "cdk.ts: viewerProtocolPolicy: REDIRECT_TO_HTTPS; origin protocolPolicy: HTTPS_ONLY"
+   ]
+  },
+  {
+   "control": "S3 media bucket blocks public access and enables S3-managed encryption and versioning",
+   "nodes": [
+    "media-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: blockPublicAccess: BLOCK_ALL, encryption: S3_MANAGED, versioned: true"
+   ]
+  },
+  {
+   "control": "Cognito password policy and advanced security mode",
+   "nodes": [
+    "user-pool"
+   ],
+   "evidence": [
+    "cdk.ts: passwordPolicy; advancedSecurityMode: props.enableCognitoAdvancedSecurity ? ENFORCED : OFF; cdk.json enables the flag"
+   ]
+  },
+  {
+   "control": "Regional WAF Web ACL with Common and SQLi managed rule groups is associated with the ALB",
+   "nodes": [
+    "web-acl",
+    "web-acl-alb-association",
+    "alb"
+   ],
+   "evidence": [
+    "cdk.ts: CfnWebACL rules; CfnWebACLAssociation resourceArn: alb.loadBalancerArn"
+   ]
+  },
+  {
+   "control": "API method logging, data tracing and metrics, ECS container logs, and API/ALB 5XX alarms",
+   "nodes": [
+    "api",
+    "ecs-log-group",
+    "api-error-alarm",
+    "alb-error-alarm"
+   ],
+   "evidence": [
+    "cdk.ts: deployOptions.loggingLevel: INFO, dataTraceEnabled: true, metricsEnabled: true; AwsLogDriver; two cloudwatch.Alarm constructs"
+   ]
+  },
+  {
+   "control": "IAM resource grants and conditional Aurora-secret read grant",
+   "nodes": [
+    "ecs-task-role",
+    "media-bucket",
+    "aurora",
+    "aurora-secret",
+    "session-table",
+    "msk",
+    "opensearch"
+   ],
+   "evidence": [
+    "cdk.ts: grantReadWrite, grantConnect, grantReadWriteData, grantConsume, grantProduce and auroraCluster.secret.grantRead"
+   ]
+  }
+ ],
+ "assumptions": [
+  "Names ending in dev reflect cdk.json context.env; CDK context or deployment arguments can override these values.",
+  "The Aurora credential secret is represented because the code accesses auroraCluster.secret conditionally. Its creation and runtime use should be checked against the synthesized template and container implementation.",
+  "Application-to-data-store edges represent configured grants, endpoints and network access, not verified application traffic. Runtime database credentials, Redis authentication and Kafka client behavior are not shown.",
+  "An edge's encrypted_in_transit value of false means encryption is not established by the cited configuration; it does not establish that an AWS service never uses TLS. The same distinction applies to authentication on inferred application flows.",
+  "The /users API method does not have the constructed Cognito authorizer attached. No active ALB target group connects its HTTP listener to any Fargate service, so no ALB-to-service edge is asserted.",
+  "ApiIntegrationSg is created and referenced by an ALB ingress rule, but the code does not attach that security group to the API Gateway VPC Link.",
+  "The sample-image registry is referenced as an image source, but no application behavior can be inferred from those placeholder images.",
+  "CDK-synthesized auxiliary resources and AWS service defaults are not modeled individually unless represented by an explicit construct or relevant reference in the supplied code."
+ ],
+ "issues": [
+  "node ecs-cluster has no edge"
+ ]
+}

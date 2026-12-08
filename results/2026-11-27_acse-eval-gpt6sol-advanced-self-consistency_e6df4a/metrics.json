@@ -1,0 +1,357 @@
+{
+ "n_scenarios": 10,
+ "technique": "self_consistency",
+ "errors": 1,
+ "threat_level": {
+  "precision": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "recall": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "f1": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "redundancy": {
+   "mean": 0.0,
+   "stdev": 0.0
+  }
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": {
+   "mean": 1.0,
+   "stdev": 0.0
+  },
+  "stride_false_positive": {
+   "mean": 0.08333333333333333,
+   "stdev": 0.11180339887498948
+  },
+  "affected_components_recall": {
+   "mean": 0.5288064713064713,
+   "stdev": 0.2710759176245891
+  },
+  "cwe_recall": {
+   "mean": 0.5985714285714285,
+   "stdev": 0.1822267158342015
+  },
+  "mitre_recall": {
+   "mean": 0.5623809523809523,
+   "stdev": 0.06661392471538058
+  },
+  "owasp_recall": {
+   "mean": 0.98,
+   "stdev": 0.059999999999999984
+  }
+ },
+ "tokens": {
+  "input": 224391,
+  "output": 382653
+ },
+ "per_scenario": {
+  "aws-vdi-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 8,
+   "n_reference": 8
+  },
+  "contact-center-platform": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 18,
+   "n_reference": 5
+  },
+  "containerized-microservices": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 15,
+   "n_reference": 7
+  },
+  "crm-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 10,
+   "n_reference": 8
+  },
+  "eks-outposts": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 14,
+   "n_reference": 6
+  },
+  "ev-charging-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 13,
+   "n_reference": 7
+  },
+  "gaming-screenshot-processor": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 7,
+   "n_reference": 7
+  },
+  "serverless-event-driven-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 8,
+   "n_reference": 5
+  },
+  "social-media-backend": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 10,
+   "n_reference": 6
+  },
+  "unreal-engine-streaming": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 8,
+   "n_reference": 5
+  }
+ },
+ "self_consistency": {
+  "aws-vdi-architecture": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    20,
+    28,
+    27
+   ],
+   "n_clusters": 62,
+   "n_kept": 8,
+   "votes_histogram": {
+    "1": 54,
+    "2": 6,
+    "3": 2
+   }
+  },
+  "contact-center-platform": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    30,
+    30,
+    36
+   ],
+   "n_clusters": 73,
+   "n_kept": 18,
+   "votes_histogram": {
+    "1": 55,
+    "2": 14,
+    "3": 4
+   }
+  },
+  "containerized-microservices": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    30,
+    32,
+    30
+   ],
+   "n_clusters": 73,
+   "n_kept": 15,
+   "votes_histogram": {
+    "1": 58,
+    "2": 11,
+    "3": 4
+   }
+  },
+  "crm-system": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    30,
+    28,
+    30
+   ],
+   "n_clusters": 78,
+   "n_kept": 10,
+   "votes_histogram": {
+    "1": 68,
+    "2": 10,
+    "3": 0
+   }
+  },
+  "eks-outposts": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    26,
+    28,
+    27
+   ],
+   "n_clusters": 62,
+   "n_kept": 14,
+   "votes_histogram": {
+    "1": 48,
+    "2": 10,
+    "3": 4
+   }
+  },
+  "ev-charging-system": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    28,
+    30,
+    32
+   ],
+   "n_clusters": 75,
+   "n_kept": 13,
+   "votes_histogram": {
+    "1": 62,
+    "2": 11,
+    "3": 2
+   }
+  },
+  "gaming-screenshot-processor": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    27,
+    26,
+    25
+   ],
+   "n_clusters": 69,
+   "n_kept": 7,
+   "votes_histogram": {
+    "1": 62,
+    "2": 6,
+    "3": 1
+   }
+  },
+  "serverless-event-driven-architecture": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    32,
+    30,
+    34
+   ],
+   "n_clusters": 85,
+   "n_kept": 8,
+   "votes_histogram": {
+    "1": 77,
+    "2": 5,
+    "3": 3
+   }
+  },
+  "social-media-backend": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    25,
+    28,
+    26
+   ],
+   "n_clusters": 64,
+   "n_kept": 10,
+   "votes_histogram": {
+    "1": 54,
+    "2": 5,
+    "3": 5
+   }
+  },
+  "unreal-engine-streaming": {
+   "merge": {
+    "version": "sc-merge-v0-draft",
+    "n_samples": 3,
+    "min_votes": 2,
+    "name_similarity": 0.6,
+    "text_similarity": 0.5,
+    "require_stride_overlap": true
+   },
+   "n_samples": 3,
+   "threats_per_sample": [
+    31,
+    32,
+    31
+   ],
+   "n_clusters": 86,
+   "n_kept": 8,
+   "votes_histogram": {
+    "1": 78,
+    "2": 8,
+    "3": 0
+   }
+  }
+ }
+}

@@ -1,0 +1,1339 @@
+{
+ "version": "feca2123d758",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "chargers",
+   "name": "EV chargers",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "OCPP traffic",
+    "heartbeats",
+    "messages",
+    "telemetry",
+    "responses"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: OCPP handler comments and the charger/+/heartbeat, charger/+/messages, and charger/+/telemetry topic filters"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AGENT-LEAK-01",
+    "CWE-200"
+   ]
+  },
+  {
+   "id": "admin-clients",
+   "name": "Admin API clients",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "administration requests",
+    "charger-list responses"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: AdminApi is described as an API for administering the EV Charging System"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550"
+   ]
+  },
+  {
+   "id": "vpc",
+   "name": "EvChargingVpc",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Two availability zones; public and private-with-egress subnets; one NAT gateway"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.Vpc(this, 'EvChargingVpc', { maxAzs: 2, natGateways: 1, subnetConfiguration: [...] })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-SG-02",
+    "AWS-RDS-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "nlb-sg",
+   "name": "NlbSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "Allows inbound TCP on the configured OCPP port from any IPv4 address; allows all outbound traffic",
+    "The code does not attach this security group to the load balancer"
+   ],
+   "evidence": [
+    "cdk.ts: nlbSg.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(props.ocppPort), 'Allow OCPP traffic')",
+    "cdk.ts: OcppHandlerService configuration contains no load-balancer security-group association"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-EC2-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "fargate-sg",
+   "name": "FargateSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "Allows inbound TCP on the OCPP port from NlbSg; allows all outbound traffic"
+   ],
+   "evidence": [
+    "cdk.ts: fargateSg.connections.allowFrom(nlbSg, ec2.Port.tcp(props.ocppPort), ...)",
+    "cdk.ts: OcppHandlerService securityGroups: [fargateSg]"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-EC2-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "lambda-sg",
+   "name": "LambdaSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "Allows all outbound traffic; attached to AutoResponseHandler"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'LambdaSg', { allowAllOutbound: true })",
+    "cdk.ts: AutoResponseHandler securityGroups: [lambdaSg]"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-EC2-01",
+    "AWS-LAMBDA-01",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "fargate-role",
+   "name": "FargateTaskRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "AWS access permissions"
+   ],
+   "security_config": [
+    "Trusts ecs-tasks.amazonaws.com",
+    "Granted DynamoDB read/write, S3 read/write, SQS send, and iot:Publish, iot:Receive, and iot:Connect on the account's IoT resources"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'FargateTaskRole', { assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com') })",
+    "cdk.ts: fargateTaskRole.addToPolicy(...) and resource grant calls"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-03",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "lambda-role",
+   "name": "LambdaExecutionRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "AWS access permissions"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "Attaches AWSLambdaBasicExecutionRole and AWSLambdaVPCAccessExecutionRole",
+    "Resource grants permit AutoResponseHandler DynamoDB read/write, ListChargersAdmin DynamoDB read, and SqsToSfnTrigger SQS consume and workflow execution"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'LambdaExecutionRole', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'), managedPolicies: [...] })",
+    "cdk.ts: all three Lambda functions specify role: lambdaExecutionRole"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "step-functions-role",
+   "name": "StepFunctionsRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "AWS access permissions"
+   ],
+   "security_config": [
+    "Trusts the regional Step Functions service principal",
+    "Granted DynamoDB read/write, S3 read/write, SQS consume, and iot:Publish on account IoT topics"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'StepFunctionsRole', { assumedBy: new iam.ServicePrincipal(`states.${this.region}.amazonaws.com`) })",
+    "cdk.ts: telemetryTable, dataLakeBucket, and messageQueue grants; stepFunctionsRole.addToPolicy(...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-LAMBDA-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "iot-rules-role",
+   "name": "IoTRulesRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "AWS access permissions"
+   ],
+   "security_config": [
+    "Trusts iot.amazonaws.com; granted permission to send messages to MessageQueue"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'IoTRulesRole', { assumedBy: new iam.ServicePrincipal('iot.amazonaws.com') })",
+    "cdk.ts: messageQueue.grantSendMessages(iotRulesRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-03",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "admin-api-role",
+   "name": "AdminApiRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "AWS access permissions"
+   ],
+   "security_config": [
+    "Trusts apigateway.amazonaws.com; granted DynamoDB read/write and S3 read/write",
+    "No method integration in the code specifies this role as its credentials"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'AdminApiRole', { assumedBy: new iam.ServicePrincipal('apigateway.amazonaws.com') })",
+    "cdk.ts: telemetryTable.grantReadWriteData(adminApiRole); dataLakeBucket.grantReadWrite(adminApiRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-03",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "telemetry-store",
+   "name": "TelemetryStore",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB",
+   "handles_data": [
+    "charger IDs",
+    "timestamps",
+    "telemetry payloads"
+   ],
+   "security_config": [
+    "On-demand billing; stream includes new and old images",
+    "Table is tagged DataSensitivity=High"
+   ],
+   "evidence": [
+    "cdk.ts: new dynamodb.Table(this, 'TelemetryStore', { partitionKey: chargerId, sortKey: timestamp, stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES, ... })",
+    "cdk.ts: Tags.of(telemetryTable).add('DataSensitivity', 'High')"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-01",
+    "AWS-DDB-02",
+    "AGENT-LEAK-01",
+    "AWS-GEN-01",
+    "CWE-693",
+    "T1485",
+    "CWE-311",
+    "T1530",
+    "CWE-200"
+   ]
+  },
+  {
+   "id": "data-lake",
+   "name": "DataLake",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "raw charger messages",
+    "telemetry data"
+   ],
+   "security_config": [
+    "Versioning enabled; all public access blocked; S3-managed encryption; lifecycle expiration after 90 days in dev or three years in prod",
+    "Bucket is tagged DataClassification=Confidential"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'DataLake', { versioned: true, blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, encryption: s3.BucketEncryption.S3_MANAGED, lifecycleRules: [...] })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-03",
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "AWS-S3-04",
+    "CWE-778",
+    "T1485",
+    "CWE-284",
+    "T1530",
+    "CWE-311",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "message-queue",
+   "name": "MessageQueue",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "charger message bodies"
+   ],
+   "security_config": [
+    "SQS KMS-managed encryption; four-day retention; five-minute visibility timeout; dead-letter queue after five receives"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'MessageQueue', { encryption: sqs.QueueEncryption.KMS_MANAGED, retentionPeriod: Duration.days(4), visibilityTimeout: Duration.minutes(5), deadLetterQueue: { maxReceiveCount: 5, ... } })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-DDB-02",
+    "AWS-S3-02",
+    "AWS-CW-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "T1530",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "message-dlq",
+   "name": "MessageDLQ",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "messages not successfully consumed from MessageQueue"
+   ],
+   "security_config": [
+    "No encryption or retention settings are explicitly supplied for this queue"
+   ],
+   "evidence": [
+    "cdk.ts: deadLetterQueue: { maxReceiveCount: 5, queue: new sqs.Queue(this, 'MessageDLQ') }"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-CW-01",
+    "AWS-DDB-02",
+    "AWS-RDS-03",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-778",
+    "T1685"
+   ]
+  },
+  {
+   "id": "auto-response",
+   "name": "AutoResponseHandler",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "heartbeat rule events",
+    "charger IDs or payloads present in those events"
+   ],
+   "security_config": [
+    "Uses LambdaExecutionRole; runs in EvChargingVpc with LambdaSg; 30-second timeout; one-month log retention",
+    "Inline handler logs the received event and returns OK"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'AutoResponseHandler', { code: lambda.Code.fromInline(...), role: lambdaExecutionRole, vpc, securityGroups: [lambdaSg], ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-CW-01",
+    "AWS-LAMBDA-01",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-306",
+    "CWE-400",
+    "T1190"
+   ]
+  },
+  {
+   "id": "ecs-cluster",
+   "name": "EvChargingCluster",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [],
+   "security_config": [
+    "Associated with EvChargingVpc"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs.Cluster(this, 'EvChargingCluster', { vpc })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "ocpp-nlb",
+   "name": "OcppHandlerService load balancer",
+   "type": "network",
+   "aws_service": "Elastic Load Balancing Network Load Balancer",
+   "handles_data": [
+    "inbound OCPP traffic"
+   ],
+   "security_config": [
+    "Public load balancer; listener on the configured OCPP port, 8080 in cdk.json",
+    "No TLS listener or NlbSg attachment is explicitly configured"
+   ],
+   "evidence": [
+    "cdk.ts: NetworkLoadBalancedFargateService(..., { publicLoadBalancer: true, listenerPort: props.ocppPort, ... })",
+    "cdk.json: evCharging:ocppPort = 8080"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-GEN-01",
+    "AWS-RDS-01",
+    "AWS-S3-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "CWE-693"
+   ]
+  },
+  {
+   "id": "ocpp-service",
+   "name": "OcppHandlerService",
+   "type": "compute",
+   "aws_service": "Amazon ECS Fargate",
+   "handles_data": [
+    "OCPP traffic",
+    "charger telemetry and messages"
+   ],
+   "security_config": [
+    "Tasks use private-with-egress subnets, FargateSg, and FargateTaskRole",
+    "Container image is the placeholder amazon/amazon-ecs-sample; application behavior is not defined",
+    "AWS log driver has one-month log retention"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs_patterns.NetworkLoadBalancedFargateService(this, 'OcppHandlerService', { taskImageOptions: { image: ecs.ContainerImage.fromRegistry('amazon/amazon-ecs-sample'), taskRole: fargateTaskRole, ... }, taskSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }, securityGroups: [fargateSg] })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-CW-01",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "iot-core",
+   "name": "AWS IoT Core data endpoint",
+   "type": "external",
+   "aws_service": "AWS IoT Core",
+   "handles_data": [
+    "charger heartbeats",
+    "messages",
+    "telemetry",
+    "responses"
+   ],
+   "security_config": [
+    "Endpoint is supplied through iot:dataEndpoint context or left as the YOUR_IOT_ENDPOINT placeholder; device policies and authentication are not configured in this stack"
+   ],
+   "evidence": [
+    "cdk.ts: IOT_CORE_ENDPOINT: `mqtts://${this.node.tryGetContext('iot:dataEndpoint') || 'YOUR_IOT_ENDPOINT'}`",
+    "cdk.ts: IoT topic rules and iotdata publish task"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AGENT-MODEL-01",
+    "AWS-VPC-02",
+    "AGENT-LEAK-01",
+    "AWS-GEN-01",
+    "CWE-506",
+    "CWE-494",
+    "T1195",
+    "CWE-319",
+    "T1557",
+    "T1041"
+   ]
+  },
+  {
+   "id": "heartbeat-rule",
+   "name": "HeartbeatRule",
+   "type": "api",
+   "aws_service": "AWS IoT Core topic rule",
+   "handles_data": [
+    "charger heartbeat messages"
+   ],
+   "security_config": [
+    "Enabled rule selects charger/+/heartbeat; its Lambda action is limited by a source-ARN-based Lambda invocation permission"
+   ],
+   "evidence": [
+    "cdk.ts: new iot.CfnTopicRule(this, 'HeartbeatRule', { topicRulePayload: { sql: \"SELECT * FROM 'charger/+/heartbeat'\", actions: [{ lambda: { functionArn: autoResponseLambda.functionArn } }], ruleDisabled: false } })",
+    "cdk.ts: autoResponseLambda.addPermission(... sourceArn: heartbeatRule.attrArn)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-STEP-01",
+    "AGENT-TOOL-01",
+    "AWS-LAMBDA-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "message-rule",
+   "name": "MessageRule",
+   "type": "api",
+   "aws_service": "AWS IoT Core topic rule",
+   "handles_data": [
+    "charger messages"
+   ],
+   "security_config": [
+    "Enabled rule selects charger/+/messages; SQS action specifies IoTRulesRole"
+   ],
+   "evidence": [
+    "cdk.ts: new iot.CfnTopicRule(this, 'MessageRule', { topicRulePayload: { sql: \"SELECT * FROM 'charger/+/messages'\", actions: [{ sqs: { queueUrl: messageQueue.queueUrl, roleArn: iotRulesRole.roleArn, useBase64: false } }] } })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-STEP-01",
+    "AGENT-DEPUTY-01",
+    "AGENT-TOOL-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "workflow",
+   "name": "WorkflowOrchestration",
+   "type": "compute",
+   "aws_service": "AWS Step Functions",
+   "handles_data": [
+    "charger IDs",
+    "timestamps",
+    "message payloads",
+    "optional response payloads"
+   ],
+   "security_config": [
+    "Uses StepFunctionsRole; 15-minute timeout; execution logging at ALL level with execution data included",
+    "Definition writes a DynamoDB item, writes the whole message to S3, and conditionally publishes a response to IoT Core"
+   ],
+   "evidence": [
+    "cdk.ts: new sfn.StateMachine(this, 'WorkflowOrchestration', { definitionBody: sfn.DefinitionBody.fromChainable(workflowDefinition), role: stepFunctionsRole, logs: { level: sfn.LogLevel.ALL, includeExecutionData: true, ... } })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-STEP-01",
+    "AWS-LAMBDA-02",
+    "AWS-APIGW-03",
+    "AWS-LAMBDA-01",
+    "CWE-250",
+    "CWE-284",
+    "T1078.004",
+    "T1565",
+    "CWE-269",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "workflow-logs",
+   "name": "StepFunctionsLogGroup",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "Step Functions execution logs and included execution data"
+   ],
+   "security_config": [
+    "One-month retention; DESTROY removal policy"
+   ],
+   "evidence": [
+    "cdk.ts: new logs.LogGroup(this, 'StepFunctionsLogGroup', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY })",
+    "cdk.ts: workflow logs includeExecutionData: true"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-LAMBDA-02",
+    "AWS-STEP-01",
+    "AWS-GEN-01",
+    "CWE-778",
+    "T1685",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-284"
+   ]
+  },
+  {
+   "id": "sqs-trigger",
+   "name": "SqsToSfnTrigger",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "SQS message bodies",
+    "Step Functions execution inputs"
+   ],
+   "security_config": [
+    "Uses LambdaExecutionRole; SQS event source has batch size five; one-minute timeout; one-month log retention"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'SqsToSfnTrigger', ...)",
+    "cdk.ts: sqsToSfnLambda.addEventSource(new lambda_event_sources.SqsEventSource(messageQueue, { batchSize: 5 }))"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-03",
+    "AWS-CW-01",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001"
+   ]
+  },
+  {
+   "id": "admin-api",
+   "name": "EVChargingAdminAPI",
+   "type": "api",
+   "aws_service": "Amazon API Gateway REST API",
+   "handles_data": [
+    "GET /chargers requests",
+    "charger-list responses"
+   ],
+   "security_config": [
+    "Regional endpoint; INFO method logging and request data tracing",
+    "Resource policy allows any principal and denies source IPs outside adminApiAllowedIps; cdk.json sets that list to 0.0.0.0/0",
+    "CORS permits all origins and methods; GET /chargers has no configured authorizer"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.RestApi(this, 'AdminApi', { restApiName: 'EVChargingAdminAPI', endpointConfiguration: { types: [apigateway.EndpointType.REGIONAL] }, policy: ..., defaultCorsPreflightOptions: ... })",
+    "cdk.ts: chargersResource.addMethod('GET', new apigateway.LambdaIntegration(listChargersLambda), {})",
+    "cdk.json: evCharging:adminApiAllowedIps = ['0.0.0.0/0']"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-IAM-02",
+    "CWE-778",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078"
+   ]
+  },
+  {
+   "id": "list-chargers",
+   "name": "ListChargersAdmin",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "admin requests",
+    "charger-list responses"
+   ],
+   "security_config": [
+    "Uses shared LambdaExecutionRole; explicitly granted DynamoDB read access; one-month log retention",
+    "Inline placeholder handler logs the request and returns a static charger list"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'ListChargersAdmin', { code: lambda.Code.fromInline(...), role: lambdaExecutionRole, ... })",
+    "cdk.ts: telemetryTable.grantReadData(listChargersLambda)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-02",
+    "AWS-CW-01",
+    "AWS-IAM-02",
+    "AWS-LAMBDA-01",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-778",
+    "T1685",
+    "CWE-441"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "chargers",
+   "target": "ocpp-nlb",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "OCPP connections on the configured TCP port",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: publicLoadBalancer: true; listenerPort: props.ocppPort; no OCPP authentication or TLS configuration is shown"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "ocpp-nlb",
+   "target": "ocpp-service",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Forwarded OCPP TCP traffic",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: OcppHandlerService uses NetworkLoadBalancedFargateService with containerPort: props.ocppPort"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "ocpp-service",
+   "target": "fargate-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "Fargate task-role credentials and permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: OcppHandlerService taskImageOptions.taskRole: fargateTaskRole"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "ocpp-service",
+   "target": "iot-core",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Configured MQTT-over-TLS endpoint; task role permits IoT connect, receive, and publish",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: IOT_CORE_ENDPOINT begins with mqtts://; fargateTaskRole policy permits iot:Connect, iot:Receive, iot:Publish"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "ocpp-service",
+   "target": "telemetry-store",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted telemetry read/write access; actual placeholder container use is not established",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: TELEMETRY_TABLE_NAME environment variable; telemetryTable.grantReadWriteData(fargateTaskRole)"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "ocpp-service",
+   "target": "data-lake",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted bucket read/write access; actual placeholder container use is not established",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: DATA_LAKE_BUCKET_NAME environment variable; dataLakeBucket.grantReadWrite(fargateTaskRole)"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "ocpp-service",
+   "target": "message-queue",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted SQS send access; actual placeholder container use is not established",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: SQS_QUEUE_URL environment variable; messageQueue.grantSendMessages(fargateTaskRole)"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "chargers",
+   "target": "iot-core",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Messages on charger topic paths referenced by the rules",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: IoT rules select charger/+/heartbeat and charger/+/messages; no device connection configuration is supplied"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "iot-core",
+   "target": "heartbeat-rule",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "Messages matching charger/+/heartbeat",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: HeartbeatRule topicRulePayload.sql = \"SELECT * FROM 'charger/+/heartbeat'\""
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "heartbeat-rule",
+   "target": "auto-response",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Heartbeat event",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: HeartbeatRule Lambda action references autoResponseLambda.functionArn; addPermission limits invocation to heartbeatRule.attrArn"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "auto-response",
+   "target": "lambda-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "Lambda execution-role permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: AutoResponseHandler role: lambdaExecutionRole"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "auto-response",
+   "target": "telemetry-store",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted telemetry read/write access; inline handler does not use it",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: telemetryTable.grantReadWriteData(autoResponseLambda); inline handler only logs and returns OK"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "iot-core",
+   "target": "message-rule",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "Messages matching charger/+/messages",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MessageRule topicRulePayload.sql = \"SELECT * FROM 'charger/+/messages'\""
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "message-rule",
+   "target": "iot-rules-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "Role specified for the SQS rule action",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MessageRule SQS action roleArn: iotRulesRole.roleArn"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "message-rule",
+   "target": "message-queue",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Matching charger message body",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MessageRule SQS action queueUrl: messageQueue.queueUrl; messageQueue.grantSendMessages(iotRulesRole)"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "message-queue",
+   "target": "message-dlq",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "Messages moved after five unsuccessful receives",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MessageQueue deadLetterQueue: { maxReceiveCount: 5, queue: new sqs.Queue(this, 'MessageDLQ') }"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "message-queue",
+   "target": "sqs-trigger",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Batches of up to five queue records",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: sqsToSfnLambda.addEventSource(new SqsEventSource(messageQueue, { batchSize: 5 }))"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "sqs-trigger",
+   "target": "lambda-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "Lambda execution-role permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: SqsToSfnTrigger role: lambdaExecutionRole"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "sqs-trigger",
+   "target": "workflow",
+   "type": "invokes",
+   "protocol": "SDK",
+   "data": "StartExecution with each SQS record body as the execution input",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: inline SqsToSfnTrigger handler calls sfn.startExecution({ stateMachineArn: process.env.STATE_MACHINE_ARN, input: record.body }); workflow.grantStartExecution(sqsToSfnLambda)"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "workflow",
+   "target": "step-functions-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "State-machine service-integration permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: WorkflowOrchestration role: stepFunctionsRole"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "workflow",
+   "target": "telemetry-store",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "PutItem containing chargerId, timestamp, and payload",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: StoreInDynamoDB DynamoPutItem task targets telemetryTable"
+   ]
+  },
+  {
+   "id": "e22",
+   "source": "workflow",
+   "target": "data-lake",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Whole message written to raw_messages/{chargerId}/{messageId}.json",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: StoreInDataLake CallAwsService uses s3 putObject and Body: sfn.JsonPath.stringAt('$')"
+   ]
+  },
+  {
+   "id": "e23",
+   "source": "workflow",
+   "target": "iot-core",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Optional responsePayload published to charger/{chargerId}/response",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: SendResponseToIoT iotdata publish task; Choice checks whether $.responsePayload is present"
+   ]
+  },
+  {
+   "id": "e24",
+   "source": "workflow",
+   "target": "workflow-logs",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "ALL-level execution logs including execution data",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: workflow logs destination: StepFunctionsLogGroup, level: sfn.LogLevel.ALL, includeExecutionData: true"
+   ]
+  },
+  {
+   "id": "e25",
+   "source": "admin-clients",
+   "target": "admin-api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "GET /chargers requests and responses",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: regional AdminApi with GET /chargers Lambda integration and no method authorizer; cdk.json allows source IPs 0.0.0.0/0"
+   ]
+  },
+  {
+   "id": "e26",
+   "source": "admin-api",
+   "target": "list-chargers",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "GET /chargers request event",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: chargersResource.addMethod('GET', new apigateway.LambdaIntegration(listChargersLambda))"
+   ]
+  },
+  {
+   "id": "e27",
+   "source": "list-chargers",
+   "target": "lambda-role",
+   "type": "assumes_role",
+   "protocol": "SDK",
+   "data": "Lambda execution-role permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ListChargersAdmin role: lambdaExecutionRole"
+   ]
+  },
+  {
+   "id": "e28",
+   "source": "list-chargers",
+   "target": "telemetry-store",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted table read access; inline handler returns static data instead of querying the table",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: telemetryTable.grantReadData(listChargersLambda); inline handler returns [{id: \"charger1\"}]"
+   ]
+  },
+  {
+   "id": "e29",
+   "source": "admin-api-role",
+   "target": "admin-api",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Role trust permits API Gateway to assume it, but no configured API method uses the role",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: AdminApiRole assumedBy: apigateway.amazonaws.com; GET /chargers uses LambdaIntegration without role credentials"
+   ]
+  },
+  {
+   "id": "e30",
+   "source": "admin-api-role",
+   "target": "telemetry-store",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted DynamoDB read/write permissions; no direct API Gateway integration uses them",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: telemetryTable.grantReadWriteData(adminApiRole)"
+   ]
+  },
+  {
+   "id": "e31",
+   "source": "admin-api-role",
+   "target": "data-lake",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted S3 read/write permissions; no direct API Gateway integration uses them",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: dataLakeBucket.grantReadWrite(adminApiRole)"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "External charger and API clients",
+   "nodes": [
+    "chargers",
+    "admin-clients"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Internet-facing endpoints",
+   "nodes": [
+    "ocpp-nlb",
+    "admin-api"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Application VPC",
+   "nodes": [
+    "vpc",
+    "nlb-sg",
+    "fargate-sg",
+    "lambda-sg",
+    "ecs-cluster",
+    "ocpp-service",
+    "auto-response"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "Account-managed services and identities",
+   "nodes": [
+    "fargate-role",
+    "lambda-role",
+    "step-functions-role",
+    "iot-rules-role",
+    "admin-api-role",
+    "telemetry-store",
+    "data-lake",
+    "message-queue",
+    "message-dlq",
+    "heartbeat-rule",
+    "message-rule",
+    "workflow",
+    "workflow-logs",
+    "sqs-trigger",
+    "list-chargers"
+   ],
+   "exposure": "account"
+  },
+  {
+   "name": "Pre-existing or externally configured IoT endpoint",
+   "nodes": [
+    "iot-core"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "ocpp-nlb",
+  "admin-api",
+  "iot-core"
+ ],
+ "existing_controls": [
+  {
+   "control": "Application tasks are configured for private-with-egress subnets; FargateSg permits OCPP traffic from NlbSg",
+   "nodes": [
+    "ocpp-service",
+    "fargate-sg"
+   ],
+   "evidence": [
+    "cdk.ts: taskSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }; fargateSg.connections.allowFrom(nlbSg, ec2.Port.tcp(props.ocppPort), ...)"
+   ]
+  },
+  {
+   "control": "S3 public-access block, S3-managed encryption, and versioning",
+   "nodes": [
+    "data-lake"
+   ],
+   "evidence": [
+    "cdk.ts: DataLake blockPublicAccess: BLOCK_ALL, encryption: S3_MANAGED, versioned: true"
+   ]
+  },
+  {
+   "control": "SQS KMS-managed encryption and a dead-letter queue",
+   "nodes": [
+    "message-queue",
+    "message-dlq"
+   ],
+   "evidence": [
+    "cdk.ts: MessageQueue encryption: KMS_MANAGED; deadLetterQueue.maxReceiveCount: 5"
+   ]
+  },
+  {
+   "control": "Source-rule-scoped permission for IoT to invoke the heartbeat Lambda",
+   "nodes": [
+    "heartbeat-rule",
+    "auto-response"
+   ],
+   "evidence": [
+    "cdk.ts: autoResponseLambda.addPermission(... principal: iot.amazonaws.com, sourceArn: heartbeatRule.attrArn)"
+   ]
+  },
+  {
+   "control": "Admin API source-IP resource policy and request logging; the configured 0.0.0.0/0 allowance does not narrow IPv4 access",
+   "nodes": [
+    "admin-api"
+   ],
+   "evidence": [
+    "cdk.ts: AdminApi resource policy and deployOptions.loggingLevel: INFO, dataTraceEnabled: true",
+    "cdk.json: evCharging:adminApiAllowedIps: ['0.0.0.0/0']"
+   ]
+  },
+  {
+   "control": "State-machine execution logging with one-month log retention",
+   "nodes": [
+    "workflow",
+    "workflow-logs"
+   ],
+   "evidence": [
+    "cdk.ts: WorkflowOrchestration logs level: ALL, includeExecutionData: true; StepFunctionsLogGroup retention: ONE_MONTH"
+   ]
+  },
+  {
+   "control": "Service-specific IAM role trusts and explicit resource grants",
+   "nodes": [
+    "fargate-role",
+    "lambda-role",
+    "step-functions-role",
+    "iot-rules-role",
+    "admin-api-role"
+   ],
+   "evidence": [
+    "cdk.ts: IAM Role assumedBy service principals and DynamoDB, S3, SQS, Step Functions, and IoT permission grants"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The supplied cdk.json selects dev, port 8080, and an admin API IPv4 allowlist of 0.0.0.0/0.",
+  "The feature flags are stored under cdk.json's featureFlags object, but cdk.ts looks up the literal context keys featureFlags:ENABLE_BACKUPS and featureFlags:ENABLE_DETAILED_MONITORING. With only the supplied context, both comparisons evaluate false. Thus DynamoDB point-in-time recovery and the conditional IoT Analytics channel, datastore, pipeline, roles, and rule are not represented as deployed resources.",
+  "The call workflow.addEventSource(...) is not a standard Step Functions StateMachine method. Deployment is not assumed to succeed. The separate SqsToSfnTrigger Lambda expresses the coded SQS-to-workflow path.",
+  "NlbSg is defined but not explicitly attached to the public load balancer. The graph records the intended NLB-to-task path without assuming that the security-group rule makes it operational.",
+  "The external IoT Core endpoint and physical chargers are referenced, but their provisioning, device authentication, and policies are not provided. False authentication or transport values on the charger-to-IoT and OCPP edges mean these properties are not established by this code.",
+  "HTTPS and authenticated AWS service calls on SDK and service-integration edges reflect normal AWS service invocation; the CDK does not explicitly configure transport on each such edge.",
+  "Edges describing grants to the placeholder OCPP container, inline AutoResponseHandler, or inline ListChargersAdmin do not assert that those handlers actually access the granted resources.",
+  "No charger Thing, hosted zone, Route 53 record, secret, or analytics resource outside the false conditional branch is created by the supplied stack."
+ ],
+ "issues": [
+  "node ecs-cluster has no edge"
+ ]
+}

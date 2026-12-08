@@ -1,0 +1,90 @@
+experiment: acse-eval-gpt6sol-react
+condition: single_agent_react
+provider: azure-openai
+model: gpt-6-sol
+sampling:
+  temperature: 0.0
+  seed: 42
+  thinking_level: null
+  max_tokens: 32000
+react:
+  version: react-v1-draft
+  prompt_file: prompts/acse-eval/react_v1.md
+  max_steps: 20
+  max_observation_chars: 12000
+  knowledge_top_k: 8
+  provenance_tags: false
+prompt_sha256_12: 22cd40781661
+knowledge:
+  cwe:
+    version: Research Concepts view 1000 CSV (undated file; MITRE does not version
+      the CSV in-band)
+    fetched: '2026-11-26'
+    sha256_12: b3b8fc1bb6e2
+    count: 956
+  capec:
+    version: Mechanisms of Attack view 1000 CSV
+    fetched: '2026-11-26'
+    sha256_12: 90cd6d16bf51
+    count: 559
+  attack:
+    version: Enterprise v20.1
+    fetched: '2026-11-26'
+    sha256_12: 539a843a7b53
+    count: 706
+  aws:
+    version: aws-misconfig-v1-draft (curated)
+    fetched: '2026-11-26'
+    sha256_12: null
+    count: null
+  agent:
+    version: agent-attacks-v1-draft (curated)
+    fetched: '2026-11-26'
+    sha256_12: null
+    count: null
+input: cdk_only
+dataset:
+  name: ACSE-Eval
+  source: https://huggingface.co/datasets/ACSE-Eval/ACSE-Eval
+  license: CC-BY-SA-4.0
+  local_path: datasets/raw/acse-eval
+  hf_last_modified: '2025-09-10T17:22:57Z'
+  selection:
+    method: random.Random(seed).sample over sorted names
+    seed: 42
+    n: 10
+  scenarios:
+  - aws-vdi-architecture
+  - contact-center-platform
+  - containerized-microservices
+  - crm-system
+  - eks-outposts
+  - ev-charging-system
+  - gaming-screenshot-processor
+  - serverless-event-driven-architecture
+  - social-media-backend
+  - unreal-engine-streaming
+scenarios:
+- aws-vdi-architecture
+- contact-center-platform
+- containerized-microservices
+- crm-system
+- eks-outposts
+- ev-charging-system
+- gaming-screenshot-processor
+- serverless-event-driven-architecture
+- social-media-backend
+- unreal-engine-streaming
+matcher:
+  version: match-v0-draft
+  require_stride_overlap: true
+  min_component_jaccard: 0.0
+  min_text_similarity: 0.35
+  min_total_score: 0.45
+  w_text: 0.5
+  w_component: 0.3
+  w_stride: 0.2
+  redundancy_similarity: 0.8
+run_id: 2026-11-27_acse-eval-gpt6sol-react_b91a0e
+created_utc: '2026-11-27T19:52:07+00:00'
+code_git_sha: d6ed124

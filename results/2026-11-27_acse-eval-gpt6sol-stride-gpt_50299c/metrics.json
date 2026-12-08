@@ -1,0 +1,32 @@
+{
+ "n_scenarios": 10,
+ "errors": 0,
+ "threat_level": {
+  "precision": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "recall": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "f1": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "redundancy": {
+   "mean": 0.0,
+   "stdev": 0.0
+  }
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": {
+   "mean": 1.0,
+   "stdev": 0.0
+  },
+  "mitre_recall": {
+   "mean": 0.40194444444444444,
+   "stdev": 0.10940994339768992
+  }
+ }
+}

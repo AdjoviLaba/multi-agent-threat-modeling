@@ -1,0 +1,34 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# raw downloaded datasets are fetched by script, not committed (see datasets/README.md)
+datasets/raw/
+
+# large model outputs; each run folder keeps its config + metrics, raw outputs may be archived separately
+results/**/raw/*.jsonl
+
+.DS_Store
+
+# embedding caches are large and regenerable from the raw outputs
+results/**/analysis/embeddings_cache.json
+results/**/analysis/judge_cache.json
+results/**/analysis/adequacy_cache.json
+
+# materialised change variants (built from datasets/raw by datasets/changes/build_variants.py)
+datasets/changes/*/
+
+# materialised adversarial variants (built from datasets/raw by experiments/adversarial/build_attacks.py)
+datasets/attacks/*/
+results/run_all_gpt6sol.log

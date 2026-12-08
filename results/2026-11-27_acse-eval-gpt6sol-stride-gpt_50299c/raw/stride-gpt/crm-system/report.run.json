@@ -1,0 +1,46 @@
+{
+  "stride_gpt_version": "0.21.0",
+  "python_version": "3.12.3",
+  "started_at": "2026-11-27T18:42:38.810669Z",
+  "finished_at": "2026-11-27T18:43:09.311471Z",
+  "architect": {
+    "provider": "OpenAI API",
+    "model_name": "azure/gpt-6-sol"
+  },
+  "worker": {
+    "provider": "OpenAI API",
+    "model_name": "azure/gpt-6-sol"
+  },
+  "detected_app_type": "web",
+  "app_type_source": "default",
+  "target_path": "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/crm-system/description.md",
+  "target_git_sha": null,
+  "config_hash": "bf095c7288c96b883de7d207b7b6de0f86dd71ea1039e4e9980b3f1a0f3f1fae",
+  "references_loaded": [
+    "mitre_enterprise"
+  ],
+  "run_summary": {
+    "status": "completed",
+    "subsystems_planned": null,
+    "subsystems_analyzed": null,
+    "subsystem_outcomes": {},
+    "synthesis_error_class": null,
+    "llm_calls": 3,
+    "tool_calls": 2,
+    "resumed_subsystems": [],
+    "rerun_subsystems": [],
+    "token_usage_total": {
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "cached_prompt_tokens": null,
+      "uncached_prompt_tokens": null
+    },
+    "token_usage_by_phase": {},
+    "token_usage_by_subsystem": {},
+    "synthesis_items_dropped": 0,
+    "synthesis_dropped": [],
+    "key_files_found": null,
+    "key_files_shown": null
+  },
+  "mode": "quick"
+}

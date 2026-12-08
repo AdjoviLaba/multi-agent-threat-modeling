@@ -1,0 +1,241 @@
+{
+ "scenario": "unreal-engine-streaming",
+ "threats": [],
+ "steps": [
+  {
+   "step": 1,
+   "action": "list_files",
+   "input": {},
+   "parse_error": null,
+   "output_tokens": 101,
+   "input_tokens": 584,
+   "observation_chars": 100
+  },
+  {
+   "step": 2,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 1,
+    "end": 160
+   },
+   "parse_error": null,
+   "output_tokens": 77,
+   "input_tokens": 657,
+   "observation_chars": 8380
+  },
+  {
+   "step": 3,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 161,
+    "end": 320
+   },
+   "parse_error": null,
+   "output_tokens": 92,
+   "input_tokens": 3130,
+   "observation_chars": 7671
+  },
+  {
+   "step": 4,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 321,
+    "end": 468
+   },
+   "parse_error": null,
+   "output_tokens": 128,
+   "input_tokens": 5185,
+   "observation_chars": 8943
+  },
+  {
+   "step": 5,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.json",
+    "start": 1,
+    "end": 61
+   },
+   "parse_error": null,
+   "output_tokens": 8164,
+   "input_tokens": 7742,
+   "observation_chars": 2166
+  },
+  {
+   "step": 6,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS EC2 LaunchTemplate MachineImage.lookup AMI name versus SSM parameter, trusted image owner, IMDSv2, public security group ingress and outbound rules; CWE and MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 190,
+   "input_tokens": 14601,
+   "observation_chars": 1444
+  },
+  {
+   "step": 7,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS Lambda IAM wildcard ec2 RunInstances TerminateInstances CreateTags iam PassRole launch template privilege escalation, instance profile, least privilege, Node.js 18 unsupported runtime; CWE MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 194,
+   "input_tokens": 15110,
+   "observation_chars": 1421
+  },
+  {
+   "step": 8,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS API Gateway Cognito-authorized REST API direct SQS integration raw VTL request body URL encoding injection request validation throttling resource policy service principal confused deputy DLQ; CWE MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 148,
+   "input_tokens": 15600,
+   "observation_chars": 1509
+  },
+  {
+   "step": 9,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS Cognito user pool self sign-up no MFA OAuth implicit grant authorization code PKCE token leakage, API Gateway Lambda userId instanceId object-level authorization IDOR; CWE MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 145,
+   "input_tokens": 16095,
+   "observation_chars": 1401
+  },
+  {
+   "step": 10,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS S3 bucket enforce SSL bucket policy access logging CloudTrail data events IAM read access; DynamoDB point-in-time recovery encryption access controls; SQS managed encryption queue resource policy DLQ monitoring; CWE MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 172,
+   "input_tokens": 16573,
+   "observation_chars": 1288
+  },
+  {
+   "step": 11,
+   "action": "read_file",
+   "input": {
+    "path": "diagram.py",
+    "start": 1,
+    "end": 64
+   },
+   "parse_error": null,
+   "output_tokens": 135,
+   "input_tokens": 17014,
+   "observation_chars": 2656
+  },
+  {
+   "step": 12,
+   "action": "search_code",
+   "input": {
+    "pattern": "addEventSource|SqsEventSource|EventSourceMapping|requestQueue|lambda-handlers"
+   },
+   "parse_error": null,
+   "output_tokens": 333,
+   "input_tokens": 17887,
+   "observation_chars": 1489
+  },
+  {
+   "step": 13,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS SQS Lambda missing event source mapping grantConsumeMessages does not invoke function; queue backlog poison messages DLQ monitoring availability denial of service CWE MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 189,
+   "input_tokens": 18374,
+   "observation_chars": 1673
+  },
+  {
+   "step": 14,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS CDK NodejsFunction missing entry file deployment failure Node.js 18 unsupported runtime Lambda supply chain AMI SSM lookup, CloudTrail VPC flow logs API Gateway data tracing sensitive data logging CWE MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 296,
+   "input_tokens": 18856,
+   "observation_chars": 1305
+  },
+  {
+   "step": 15,
+   "action": "finish",
+   "input": null,
+   "parse_error": "unbalanced JSON object",
+   "output_tokens": 8387,
+   "input_tokens": 19350,
+   "n_threats": 0
+  }
+ ],
+ "finished": true,
+ "stop_reason": "finish (no threats field)",
+ "n_steps": 15,
+ "tool_calls": {
+  "list_files": 1,
+  "read_file": 5,
+  "search_code": 1,
+  "lookup_knowledge": 7
+ },
+ "completion": {
+  "error": null,
+  "input_tokens": 186758,
+  "output_tokens": 18751
+ },
+ "parse_error": "no threats returned",
+ "n_generated": 0,
+ "n_reference": 5,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 0.0,
+  "stride_false_positive": 0.0,
+  "affected_components_recall": 0.0,
+  "cwe_recall": 0.0,
+  "mitre_recall": 0.0,
+  "owasp_recall": 0.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 0,
+  "n_reference": 5,
+  "tp": 0,
+  "fp": 0,
+  "fn": 5,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005"
+  ],
+  "unmatched_generated": []
+ }
+}

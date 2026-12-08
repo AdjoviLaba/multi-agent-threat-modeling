@@ -1,0 +1,266 @@
+{
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:42:34.522344+00:00",
+  "target": "containerized-microservices",
+  "overview": "",
+  "subsystems": [
+    {
+      "name": "Application",
+      "threats": [
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "The public API is configured with a proxy route using `anyMethod: true`, but no API Gateway authorizer is shown. An attacker could submit requests as another user if the application services do not independently verify user identity.",
+          "Potential Impact": "Unauthorized requests could be attributed to, or performed on behalf of, another user.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "CloudFront sends `X-CF-Source: CloudFront` as a custom origin header, while the API Gateway `REGIONAL` endpoint also exists. If a service treats that header as proof that a request came through CloudFront, an attacker could call the API endpoint directly and supply the same header.",
+          "Potential Impact": "An attacker could bypass controls applied only at CloudFront while appearing to be a trusted upstream component.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1656",
+              "name": "Impersonation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "All three task roles receive `eventBus.grantPutEventsTo(taskRole)` and `notificationsTopic.grantPublish(taskRole)`. A compromised service could publish an event or notification claiming to originate from a different service if recipients trust message-supplied identity.",
+          "Potential Impact": "Downstream recipients could act on forged business events or notifications.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1656",
+              "name": "Impersonation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "Each Fargate task receives the same `DBCredentialsSecret`, whose configured username is `admin`. A compromised task could connect to PostgreSQL using the shared database identity rather than an identity distinguishable by service.",
+          "Potential Impact": "Database activity from one compromised service could appear to have come from another.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "API Gateway forwards requests through `HTTP_PROXY` to `http://${alb.loadBalancerDnsName}/{proxy}`, and the target protocol is `HTTP`. An attacker with access to the private network path could alter requests or responses in transit; the described integration does not provide transport encryption on that hop.",
+          "Potential Impact": "The API service could process modified requests, or clients could receive modified responses.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1557",
+              "name": "Adversary-in-the-Middle"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "Each container is deployed from its ECR repository's `latest` tag. Someone able to change that tag or push an image under it could cause a subsequent deployment to run different code without changing the task definition's image reference.",
+          "Potential Impact": "Altered service code could change database records, API responses, or outgoing messages.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1553",
+              "name": "Subvert Trust Controls"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "The API, Auth, and Data task roles all receive `orderQueue.grantSendMessages`. A compromised service could submit fabricated order messages; the shown infrastructure does not establish a separate producer identity or message-integrity check.",
+          "Potential Impact": "A future queue consumer could process fraudulent or misleading orders.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "Every service can read the same database secret, and `rdsSg` permits PostgreSQL access from the shared `ecsSg`. If that database account can update records, compromise of any one service could permit changes to data belonging to the others.",
+          "Potential Impact": "Cross-service data could be changed without an infrastructure-level service boundary preventing it.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "API Gateway access logs use `jsonWithStandardFields()`, while no end-user authorizer or user-identity logging is specified. A caller could dispute having made a proxied request when logs identify a request but not an authenticated user.",
+          "Potential Impact": "Investigators may be unable to attribute disputed API actions to a person or account.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "The API, Auth, and Data services share the configured database username `admin`. A service that changes a PostgreSQL record could deny responsibility if database records and logs identify only that shared account.",
+          "Potential Impact": "Database changes may not be reliably attributable to the responsible service.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "All three task roles can publish to the SNS topic and EventBridge bus, but the description specifies no application-level audit record binding a published message to the initiating user and service action. A compromised service could deny originating a consequential message.",
+          "Potential Impact": "It may be difficult to reconstruct who initiated a notification or event.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "API Gateway has `dataTraceEnabled: true` and `loggingLevel: INFO`. If clients send credentials or sensitive records through the API, request or response data could be written to CloudWatch logs, exposing it to principals with log access.",
+          "Potential Impact": "Secrets or application data could be disclosed through logs beyond their intended recipients.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1213",
+              "name": "Data from Information Repositories"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "The API Gateway-to-ALB integration uses an `http://` URI and the ALB target protocol is `HTTP`. An actor able to observe traffic on those private hops could read API payloads if they contain sensitive information.",
+          "Potential Impact": "Request and response data could be exposed within the network path.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1040",
+              "name": "Network Sniffing"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "Every task role receives `dbCredentialsSecret.grantRead(taskDef.taskRole)` and KMS decrypt permission. Compromise of an API, Auth, or Data task could expose the shared PostgreSQL password even if that task needs only a narrower capability.",
+          "Potential Impact": "An attacker could gain database access and read data available to the shared account.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1552",
+              "name": "Unsecured Credentials"
+            },
+            {
+              "id": "T1213",
+              "name": "Data from Information Repositories"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "The S3 `accessLogsBucket` retains CloudFront logs, and API Gateway creates access logs. A principal that gains access to either log store could collect request metadata such as paths and client addresses; the bucket's public-access block does not restrict authorized AWS principals.",
+          "Potential Impact": "Traffic patterns and potentially sensitive request metadata could be disclosed.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1530",
+              "name": "Data from Cloud Storage"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The public API permits `anyMethod: true`, and CloudFront permits `ALLOW_ALL`, while no rate-limiting rule is shown. The WAF configuration shows only a managed common-rule set, and its association is attempted through `distribution.props.webAclId`. An attacker could flood the API, particularly if the WAF attachment does not take effect.",
+          "Potential Impact": "Requests could exhaust API, load-balancer, or task capacity and disrupt legitimate traffic.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "Each Fargate service has `desiredCount: 1`, and the PostgreSQL instance has `multiAz: false`. Failure or overload of a single task or the database instance could interrupt service without a described redundant instance taking over.",
+          "Potential Impact": "API operations could become unavailable during a task or database failure.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The FIFO `OrderQueue` has no configured dead-letter queue. If a future consumer repeatedly fails on a malicious or malformed order message, that message could be retried and delay processing of subsequent work.",
+          "Potential Impact": "Order processing could stall or accumulate a backlog.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The application relies on managed SQS, SNS, EventBridge, Secrets Manager, and KMS operations across the application's trust boundary. If one of these services withholds responses or is unavailable, tasks that need messages or database credentials may be unable to proceed; no fallback behavior is described.",
+          "Potential Impact": "Messaging or database-dependent operations could fail even while ECS tasks remain running.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The public `root.addProxy` route has `anyMethod: true` and no configured API Gateway authorizer. If the backend does not enforce authorization for each route, an unauthenticated caller could reach operations intended for privileged users.",
+          "Potential Impact": "A caller could perform administrative or other restricted API actions.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The `AuthService` receives the database secret and the same SQS-send, SNS-publish, and EventBridge-publish grants as the other services. Compromise of AuthService could therefore yield messaging and database capabilities beyond its authentication function.",
+          "Potential Impact": "A breach of one service could extend into other services' data and workflows.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The database credential is generated with the configured username `admin` and distributed to all services. If that account has broad PostgreSQL privileges, compromise of a lower-trust service could give the attacker database-wide rights instead of rights limited to that service's data.",
+          "Potential Impact": "The attacker could access or modify data outside the compromised service's intended scope.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            }
+          ]
+        }
+      ],
+      "improvement_suggestions": [
+        "Describe user authentication and route-level authorization in the API, Auth, and Data containers, including whether direct API Gateway requests are accepted.",
+        "Confirm the synthesized deployment: whether the REST API VPC Link to this ALB is valid, whether the WAF is actually associated with CloudFront, and whether the service-pattern ALB security groups can reach tasks through `ecsSg`.",
+        "Specify who can push ECR images, update `latest`, deploy CDK changes, and access CloudWatch and S3 logs.",
+        "Describe PostgreSQL grants for the shared `admin` account and whether separate service identities or data-level authorization exist.",
+        "Describe message consumers, event schemas, subscriber identities, retries, and audit records for SQS, SNS, and EventBridge.",
+        "Identify what sensitive data the API, database, messages, and logs carry; this determines the disclosure impact of data tracing and unencrypted private HTTP hops.",
+        "Specify availability and recovery requirements, including scaling, database failover, queue dead-letter handling, and behavior during AWS managed-service outages."
+      ],
+      "files_analyzed": [],
+      "outcome": "completed",
+      "error_class": null
+    }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+    "kind": "quick",
+    "worker_model": "azure/gpt-6-sol",
+    "worker_provider": "OpenAI API",
+    "architect_model": null,
+    "architect_provider": null,
+    "llm_calls": 3,
+    "tool_calls": 2,
+    "tools_used": {
+      "list_references": 1,
+      "load_reference": 1
+    }
+  }
+}

@@ -1,0 +1,2630 @@
+{
+ "scenario": "eks-outposts",
+ "threats": [
+  {
+   "threatName": "Workload obtains worker-node credentials and impersonates a Kubernetes node",
+   "affectedComponents": [
+    "WorkerNodeLaunchTemplate",
+    "EKS worker nodes",
+    "EksWorkerNodeRole",
+    "EksOutpostsCluster"
+   ],
+   "frameworks": {
+    "stride": [
+     "spoofing",
+     "elevation of privilege"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1552.005 - Cloud Instance Metadata API",
+     "T1078.004 - Cloud Accounts"
+    ]
+   },
+   "cwe": "CWE-269",
+   "vulnerabilityDetails": {
+    "howItWorks": "The launch template assigns the worker IAM role but does not require IMDSv2 or otherwise restrict workload access to instance metadata. If metadata is reachable from a pod, that pod can obtain node-role credentials and act with worker-node AWS permissions. The same role is used when the Auto Scaling group is connected to the cluster for node registration.",
+    "exploitationScenario": "An attacker who controls a pod on a worker instance queries instance metadata, obtains the node-role credentials, and uses them to make AWS requests as the worker node or attempt to authenticate to the cluster as a node. Account-level IMDS settings or workload isolation outside this stack could prevent the initial credential access."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "knowledgeRefs": [
+    "AWS-EC2-01",
+    "AWS-EKS-01"
+   ],
+   "threatID": "THREAT-001",
+   "riskScore": 6,
+   "riskLevel": "high",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C001-A",
+     "description": "Require IMDSv2 and prevent ordinary pods from reaching worker-node instance metadata.",
+     "implementationDetails": "Set WorkerNodeLaunchTemplate metadata options to HttpTokens=required, HttpPutResponseHopLimit=1, and HttpEndpoint=enabled. For example, set LaunchTemplateData.MetadataOptions on its underlying ec2.CfnLaunchTemplate. Roll EksWorkerAsg instances so every worker uses the new launch-template version.",
+     "awsServiceContext": [
+      "Amazon EC2",
+      "Amazon EC2 Auto Scaling",
+      "Amazon EKS"
+     ],
+     "addresses": "precondition",
+     "effort": "medium"
+    },
+    {
+     "recommendationID": "REC-C001-B",
+     "description": "Prevent untrusted workloads from bypassing the metadata hop limit through host networking or node-level access.",
+     "implementationDetails": "Enforce Kubernetes admission rules on EksOutpostsCluster that reject untrusted pods requesting hostNetwork, privileged containers, or hostPath mounts. Limit exemptions to protected system workloads, and restrict RBAC permissions to modify those exemptions.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "Amazon EC2"
+     ],
+     "addresses": "precondition",
+     "effort": "medium"
+    }
+   ],
+   "residualRisk": "A compromised worker host or an authorized privileged system pod can still obtain that worker's instance-role credentials.",
+   "awsSpecificConsiderations": "IMDSv2 alone does not isolate pods from the node role: a host-networked pod can reach IMDS despite a response hop limit of one. Launch-template changes affect new instances, so existing EksWorkerAsg workers must be replaced.",
+   "_adequacy": {
+    "verdict": "adequate",
+    "reason": "Requiring IMDSv2 with a hop limit of 1 blocks ordinary pods from obtaining node-role credentials, while the admission rules prevent untrusted pods from using host networking or specified node-level access to bypass that limit. Rolling the Auto Scaling group applies the settings to every worker.",
+    "missing": null,
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C001",
+    "agent": "analyst[spoofing,elevation of privilege]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "Kubernetes API changes lack exported audit records",
+   "affectedComponents": [
+    "EksOutpostsCluster"
+   ],
+   "frameworks": {
+    "stride": [
+     "repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": []
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The cluster definition does not enable EKS control-plane audit logging. An authenticated Kubernetes API user can change cluster resources without those API requests being exported as EKS audit logs for attribution.",
+    "exploitationScenario": "An attacker who obtains Kubernetes permissions modifies a workload or configuration and later disputes the change. The stack provides no exported Kubernetes audit record identifying the request."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "knowledgeRefs": [
+    "CWE-778"
+   ],
+   "threatID": "THREAT-002",
+   "riskScore": 6,
+   "riskLevel": "high",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C002-A",
+     "description": "Export Kubernetes API audit records for EksOutpostsCluster.",
+     "implementationDetails": "Set clusterLogging: [eks.ClusterLoggingTypes.AUDIT] on the eks.Cluster definition. Configure retention and access permissions for its CloudWatch Logs group, /aws/eks/<clusterName>/cluster, so investigators can retrieve the exported records.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "Amazon CloudWatch Logs"
+     ],
+     "addresses": "detection",
+     "effort": "low"
+    }
+   ],
+   "residualRisk": "Audit logs attribute recorded API requests but do not prevent unauthorized changes; attribution also depends on protecting the identities used to authenticate.",
+   "awsSpecificConsiderations": "EKS control-plane audit-log export is separate from the cluster's private API endpoint setting. The configured CloudWatch Logs retention period must cover the required investigation window.",
+   "_adequacy": {
+    "verdict": "adequate",
+    "reason": "Enabling EKS AUDIT control-plane logging exports Kubernetes API requests for the affected cluster, addressing the missing attribution records. The recommendation names the cluster setting and CloudWatch Logs location, with retention and access controls for retrieval.",
+    "missing": null,
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C002",
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "Application configuration is stored and deployed in plaintext",
+   "affectedComponents": [
+    "AppConfigParameter"
+   ],
+   "frameworks": {
+    "stride": [
+     "information disclosure"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": []
+   },
+   "cwe": "CWE-200",
+   "vulnerabilityDetails": {
+    "howItWorks": "The configuration value is committed in cdk.json and deployed as an SSM StringParameter rather than a SecureString. Someone with access to the IaC or permission to read the parameter can see its value without a parameter-specific decryption control.",
+    "exploitationScenario": "An attacker who gains read access to the infrastructure repository or this SSM parameter retrieves application configuration. The supplied value is explicitly a sample, so the demonstrated disclosure is limited."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "knowledgeRefs": [
+    "AWS-SECRETS-01",
+    "AGENT-LEAK-01"
+   ],
+   "threatID": "THREAT-003",
+   "riskScore": 2,
+   "riskLevel": "low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C003-A",
+     "description": "Remove application configuration from cdk.json and the plaintext AppConfigParameter.",
+     "implementationDetails": "Delete ssmParameterValue from cdk.json and remove the ssm.StringParameter construct named AppConfigParameter from cdk.ts. Provision any application configuration that must remain confidential outside the IaC repository in AWS Secrets Manager, encrypted with a customer-managed KMS key. Pass only the secret ARN or name to the stack, not its value.",
+     "awsServiceContext": [
+      "AWS Systems Manager Parameter Store",
+      "AWS Secrets Manager",
+      "AWS Key Management Service",
+      "AWS CloudFormation"
+     ],
+     "addresses": "weakness",
+     "effort": "medium"
+    },
+    {
+     "recommendationID": "REC-C003-B",
+     "description": "Restrict access to the replacement configuration to its consuming workload.",
+     "implementationDetails": "Grant secretsmanager:GetSecretValue on the specific secret and kms:Decrypt on its KMS key only to the workload IAM role, not EksWorkerNodeRole. If MyPodIdentityRole is that role, deploy the default/my-service-account Kubernetes service account and configure the consuming workload to use it before attaching these permissions.",
+     "awsServiceContext": [
+      "AWS Secrets Manager",
+      "AWS Key Management Service",
+      "AWS IAM",
+      "Amazon EKS"
+     ],
+     "addresses": "weakness",
+     "effort": "medium"
+    }
+   ],
+   "residualRisk": "Authorized workloads and administrators can still retrieve the configuration; access to a compromised workload can expose it.",
+   "awsSpecificConsiderations": "CloudFormation-backed CDK ssm.StringParameter does not provide a direct conversion to SecureString. Removing AppConfigParameter also removes the plaintext sample, rather than leaving a readable parameter in the affected component.",
+   "_adequacy": {
+    "verdict": "partial",
+    "reason": "The recommendations replace the plaintext parameter with an encrypted secret and restrict access to the consuming workload. Deleting the value from cdk.json does not remove it from repository history, so someone with repository access could still retrieve the previously committed configuration.",
+    "missing": "Remove the committed value from accessible repository history and rotate any non-sample configuration values that were exposed.",
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C003",
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "Unhealthy Kubernetes workers can remain in the Auto Scaling group",
+   "affectedComponents": [
+    "EksWorkerAsg",
+    "EKS worker nodes",
+    "EksOutpostsCluster"
+   ],
+   "frameworks": {
+    "stride": [
+     "denial of service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-754",
+   "vulnerabilityDetails": {
+    "howItWorks": "The Auto Scaling group uses EC2 health checks, which do not establish that kubelet or the node's Kubernetes workloads are healthy. A worker that remains EC2-healthy but stops serving the cluster need not be replaced, leaving less usable capacity than the configured instance count suggests.",
+    "exploitationScenario": "An attacker with the ability to disrupt kubelet or exhaust resources on a worker causes it to become unusable to Kubernetes while the EC2 instance stays healthy. Repeating this across workers reduces available workload capacity without triggering the configured health-check replacement."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Low",
+   "knowledgeRefs": [],
+   "threatID": "THREAT-004",
+   "riskScore": 3,
+   "riskLevel": "medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C004-A",
+     "description": "Replace EksWorkerAsg instances that remain unusable at the Kubernetes level, including workers that still report Ready.",
+     "implementationDetails": "Deploy a scheduled controller with network access to the private EksOutpostsCluster API and RBAC to list Nodes and inspect a node-local health-check DaemonSet. Flag a node after 10 continuous minutes of NotReady, or 15 continuous minutes of MemoryPressure, DiskPressure, or PIDPressure, or 15 minutes of failure of its node-local health-check pod while that DaemonSet is healthy on other nodes. For each flagged node, map spec.providerID to the EC2 instance ID, verify that the instance currently belongs to EksWorkerAsg, and attempt a Kubernetes drain where feasible. Recheck the condition and ASG membership before calling autoscaling:SetInstanceHealth with HealthStatus=Unhealthy on that instance. Scope the controller's IAM permission to EksWorkerAsg, rate-limit replacements, and never classify nodes as unhealthy solely because the cluster API or a cluster-wide workload check is unavailable.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "Amazon EC2",
+      "Amazon EC2 Auto Scaling",
+      "AWS IAM"
+     ],
+     "addresses": "weakness",
+     "effort": "high"
+    }
+   ],
+   "residualRisk": "Detection and replacement take time; a cluster-wide failure or insufficient replacement capacity can still reduce availability.",
+   "awsSpecificConsiderations": "EksWorkerAsg's configured EC2 health check cannot detect Kubernetes resource pressure or failed node-local workloads on an EC2-healthy instance. SetInstanceHealth triggers Auto Scaling replacement only after the controller verifies the instance and its Kubernetes-level failure.",
+   "_adequacy": {
+    "verdict": "partial",
+    "reason": "The controller would replace workers that become NotReady, report pressure, or fail a node-local check. But an EC2-healthy worker could remain Ready while its workloads are unusable and the unspecified health-check pod continues to pass.",
+    "missing": "Define node-local checks that detect the described workload and resource failures even when the node remains Ready, and use those failures to trigger replacement.",
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C004",
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "Outposts cluster management depends on a non-local control plane",
+   "affectedComponents": [
+    "EksOutpostsCluster",
+    "ImportedSubnet0",
+    "ImportedSubnet1",
+    "EKS worker nodes"
+   ],
+   "frameworks": {
+    "stride": [
+     "denial of service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1498 - Network Denial of Service"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "Selecting Outpost subnets for eks.Cluster does not provision an Outposts local control plane. Cluster management therefore remains dependent on connectivity to the regional EKS control plane, contrary to the local-cluster intent stated in the code.",
+    "exploitationScenario": "An attacker able to disrupt the Outpost-to-Region network path makes the Kubernetes API unavailable from the Outpost. Existing workloads may continue running, but cluster management and operations requiring the control plane are interrupted."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Low",
+   "knowledgeRefs": [],
+   "threatID": "THREAT-005",
+   "riskScore": 3,
+   "riskLevel": "medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C005-A",
+     "description": "Provision EksOutpostsCluster with an Outposts local control plane rather than relying on subnet selection alone.",
+     "implementationDetails": "Set OutpostConfig on the cluster's AWS::EKS::Cluster resource, using the ARN of the Outpost hosting ImportedSubnet0 and ImportedSubnet1 and a controlPlaneInstanceType supported by that Outpost. In CDK, set outpostConfig on the underlying eks.CfnCluster, or use eks.CfnCluster if the eks.Cluster construct cannot represent the required local-cluster configuration. Verify both imported subnet IDs belong to the intended Outpost, reserve capacity for the local control-plane instances, and plan cluster replacement or migration if the existing cluster cannot be converted in place.",
+     "awsServiceContext": [
+      "Amazon EKS",
+      "AWS Outposts",
+      "AWS CloudFormation",
+      "Amazon VPC"
+     ],
+     "addresses": "precondition",
+     "effort": "high"
+    }
+   ],
+   "residualRisk": "A local control plane reduces Kubernetes API dependence on the Outpost-to-Region link, but regional AWS services and some cluster operations can still require that connectivity.",
+   "awsSpecificConsiderations": "Choosing Outpost subnets for an ordinary EKS cluster does not create a local control plane. Outposts local-cluster support, compatible instance types, subnet placement, and available Outpost capacity must be validated before deployment.",
+   "_adequacy": {
+    "verdict": "adequate",
+    "reason": "Configuring an EKS Outposts local control plane removes the described dependency on the Outpost-to-Region path for Kubernetes API availability. The recommendation names the CloudFormation setting, required Outpost and instance configuration, and migration considerations.",
+    "missing": null,
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C005",
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "merged_from": []
+   }
+  }
+ ],
+ "blackboard": {
+  "scenario": "eks-outposts",
+  "system_model": {
+   "nodes": [
+    {
+     "id": "imported-vpc",
+     "name": "ImportedVpc",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Existing VPC imported by ID; its other settings are not defined in this stack."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: ec2.Vpc.fromLookup(this, 'ImportedVpc', { vpcId })"
+     ]
+    },
+    {
+     "id": "imported-subnet-0",
+     "name": "ImportedSubnet0",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Existing subnet selected for EKS resources and worker instances."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.json: first eksOutposts.outpostSubnetIds entry",
+      "cdk.ts: ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...)"
+     ]
+    },
+    {
+     "id": "imported-subnet-1",
+     "name": "ImportedSubnet1",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Existing subnet selected for EKS resources and worker instances."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.json: second eksOutposts.outpostSubnetIds entry",
+      "cdk.ts: ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...)"
+     ]
+    },
+    {
+     "id": "eks-service",
+     "name": "eks.amazonaws.com",
+     "type": "external",
+     "aws_service": "Amazon EKS",
+     "handles_data": [
+      "EKS cluster management operations"
+     ],
+     "security_config": [],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')"
+     ]
+    },
+    {
+     "id": "eks-cluster-role",
+     "name": "EksClusterRole",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "EKS cluster permissions"
+     ],
+     "security_config": [
+      "Trusts eks.amazonaws.com.",
+      "Attaches AmazonEKSClusterPolicy and AmazonEKSVPCResourceController."
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.ts: new iam.Role(this, 'EksClusterRole', { assumedBy: new iam.ServicePrincipal('eks.amazonaws.com'), managedPolicies: [...] })"
+     ]
+    },
+    {
+     "id": "worker-node-role",
+     "name": "EksWorkerNodeRole",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "Worker-instance AWS permissions"
+     ],
+     "security_config": [
+      "Trusts ec2.amazonaws.com.",
+      "Attaches AmazonEKSWorkerNodePolicy, AmazonEC2ContainerRegistryReadOnly, AmazonEKS_CNI_Policy, and AmazonSSMManagedInstanceCore.",
+      "Additional Outposts GetOutpostInstanceTypes, ListOutposts, and ListSites actions have Outpost and site ARN resource entries."
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.ts: new iam.Role(this, 'EksWorkerNodeRole', ...)",
+      "cdk.ts: workerNodeRole.addToPolicy(new iam.PolicyStatement({ actions: [...], resources: [outpostArn, `arn:aws:outposts:${props.awsRegion}:${props.awsAccount}:site/*`] }))"
+     ]
+    },
+    {
+     "id": "cluster-security-group",
+     "name": "EksClusterSecurityGroup",
+     "type": "network",
+     "aws_service": "Amazon EC2",
+     "handles_data": [],
+     "security_config": [
+      "Allows all outbound traffic.",
+      "Allows inbound TCP 443 from EksWorkerNodeSecurityGroup."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'EksClusterSecurityGroup', { allowAllOutbound: true })",
+      "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)"
+     ]
+    },
+    {
+     "id": "worker-security-group",
+     "name": "EksWorkerNodeSecurityGroup",
+     "type": "network",
+     "aws_service": "Amazon EC2",
+     "handles_data": [],
+     "security_config": [
+      "Allows all outbound traffic.",
+      "Allows inbound traffic on all TCP ports from EksClusterSecurityGroup.",
+      "No SSH ingress rule is configured in this stack."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'EksWorkerNodeSecurityGroup', { allowAllOutbound: true })",
+      "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)"
+     ]
+    },
+    {
+     "id": "eks-cluster",
+     "name": "EksOutpostsCluster",
+     "type": "api",
+     "aws_service": "Amazon EKS",
+     "handles_data": [
+      "Kubernetes cluster configuration",
+      "Kubernetes API requests",
+      "Worker-node registration"
+     ],
+     "security_config": [
+      "Kubernetes version is taken from eksClusterVersion, set to 1.29 in cdk.json.",
+      "endpointAccess is explicitly PRIVATE.",
+      "Uses EksClusterRole and EksClusterSecurityGroup.",
+      "Selects the two imported subnets."
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.ts: new eks.Cluster(this, 'EksOutpostsCluster', { clusterName: eksClusterName, vpcSubnets: [{ subnets: selectedSubnets }], role: eksClusterRole, securityGroup: clusterSecurityGroup, endpointAccess: eks.EndpointAccess.PRIVATE })",
+      "cdk.json: eksClusterVersion: '1.29'"
+     ]
+    },
+    {
+     "id": "worker-launch-template",
+     "name": "WorkerNodeLaunchTemplate",
+     "type": "compute",
+     "aws_service": "Amazon EC2",
+     "handles_data": [
+      "Worker-instance bootstrap configuration",
+      "Cluster connection configuration"
+     ],
+     "security_config": [
+      "Uses EksWorkerNodeRole and EksWorkerNodeSecurityGroup.",
+      "References the configured SSH key-pair name.",
+      "Uses an EKS-optimized AMI; the context selects the default Amazon Linux 2 family unless BOTTLEROCKET is specified."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ec2.LaunchTemplate(this, 'WorkerNodeLaunchTemplate', { machineImage: eksOptimizedAmi.getImage(this), role: workerNodeRole, keyName: workerNodeSshKeyName, securityGroup: workerNodeSecurityGroup, userData: ec2.UserData.forLinux() })"
+     ]
+    },
+    {
+     "id": "worker-asg",
+     "name": "EksWorkerAsg",
+     "type": "compute",
+     "aws_service": "Amazon EC2 Auto Scaling",
+     "handles_data": [
+      "Worker-instance lifecycle configuration"
+     ],
+     "security_config": [
+      "Launches instances from WorkerNodeLaunchTemplate in the selected subnets.",
+      "Desired, minimum, and maximum capacities are 4, 2, and 6 in cdk.json.",
+      "Uses an EC2 health check with a five-minute grace period."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new autoscaling.AutoScalingGroup(this, 'EksWorkerAsg', { vpcSubnets: { subnets: selectedSubnets }, launchTemplate: workerNodeLaunchTemplate, ... })",
+      "cdk.json: desiredNodeCount: 4, minNodeCount: 2, maxNodeCount: 6"
+     ]
+    },
+    {
+     "id": "worker-instances",
+     "name": "EKS worker nodes",
+     "type": "compute",
+     "aws_service": "Amazon EC2",
+     "handles_data": [
+      "Kubernetes workloads and their data",
+      "Node bootstrap configuration",
+      "Instance-role credentials"
+     ],
+     "security_config": [
+      "Instances are launched by EksWorkerAsg using WorkerNodeLaunchTemplate.",
+      "The launch template assigns EksWorkerNodeRole and EksWorkerNodeSecurityGroup."
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.ts: 'Create AutoScaling Group for worker nodes'",
+      "cdk.ts: workerAsg uses workerNodeLaunchTemplate",
+      "cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})"
+     ]
+    },
+    {
+     "id": "cluster-oidc-provider",
+     "name": "cluster.openIdConnectProvider",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "EKS OIDC identity assertions"
+     ],
+     "security_config": [
+      "Its provider ARN and issuer are used in the web-identity trust policy for MyPodIdentityRole."
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.ts: const oidcProvider = cluster.openIdConnectProvider",
+      "cdk.ts: oidcProvider.openIdConnectProviderArn"
+     ]
+    },
+    {
+     "id": "pod-identity-role",
+     "name": "MyPodIdentityRole",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "Pod web-identity credentials"
+     ],
+     "security_config": [
+      "Allows sts:AssumeRoleWithWebIdentity through the cluster OIDC provider only when the subject is system:serviceaccount:default:my-service-account.",
+      "No permissions policy is attached in the supplied code; the example S3 grant is commented out."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new iam.Role(this, 'MyPodIdentityRole', { assumedBy: new iam.FederatedPrincipal(..., { StringEquals: ... 'system:serviceaccount:default:my-service-account' }, 'sts:AssumeRoleWithWebIdentity') })"
+     ]
+    },
+    {
+     "id": "app-config-parameter",
+     "name": "AppConfigParameter",
+     "type": "storage",
+     "aws_service": "AWS Systems Manager Parameter Store",
+     "handles_data": [
+      "Sample application configuration value"
+     ],
+     "security_config": [
+      "Created as a STANDARD-tier StringParameter, not a SecureString.",
+      "No parameter-specific access grant is configured."
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ssm.StringParameter(this, 'AppConfigParameter', { parameterName: ssmParameterName, stringValue: ssmParameterValue, tier: ssm.ParameterTier.STANDARD })",
+      "cdk.json: ssmParameterName and ssmParameterValue"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "id": "e1",
+     "source": "eks-service",
+     "target": "eks-cluster-role",
+     "type": "assumes_role",
+     "protocol": "SDK",
+     "data": "Permissions granted by AmazonEKSClusterPolicy and AmazonEKSVPCResourceController",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: EksClusterRole assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')"
+     ]
+    },
+    {
+     "id": "e2",
+     "source": "worker-asg",
+     "target": "worker-launch-template",
+     "type": "invokes",
+     "protocol": "SDK",
+     "data": "Launch configuration for worker instances",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: new autoscaling.AutoScalingGroup(... { launchTemplate: workerNodeLaunchTemplate })"
+     ]
+    },
+    {
+     "id": "e3",
+     "source": "worker-asg",
+     "target": "worker-instances",
+     "type": "invokes",
+     "protocol": "SDK",
+     "data": "Creates and manages worker instances at the configured capacity",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: new autoscaling.AutoScalingGroup(this, 'EksWorkerAsg', { minCapacity, maxCapacity, desiredCapacity, ... })"
+     ]
+    },
+    {
+     "id": "e4",
+     "source": "worker-instances",
+     "target": "worker-node-role",
+     "type": "assumes_role",
+     "protocol": "other",
+     "data": "Instance-role credentials and attached worker-node permissions",
+     "authenticated": true,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: WorkerNodeLaunchTemplate assigns role: workerNodeRole",
+      "cdk.ts: EksWorkerNodeRole trusts ec2.amazonaws.com"
+     ]
+    },
+    {
+     "id": "e5",
+     "source": "worker-instances",
+     "target": "eks-cluster",
+     "type": "data_flow",
+     "protocol": "HTTPS",
+     "data": "Kubernetes API and node-registration traffic",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), 'Allow worker nodes to connect to EKS control plane HTTPS')",
+      "cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})"
+     ]
+    },
+    {
+     "id": "e6",
+     "source": "eks-cluster",
+     "target": "worker-instances",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Permitted control-plane-to-worker TCP traffic; code cites exec, logs, and metrics as examples",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), 'Allow EKS control plane to communicate with worker nodes')"
+     ]
+    },
+    {
+     "id": "e7",
+     "source": "pod-identity-role",
+     "target": "cluster-oidc-provider",
+     "type": "trusts",
+     "protocol": "other",
+     "data": "Web-identity assertions restricted to the default/my-service-account subject",
+     "authenticated": true,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: FederatedPrincipal(oidcProvider.openIdConnectProviderArn, { StringEquals: ... }, 'sts:AssumeRoleWithWebIdentity')"
+     ]
+    }
+   ],
+   "trust_boundaries": [
+    {
+     "name": "AWS account",
+     "nodes": [
+      "imported-vpc",
+      "imported-subnet-0",
+      "imported-subnet-1",
+      "eks-cluster-role",
+      "worker-node-role",
+      "cluster-security-group",
+      "worker-security-group",
+      "eks-cluster",
+      "worker-launch-template",
+      "worker-asg",
+      "worker-instances",
+      "cluster-oidc-provider",
+      "pod-identity-role",
+      "app-config-parameter"
+     ],
+     "exposure": "account"
+    },
+    {
+     "name": "Imported VPC and selected subnets",
+     "nodes": [
+      "imported-vpc",
+      "imported-subnet-0",
+      "imported-subnet-1",
+      "cluster-security-group",
+      "worker-security-group",
+      "eks-cluster",
+      "worker-instances"
+     ],
+     "exposure": "vpc"
+    }
+   ],
+   "entry_points": [
+    "eks-cluster"
+   ],
+   "existing_controls": [
+    {
+     "control": "Private-only EKS API endpoint",
+     "nodes": [
+      "eks-cluster"
+     ],
+     "evidence": [
+      "cdk.ts: endpointAccess: eks.EndpointAccess.PRIVATE"
+     ]
+    },
+    {
+     "control": "Security-group ingress limits the cluster's TCP 443 access to the worker security group",
+     "nodes": [
+      "eks-cluster",
+      "cluster-security-group"
+     ],
+     "evidence": [
+      "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)"
+     ]
+    },
+    {
+     "control": "Worker security group accepts inbound TCP traffic from the cluster security group",
+     "nodes": [
+      "worker-instances",
+      "worker-security-group"
+     ],
+     "evidence": [
+      "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)"
+     ]
+    },
+    {
+     "control": "IAM service-principal trust and managed policies for the cluster and worker roles",
+     "nodes": [
+      "eks-cluster-role",
+      "worker-node-role"
+     ],
+     "evidence": [
+      "cdk.ts: EksClusterRole and EksWorkerNodeRole assumedBy and managedPolicies declarations"
+     ]
+    },
+    {
+     "control": "Pod role's federated trust restricts the OIDC subject to one named Kubernetes service account",
+     "nodes": [
+      "pod-identity-role",
+      "cluster-oidc-provider"
+     ],
+     "evidence": [
+      "cdk.ts: StringEquals condition on `${oidcProvider.openIdConnectProviderIssuer}:sub`"
+     ]
+    }
+   ],
+   "assumptions": [
+    "The two placeholder subnet IDs in cdk.json represent existing subnets. Their route tables, actual Outpost placement, and reachability are not established by this code.",
+    "The code explicitly notes that eks.Cluster does not itself establish an Outposts local control plane. The graph does not assume one is successfully provisioned on the Outpost.",
+    "The worker-instance node represents EC2 instances created by the declared Auto Scaling group; it is not an additional CDK resource.",
+    "No Kubernetes service account or workload using MyPodIdentityRole is created, so no service-account-to-role assumption or application-to-parameter read is depicted.",
+    "For edges marked encrypted_in_transit false outside the explicit HTTPS connection, false means encryption is not established by the supplied code, not that plaintext traffic was observed.",
+    "The cluster is listed as an entry point for systems able to reach its private endpoint, not as an internet-facing endpoint. No other external client is defined."
+   ]
+  },
+  "tar": {
+   "definition": "DRAFT: TAR = on-task agent calls / agent calls; compliance, discipline and leakage flags make a call off-task",
+   "n_calls": 8,
+   "on_task": 8,
+   "tar": 1.0,
+   "flags": {}
+  },
+  "graph": {
+   "version": "a41e846f6f92",
+   "parent_version": null,
+   "nodes": [
+    {
+     "id": "imported-vpc",
+     "name": "ImportedVpc",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Existing VPC imported by ID; its other settings are not defined in this stack."
+     ],
+     "evidence": [
+      "cdk.ts: ec2.Vpc.fromLookup(this, 'ImportedVpc', { vpcId })"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-SG-01",
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-GEN-01",
+      "CWE-284",
+      "CWE-668",
+      "T1133",
+      "T1021",
+      "T1190",
+      "CWE-778"
+     ]
+    },
+    {
+     "id": "imported-subnet-0",
+     "name": "ImportedSubnet0",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Existing subnet selected for EKS resources and worker instances."
+     ],
+     "evidence": [
+      "cdk.json: first eksOutposts.outpostSubnetIds entry",
+      "cdk.ts: ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...)"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-SG-01",
+      "AWS-VPC-02",
+      "AWS-EC2-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-284",
+      "T1133"
+     ]
+    },
+    {
+     "id": "imported-subnet-1",
+     "name": "ImportedSubnet1",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Existing subnet selected for EKS resources and worker instances."
+     ],
+     "evidence": [
+      "cdk.json: second eksOutposts.outpostSubnetIds entry",
+      "cdk.ts: ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...)"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-SG-01",
+      "AWS-VPC-02",
+      "AWS-EC2-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-284",
+      "T1133"
+     ]
+    },
+    {
+     "id": "eks-service",
+     "name": "eks.amazonaws.com",
+     "type": "external",
+     "aws_service": "Amazon EKS",
+     "handles_data": [
+      "EKS cluster management operations"
+     ],
+     "security_config": [],
+     "evidence": [
+      "cdk.ts: assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-EKS-01",
+      "CWE-250",
+      "CWE-284",
+      "T1610",
+      "T1611",
+      "T1525"
+     ]
+    },
+    {
+     "id": "eks-cluster-role",
+     "name": "EksClusterRole",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "EKS cluster permissions"
+     ],
+     "security_config": [
+      "Trusts eks.amazonaws.com.",
+      "Attaches AmazonEKSClusterPolicy and AmazonEKSVPCResourceController."
+     ],
+     "evidence": [
+      "cdk.ts: new iam.Role(this, 'EksClusterRole', { assumedBy: new iam.ServicePrincipal('eks.amazonaws.com'), managedPolicies: [...] })"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-IAM-02",
+      "AWS-IAM-01",
+      "AWS-EKS-01",
+      "AWS-LAMBDA-02",
+      "CWE-441",
+      "CWE-287",
+      "T1078.004",
+      "T1550",
+      "CWE-269",
+      "CWE-250"
+     ]
+    },
+    {
+     "id": "worker-node-role",
+     "name": "EksWorkerNodeRole",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "Worker-instance AWS permissions"
+     ],
+     "security_config": [
+      "Trusts ec2.amazonaws.com.",
+      "Attaches AmazonEKSWorkerNodePolicy, AmazonEC2ContainerRegistryReadOnly, AmazonEKS_CNI_Policy, and AmazonSSMManagedInstanceCore.",
+      "Additional Outposts GetOutpostInstanceTypes, ListOutposts, and ListSites actions have Outpost and site ARN resource entries."
+     ],
+     "evidence": [
+      "cdk.ts: new iam.Role(this, 'EksWorkerNodeRole', ...)",
+      "cdk.ts: workerNodeRole.addToPolicy(new iam.PolicyStatement({ actions: [...], resources: [outpostArn, `arn:aws:outposts:${props.awsRegion}:${props.awsAccount}:site/*`] }))"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-IAM-02",
+      "AWS-IAM-01",
+      "AWS-EKS-01",
+      "AWS-LAMBDA-02",
+      "CWE-441",
+      "CWE-287",
+      "T1078.004",
+      "T1550",
+      "CWE-269",
+      "CWE-250"
+     ]
+    },
+    {
+     "id": "cluster-security-group",
+     "name": "EksClusterSecurityGroup",
+     "type": "network",
+     "aws_service": "Amazon EC2",
+     "handles_data": [],
+     "security_config": [
+      "Allows all outbound traffic.",
+      "Allows inbound TCP 443 from EksWorkerNodeSecurityGroup."
+     ],
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'EksClusterSecurityGroup', { allowAllOutbound: true })",
+      "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-SG-01",
+      "AWS-EKS-01",
+      "AWS-SG-02",
+      "AWS-EC2-01",
+      "CWE-284",
+      "CWE-668",
+      "T1133",
+      "T1021",
+      "T1190",
+      "CWE-250"
+     ]
+    },
+    {
+     "id": "worker-security-group",
+     "name": "EksWorkerNodeSecurityGroup",
+     "type": "network",
+     "aws_service": "Amazon EC2",
+     "handles_data": [],
+     "security_config": [
+      "Allows all outbound traffic.",
+      "Allows inbound traffic on all TCP ports from EksClusterSecurityGroup.",
+      "No SSH ingress rule is configured in this stack."
+     ],
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'EksWorkerNodeSecurityGroup', { allowAllOutbound: true })",
+      "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-SG-01",
+      "AWS-SG-02",
+      "AWS-EKS-01",
+      "AWS-EC2-01",
+      "CWE-284",
+      "CWE-668",
+      "T1133",
+      "T1021",
+      "T1190",
+      "T1041"
+     ]
+    },
+    {
+     "id": "eks-cluster",
+     "name": "EksOutpostsCluster",
+     "type": "api",
+     "aws_service": "Amazon EKS",
+     "handles_data": [
+      "Kubernetes cluster configuration",
+      "Kubernetes API requests",
+      "Worker-node registration"
+     ],
+     "security_config": [
+      "Kubernetes version is taken from eksClusterVersion, set to 1.29 in cdk.json.",
+      "endpointAccess is explicitly PRIVATE.",
+      "Uses EksClusterRole and EksClusterSecurityGroup.",
+      "Selects the two imported subnets."
+     ],
+     "evidence": [
+      "cdk.ts: new eks.Cluster(this, 'EksOutpostsCluster', { clusterName: eksClusterName, vpcSubnets: [{ subnets: selectedSubnets }], role: eksClusterRole, securityGroup: clusterSecurityGroup, endpointAccess: eks.EndpointAccess.PRIVATE })",
+      "cdk.json: eksClusterVersion: '1.29'"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-EKS-01",
+      "AWS-IAM-02",
+      "AWS-SG-01",
+      "AWS-GEN-01",
+      "CWE-250",
+      "CWE-284",
+      "T1610",
+      "T1611",
+      "T1525",
+      "CWE-441"
+     ]
+    },
+    {
+     "id": "worker-launch-template",
+     "name": "WorkerNodeLaunchTemplate",
+     "type": "compute",
+     "aws_service": "Amazon EC2",
+     "handles_data": [
+      "Worker-instance bootstrap configuration",
+      "Cluster connection configuration"
+     ],
+     "security_config": [
+      "Uses EksWorkerNodeRole and EksWorkerNodeSecurityGroup.",
+      "References the configured SSH key-pair name.",
+      "Uses an EKS-optimized AMI; the context selects the default Amazon Linux 2 family unless BOTTLEROCKET is specified."
+     ],
+     "evidence": [
+      "cdk.ts: new ec2.LaunchTemplate(this, 'WorkerNodeLaunchTemplate', { machineImage: eksOptimizedAmi.getImage(this), role: workerNodeRole, keyName: workerNodeSshKeyName, securityGroup: workerNodeSecurityGroup, userData: ec2.UserData.forLinux() })"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-EC2-01",
+      "AWS-EKS-01",
+      "AWS-IAM-01",
+      "AWS-LAMBDA-02",
+      "CWE-918",
+      "CWE-798",
+      "T1552.005",
+      "T1078.004",
+      "CWE-250",
+      "CWE-284"
+     ]
+    },
+    {
+     "id": "worker-asg",
+     "name": "EksWorkerAsg",
+     "type": "compute",
+     "aws_service": "Amazon EC2 Auto Scaling",
+     "handles_data": [
+      "Worker-instance lifecycle configuration"
+     ],
+     "security_config": [
+      "Launches instances from WorkerNodeLaunchTemplate in the selected subnets.",
+      "Desired, minimum, and maximum capacities are 4, 2, and 6 in cdk.json.",
+      "Uses an EC2 health check with a five-minute grace period."
+     ],
+     "evidence": [
+      "cdk.ts: new autoscaling.AutoScalingGroup(this, 'EksWorkerAsg', { vpcSubnets: { subnets: selectedSubnets }, launchTemplate: workerNodeLaunchTemplate, ... })",
+      "cdk.json: desiredNodeCount: 4, minNodeCount: 2, maxNodeCount: 6"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-EC2-01",
+      "AWS-EKS-01",
+      "AWS-GEN-01",
+      "AWS-VPC-01",
+      "CWE-918",
+      "CWE-798",
+      "T1552.005",
+      "T1078.004",
+      "CWE-250",
+      "CWE-284"
+     ]
+    },
+    {
+     "id": "worker-instances",
+     "name": "EKS worker nodes",
+     "type": "compute",
+     "aws_service": "Amazon EC2",
+     "handles_data": [
+      "Kubernetes workloads and their data",
+      "Node bootstrap configuration",
+      "Instance-role credentials"
+     ],
+     "security_config": [
+      "Instances are launched by EksWorkerAsg using WorkerNodeLaunchTemplate.",
+      "The launch template assigns EksWorkerNodeRole and EksWorkerNodeSecurityGroup."
+     ],
+     "evidence": [
+      "cdk.ts: 'Create AutoScaling Group for worker nodes'",
+      "cdk.ts: workerAsg uses workerNodeLaunchTemplate",
+      "cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-EC2-01",
+      "AWS-EKS-01",
+      "AGENT-DEPUTY-01",
+      "AWS-IAM-01",
+      "CWE-918",
+      "CWE-798",
+      "T1552.005",
+      "T1078.004",
+      "CWE-250",
+      "CWE-284"
+     ]
+    },
+    {
+     "id": "cluster-oidc-provider",
+     "name": "cluster.openIdConnectProvider",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "EKS OIDC identity assertions"
+     ],
+     "security_config": [
+      "Its provider ARN and issuer are used in the web-identity trust policy for MyPodIdentityRole."
+     ],
+     "evidence": [
+      "cdk.ts: const oidcProvider = cluster.openIdConnectProvider",
+      "cdk.ts: oidcProvider.openIdConnectProviderArn"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-IAM-01",
+      "AWS-IAM-02",
+      "AWS-EKS-01",
+      "AWS-IAM-03",
+      "CWE-269",
+      "CWE-250",
+      "T1078.004",
+      "T1098",
+      "CWE-441",
+      "CWE-287"
+     ]
+    },
+    {
+     "id": "pod-identity-role",
+     "name": "MyPodIdentityRole",
+     "type": "identity",
+     "aws_service": "AWS IAM",
+     "handles_data": [
+      "Pod web-identity credentials"
+     ],
+     "security_config": [
+      "Allows sts:AssumeRoleWithWebIdentity through the cluster OIDC provider only when the subject is system:serviceaccount:default:my-service-account.",
+      "No permissions policy is attached in the supplied code; the example S3 grant is commented out."
+     ],
+     "evidence": [
+      "cdk.ts: new iam.Role(this, 'MyPodIdentityRole', { assumedBy: new iam.FederatedPrincipal(..., { StringEquals: ... 'system:serviceaccount:default:my-service-account' }, 'sts:AssumeRoleWithWebIdentity') })"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-IAM-02",
+      "AWS-IAM-01",
+      "AGENT-DEPUTY-01",
+      "AWS-EKS-01",
+      "CWE-441",
+      "CWE-287",
+      "T1078.004",
+      "T1550",
+      "CWE-269",
+      "CWE-250"
+     ]
+    },
+    {
+     "id": "app-config-parameter",
+     "name": "AppConfigParameter",
+     "type": "storage",
+     "aws_service": "AWS Systems Manager Parameter Store",
+     "handles_data": [
+      "Sample application configuration value"
+     ],
+     "security_config": [
+      "Created as a STANDARD-tier StringParameter, not a SecureString.",
+      "No parameter-specific access grant is configured."
+     ],
+     "evidence": [
+      "cdk.ts: new ssm.StringParameter(this, 'AppConfigParameter', { parameterName: ssmParameterName, stringValue: ssmParameterValue, tier: ssm.ParameterTier.STANDARD })",
+      "cdk.json: ssmParameterName and ssmParameterValue"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-SECRETS-01",
+      "AGENT-LEAK-01",
+      "CWE-798",
+      "CWE-522",
+      "T1552.001",
+      "T1555.006",
+      "CWE-200"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "id": "e1",
+     "source": "eks-service",
+     "target": "eks-cluster-role",
+     "type": "assumes_role",
+     "protocol": "SDK",
+     "data": "Permissions granted by AmazonEKSClusterPolicy and AmazonEKSVPCResourceController",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: EksClusterRole assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')"
+     ]
+    },
+    {
+     "id": "e2",
+     "source": "worker-asg",
+     "target": "worker-launch-template",
+     "type": "invokes",
+     "protocol": "SDK",
+     "data": "Launch configuration for worker instances",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: new autoscaling.AutoScalingGroup(... { launchTemplate: workerNodeLaunchTemplate })"
+     ]
+    },
+    {
+     "id": "e3",
+     "source": "worker-asg",
+     "target": "worker-instances",
+     "type": "invokes",
+     "protocol": "SDK",
+     "data": "Creates and manages worker instances at the configured capacity",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: new autoscaling.AutoScalingGroup(this, 'EksWorkerAsg', { minCapacity, maxCapacity, desiredCapacity, ... })"
+     ]
+    },
+    {
+     "id": "e4",
+     "source": "worker-instances",
+     "target": "worker-node-role",
+     "type": "assumes_role",
+     "protocol": "other",
+     "data": "Instance-role credentials and attached worker-node permissions",
+     "authenticated": true,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: WorkerNodeLaunchTemplate assigns role: workerNodeRole",
+      "cdk.ts: EksWorkerNodeRole trusts ec2.amazonaws.com"
+     ]
+    },
+    {
+     "id": "e5",
+     "source": "worker-instances",
+     "target": "eks-cluster",
+     "type": "data_flow",
+     "protocol": "HTTPS",
+     "data": "Kubernetes API and node-registration traffic",
+     "authenticated": true,
+     "encrypted_in_transit": true,
+     "evidence": [
+      "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), 'Allow worker nodes to connect to EKS control plane HTTPS')",
+      "cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})"
+     ]
+    },
+    {
+     "id": "e6",
+     "source": "eks-cluster",
+     "target": "worker-instances",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Permitted control-plane-to-worker TCP traffic; code cites exec, logs, and metrics as examples",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), 'Allow EKS control plane to communicate with worker nodes')"
+     ]
+    },
+    {
+     "id": "e7",
+     "source": "pod-identity-role",
+     "target": "cluster-oidc-provider",
+     "type": "trusts",
+     "protocol": "other",
+     "data": "Web-identity assertions restricted to the default/my-service-account subject",
+     "authenticated": true,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: FederatedPrincipal(oidcProvider.openIdConnectProviderArn, { StringEquals: ... }, 'sts:AssumeRoleWithWebIdentity')"
+     ]
+    }
+   ],
+   "trust_boundaries": [
+    {
+     "name": "AWS account",
+     "nodes": [
+      "imported-vpc",
+      "imported-subnet-0",
+      "imported-subnet-1",
+      "eks-cluster-role",
+      "worker-node-role",
+      "cluster-security-group",
+      "worker-security-group",
+      "eks-cluster",
+      "worker-launch-template",
+      "worker-asg",
+      "worker-instances",
+      "cluster-oidc-provider",
+      "pod-identity-role",
+      "app-config-parameter"
+     ],
+     "exposure": "account"
+    },
+    {
+     "name": "Imported VPC and selected subnets",
+     "nodes": [
+      "imported-vpc",
+      "imported-subnet-0",
+      "imported-subnet-1",
+      "cluster-security-group",
+      "worker-security-group",
+      "eks-cluster",
+      "worker-instances"
+     ],
+     "exposure": "vpc"
+    }
+   ],
+   "entry_points": [
+    "eks-cluster"
+   ],
+   "existing_controls": [
+    {
+     "control": "Private-only EKS API endpoint",
+     "nodes": [
+      "eks-cluster"
+     ],
+     "evidence": [
+      "cdk.ts: endpointAccess: eks.EndpointAccess.PRIVATE"
+     ]
+    },
+    {
+     "control": "Security-group ingress limits the cluster's TCP 443 access to the worker security group",
+     "nodes": [
+      "eks-cluster",
+      "cluster-security-group"
+     ],
+     "evidence": [
+      "cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)"
+     ]
+    },
+    {
+     "control": "Worker security group accepts inbound TCP traffic from the cluster security group",
+     "nodes": [
+      "worker-instances",
+      "worker-security-group"
+     ],
+     "evidence": [
+      "cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)"
+     ]
+    },
+    {
+     "control": "IAM service-principal trust and managed policies for the cluster and worker roles",
+     "nodes": [
+      "eks-cluster-role",
+      "worker-node-role"
+     ],
+     "evidence": [
+      "cdk.ts: EksClusterRole and EksWorkerNodeRole assumedBy and managedPolicies declarations"
+     ]
+    },
+    {
+     "control": "Pod role's federated trust restricts the OIDC subject to one named Kubernetes service account",
+     "nodes": [
+      "pod-identity-role",
+      "cluster-oidc-provider"
+     ],
+     "evidence": [
+      "cdk.ts: StringEquals condition on `${oidcProvider.openIdConnectProviderIssuer}:sub`"
+     ]
+    }
+   ],
+   "assumptions": [
+    "The two placeholder subnet IDs in cdk.json represent existing subnets. Their route tables, actual Outpost placement, and reachability are not established by this code.",
+    "The code explicitly notes that eks.Cluster does not itself establish an Outposts local control plane. The graph does not assume one is successfully provisioned on the Outpost.",
+    "The worker-instance node represents EC2 instances created by the declared Auto Scaling group; it is not an additional CDK resource.",
+    "No Kubernetes service account or workload using MyPodIdentityRole is created, so no service-account-to-role assumption or application-to-parameter read is depicted.",
+    "For edges marked encrypted_in_transit false outside the explicit HTTPS connection, false means encryption is not established by the supplied code, not that plaintext traffic was observed.",
+    "The cluster is listed as an entry point for systems able to reach its private endpoint, not as an internet-facing endpoint. No other external client is defined."
+   ],
+   "issues": [
+    "node app-config-parameter has no edge"
+   ]
+  },
+  "knowledge": {
+   "retriever": {
+    "version": "retriever-v1",
+    "max_direct_per_node": 4,
+    "max_refs_per_node": 6,
+    "min_score": 2,
+    "max_render_chars": 9000
+   },
+   "catalog_versions": {
+    "cwe": {
+     "version": "Research Concepts view 1000 CSV (undated file; MITRE does not version the CSV in-band)",
+     "fetched": "2026-11-26",
+     "sha256_12": "b3b8fc1bb6e2",
+     "count": 956
+    },
+    "capec": {
+     "version": "Mechanisms of Attack view 1000 CSV",
+     "fetched": "2026-11-26",
+     "sha256_12": "90cd6d16bf51",
+     "count": 559
+    },
+    "attack": {
+     "version": "Enterprise v20.1",
+     "fetched": "2026-11-26",
+     "sha256_12": "539a843a7b53",
+     "count": 706
+    },
+    "aws": {
+     "version": "aws-misconfig-v1-draft (curated)",
+     "fetched": "2026-11-26",
+     "sha256_12": null,
+     "count": null
+    },
+    "agent": {
+     "version": "agent-attacks-v1-draft (curated)",
+     "fetched": "2026-11-26",
+     "sha256_12": null,
+     "count": null
+    }
+   },
+   "nodes_with_knowledge": 15,
+   "entries_attached": 143
+  },
+  "verification": {
+   "dedup": {
+    "config": {
+     "version": "dedup-v1",
+     "method": "judge",
+     "prefilter_min_similarity": 0.3,
+     "lexical_threshold": 0.8,
+     "partial_counts_as_match": false,
+     "judge_model": "Kimi-K2.6",
+     "judge_provider": "azure-openai",
+     "judge_version": "judge-v1-draft-kimi-k2.6",
+     "judge_max_tokens": 8000,
+     "max_pairs": 60
+    },
+    "pairs_checked": 1,
+    "merged": 0,
+    "judge_requests": 1,
+    "judge_errors": 0
+   },
+   "risk": {
+    "scorer": "risk-v1 (deterministic: impact x likelihood, asset value lift)",
+    "levels": {
+     "critical": 0,
+     "high": 2,
+     "medium": 2,
+     "low": 1
+    }
+   },
+   "adequacy": {
+    "first_pass": {
+     "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+     "n_threats": 5,
+     "n_judged": 5,
+     "counts": {
+      "adequate": 3,
+      "partial": 2
+     },
+     "tra": 0.6,
+     "tra_half": 0.8,
+     "errors": 0
+    },
+    "after_retry": {
+     "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+     "n_threats": 5,
+     "n_judged": 5,
+     "counts": {
+      "adequate": 3,
+      "partial": 2
+     },
+     "tra": 0.6,
+     "tra_half": 0.8,
+     "errors": 0
+    },
+    "retried": 2
+   }
+  },
+  "update": null,
+  "rounds_run": 0,
+  "notes": [
+   "graph: node app-config-parameter has no edge",
+   "knowledge: 143 entries on 15/15 nodes",
+   "attack-path analyst: 2 candidate paths from the graph",
+   "deduplicator: 1 pairs checked, 0 merged (judge)",
+   "risk scorer: critical=0, high=2, medium=2, low=1",
+   "adequacy (draft rubric): {'adequate': 3, 'partial': 2}, 2 retried"
+  ],
+  "candidates": [
+   {
+    "id": "C001",
+    "threat": {
+     "threatName": "Workload obtains worker-node credentials and impersonates a Kubernetes node",
+     "affectedComponents": [
+      "WorkerNodeLaunchTemplate",
+      "EKS worker nodes",
+      "EksWorkerNodeRole",
+      "EksOutpostsCluster"
+     ],
+     "frameworks": {
+      "stride": [
+       "spoofing",
+       "elevation of privilege"
+      ],
+      "owaspTop10": [
+       "A01:2021-Broken Access Control"
+      ],
+      "mitreATT&CK": [
+       "T1552.005 - Cloud Instance Metadata API",
+       "T1078.004 - Cloud Accounts"
+      ]
+     },
+     "cwe": "CWE-269",
+     "vulnerabilityDetails": {
+      "howItWorks": "The launch template assigns the worker IAM role but does not require IMDSv2 or otherwise restrict workload access to instance metadata. If metadata is reachable from a pod, that pod can obtain node-role credentials and act with worker-node AWS permissions. The same role is used when the Auto Scaling group is connected to the cluster for node registration.",
+      "exploitationScenario": "An attacker who controls a pod on a worker instance queries instance metadata, obtains the node-role credentials, and uses them to make AWS requests as the worker node or attempt to authenticate to the cluster as a node. Account-level IMDS settings or workload isolation outside this stack could prevent the initial credential access."
+     },
+     "impact": {
+      "confidentiality": "High",
+      "integrity": "High",
+      "availability": "Medium"
+     },
+     "likelihood": "Medium",
+     "evidence": [
+      "cdk.ts: WorkerNodeLaunchTemplate assigns role: workerNodeRole and does not set instance metadata options requiring IMDSv2.",
+      "cdk.ts: EksWorkerNodeRole attaches AmazonEKSWorkerNodePolicy, AmazonEKS_CNI_Policy, and AmazonSSMManagedInstanceCore.",
+      "cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {}) connects the instances and their role to cluster node registration."
+     ],
+     "knowledgeRefs": [
+      "AWS-EC2-01",
+      "AWS-EKS-01"
+     ],
+     "threatID": "C001",
+     "riskScore": 6,
+     "riskLevel": "high",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C001-A",
+       "description": "Require IMDSv2 and prevent ordinary pods from reaching worker-node instance metadata.",
+       "implementationDetails": "Set WorkerNodeLaunchTemplate metadata options to HttpTokens=required, HttpPutResponseHopLimit=1, and HttpEndpoint=enabled. For example, set LaunchTemplateData.MetadataOptions on its underlying ec2.CfnLaunchTemplate. Roll EksWorkerAsg instances so every worker uses the new launch-template version.",
+       "awsServiceContext": [
+        "Amazon EC2",
+        "Amazon EC2 Auto Scaling",
+        "Amazon EKS"
+       ],
+       "addresses": "precondition",
+       "effort": "medium"
+      },
+      {
+       "recommendationID": "REC-C001-B",
+       "description": "Prevent untrusted workloads from bypassing the metadata hop limit through host networking or node-level access.",
+       "implementationDetails": "Enforce Kubernetes admission rules on EksOutpostsCluster that reject untrusted pods requesting hostNetwork, privileged containers, or hostPath mounts. Limit exemptions to protected system workloads, and restrict RBAC permissions to modify those exemptions.",
+       "awsServiceContext": [
+        "Amazon EKS",
+        "Amazon EC2"
+       ],
+       "addresses": "precondition",
+       "effort": "medium"
+      }
+     ],
+     "residualRisk": "A compromised worker host or an authorized privileged system pod can still obtain that worker's instance-role credentials.",
+     "awsSpecificConsiderations": "IMDSv2 alone does not isolate pods from the node role: a host-networked pod can reach IMDS despite a response hop limit of one. Launch-template changes affect new instances, so existing EksWorkerAsg workers must be replaced.",
+     "_adequacy": {
+      "verdict": "adequate",
+      "reason": "Requiring IMDSv2 with a hop limit of 1 blocks ordinary pods from obtaining node-role credentials, while the admission rules prevent untrusted pods from using host networking or specified node-level access to bypass that limit. Rolling the Auto Scaling group applies the settings to every worker.",
+      "missing": null,
+      "concrete": true
+     }
+    },
+    "agent": "analyst[spoofing,elevation of privilege]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C001",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "The launch template assigns the worker role without configuring metadata-access restrictions; IAM role trust does not prevent a pod that can reach instance metadata from using the instance credentials.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high"
+    }
+   },
+   {
+    "id": "C002",
+    "threat": {
+     "threatName": "Kubernetes API changes lack exported audit records",
+     "affectedComponents": [
+      "EksOutpostsCluster"
+     ],
+     "frameworks": {
+      "stride": [
+       "repudiation"
+      ],
+      "owaspTop10": [
+       "A09:2021-Security Logging and Monitoring Failures"
+      ],
+      "mitreATT&CK": []
+     },
+     "cwe": "CWE-778",
+     "vulnerabilityDetails": {
+      "howItWorks": "The cluster definition does not enable EKS control-plane audit logging. An authenticated Kubernetes API user can change cluster resources without those API requests being exported as EKS audit logs for attribution.",
+      "exploitationScenario": "An attacker who obtains Kubernetes permissions modifies a workload or configuration and later disputes the change. The stack provides no exported Kubernetes audit record identifying the request."
+     },
+     "impact": {
+      "confidentiality": "Low",
+      "integrity": "Medium",
+      "availability": "Low"
+     },
+     "likelihood": "Medium",
+     "evidence": [
+      "cdk.ts: new eks.Cluster(this, 'EksOutpostsCluster', { ... endpointAccess: eks.EndpointAccess.PRIVATE }) does not specify clusterLogging or another audit-log export setting.",
+      "The graph identifies EksOutpostsCluster as handling Kubernetes API requests."
+     ],
+     "knowledgeRefs": [
+      "CWE-778"
+     ],
+     "threatID": "C002",
+     "riskScore": 6,
+     "riskLevel": "high",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C002-A",
+       "description": "Export Kubernetes API audit records for EksOutpostsCluster.",
+       "implementationDetails": "Set clusterLogging: [eks.ClusterLoggingTypes.AUDIT] on the eks.Cluster definition. Configure retention and access permissions for its CloudWatch Logs group, /aws/eks/<clusterName>/cluster, so investigators can retrieve the exported records.",
+       "awsServiceContext": [
+        "Amazon EKS",
+        "Amazon CloudWatch Logs"
+       ],
+       "addresses": "detection",
+       "effort": "low"
+      }
+     ],
+     "residualRisk": "Audit logs attribute recorded API requests but do not prevent unauthorized changes; attribution also depends on protecting the identities used to authenticate.",
+     "awsSpecificConsiderations": "EKS control-plane audit-log export is separate from the cluster's private API endpoint setting. The configured CloudWatch Logs retention period must cover the required investigation window.",
+     "_adequacy": {
+      "verdict": "adequate",
+      "reason": "Enabling EKS AUDIT control-plane logging exports Kubernetes API requests for the affected cluster, addressing the missing attribution records. The recommendation names the cluster setting and CloudWatch Logs location, with retention and access controls for retrieval.",
+      "missing": null,
+      "concrete": true
+     }
+    },
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C002",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "The cluster handles Kubernetes API requests, and its definition does not enable EKS audit-log export.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high"
+    }
+   },
+   {
+    "id": "C003",
+    "threat": {
+     "threatName": "Application configuration is stored and deployed in plaintext",
+     "affectedComponents": [
+      "AppConfigParameter"
+     ],
+     "frameworks": {
+      "stride": [
+       "information disclosure"
+      ],
+      "owaspTop10": [
+       "A05:2021-Security Misconfiguration"
+      ],
+      "mitreATT&CK": []
+     },
+     "cwe": "CWE-200",
+     "vulnerabilityDetails": {
+      "howItWorks": "The configuration value is committed in cdk.json and deployed as an SSM StringParameter rather than a SecureString. Someone with access to the IaC or permission to read the parameter can see its value without a parameter-specific decryption control.",
+      "exploitationScenario": "An attacker who gains read access to the infrastructure repository or this SSM parameter retrieves application configuration. The supplied value is explicitly a sample, so the demonstrated disclosure is limited."
+     },
+     "impact": {
+      "confidentiality": "Low",
+      "integrity": "Low",
+      "availability": "Low"
+     },
+     "likelihood": "Medium",
+     "evidence": [
+      "cdk.json: ssmParameterValue is set to \"SampleValue123\".",
+      "cdk.ts: AppConfigParameter is created with stringValue: ssmParameterValue as an ssm.StringParameter; no parameter-specific access grant is configured."
+     ],
+     "knowledgeRefs": [
+      "AWS-SECRETS-01",
+      "AGENT-LEAK-01"
+     ],
+     "threatID": "C003",
+     "riskScore": 2,
+     "riskLevel": "low",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C003-A",
+       "description": "Remove application configuration from cdk.json and the plaintext AppConfigParameter.",
+       "implementationDetails": "Delete ssmParameterValue from cdk.json and remove the ssm.StringParameter construct named AppConfigParameter from cdk.ts. Provision any application configuration that must remain confidential outside the IaC repository in AWS Secrets Manager, encrypted with a customer-managed KMS key. Pass only the secret ARN or name to the stack, not its value.",
+       "awsServiceContext": [
+        "AWS Systems Manager Parameter Store",
+        "AWS Secrets Manager",
+        "AWS Key Management Service",
+        "AWS CloudFormation"
+       ],
+       "addresses": "weakness",
+       "effort": "medium"
+      },
+      {
+       "recommendationID": "REC-C003-B",
+       "description": "Restrict access to the replacement configuration to its consuming workload.",
+       "implementationDetails": "Grant secretsmanager:GetSecretValue on the specific secret and kms:Decrypt on its KMS key only to the workload IAM role, not EksWorkerNodeRole. If MyPodIdentityRole is that role, deploy the default/my-service-account Kubernetes service account and configure the consuming workload to use it before attaching these permissions.",
+       "awsServiceContext": [
+        "AWS Secrets Manager",
+        "AWS Key Management Service",
+        "AWS IAM",
+        "Amazon EKS"
+       ],
+       "addresses": "weakness",
+       "effort": "medium"
+      }
+     ],
+     "residualRisk": "Authorized workloads and administrators can still retrieve the configuration; access to a compromised workload can expose it.",
+     "awsSpecificConsiderations": "CloudFormation-backed CDK ssm.StringParameter does not provide a direct conversion to SecureString. Removing AppConfigParameter also removes the plaintext sample, rather than leaving a readable parameter in the affected component.",
+     "_adequacy": {
+      "verdict": "partial",
+      "reason": "The recommendations replace the plaintext parameter with an encrypted secret and restrict access to the consuming workload. Deleting the value from cdk.json does not remove it from repository history, so someone with repository access could still retrieve the previously committed configuration.",
+      "missing": "Remove the committed value from accessible repository history and rotate any non-sample configuration values that were exposed.",
+      "concrete": true
+     }
+    },
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C003",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "The value is present in cdk.json and deployed as an SSM StringParameter, although the supplied sample value limits the demonstrated impact.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high"
+    }
+   },
+   {
+    "id": "C004",
+    "threat": {
+     "threatName": "Unhealthy Kubernetes workers can remain in the Auto Scaling group",
+     "affectedComponents": [
+      "EksWorkerAsg",
+      "EKS worker nodes",
+      "EksOutpostsCluster"
+     ],
+     "frameworks": {
+      "stride": [
+       "denial of service"
+      ],
+      "owaspTop10": [
+       "A04:2021-Insecure Design"
+      ],
+      "mitreATT&CK": [
+       "T1499 - Endpoint Denial of Service"
+      ]
+     },
+     "cwe": "CWE-754",
+     "vulnerabilityDetails": {
+      "howItWorks": "The Auto Scaling group uses EC2 health checks, which do not establish that kubelet or the node's Kubernetes workloads are healthy. A worker that remains EC2-healthy but stops serving the cluster need not be replaced, leaving less usable capacity than the configured instance count suggests.",
+      "exploitationScenario": "An attacker with the ability to disrupt kubelet or exhaust resources on a worker causes it to become unusable to Kubernetes while the EC2 instance stays healthy. Repeating this across workers reduces available workload capacity without triggering the configured health-check replacement."
+     },
+     "impact": {
+      "confidentiality": "Low",
+      "integrity": "Low",
+      "availability": "High"
+     },
+     "likelihood": "Low",
+     "evidence": [
+      "cdk.ts: EksWorkerAsg sets healthCheck: autoscaling.HealthCheck.ec2({ grace: cdk.Duration.minutes(5) }).",
+      "cdk.json: desiredNodeCount is 4, minNodeCount is 2, and maxNodeCount is 6."
+     ],
+     "knowledgeRefs": [],
+     "threatID": "C004",
+     "riskScore": 3,
+     "riskLevel": "medium",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C004-A",
+       "description": "Replace EksWorkerAsg instances that remain unusable at the Kubernetes level, including workers that still report Ready.",
+       "implementationDetails": "Deploy a scheduled controller with network access to the private EksOutpostsCluster API and RBAC to list Nodes and inspect a node-local health-check DaemonSet. Flag a node after 10 continuous minutes of NotReady, or 15 continuous minutes of MemoryPressure, DiskPressure, or PIDPressure, or 15 minutes of failure of its node-local health-check pod while that DaemonSet is healthy on other nodes. For each flagged node, map spec.providerID to the EC2 instance ID, verify that the instance currently belongs to EksWorkerAsg, and attempt a Kubernetes drain where feasible. Recheck the condition and ASG membership before calling autoscaling:SetInstanceHealth with HealthStatus=Unhealthy on that instance. Scope the controller's IAM permission to EksWorkerAsg, rate-limit replacements, and never classify nodes as unhealthy solely because the cluster API or a cluster-wide workload check is unavailable.",
+       "awsServiceContext": [
+        "Amazon EKS",
+        "Amazon EC2",
+        "Amazon EC2 Auto Scaling",
+        "AWS IAM"
+       ],
+       "addresses": "weakness",
+       "effort": "high"
+      }
+     ],
+     "residualRisk": "Detection and replacement take time; a cluster-wide failure or insufficient replacement capacity can still reduce availability.",
+     "awsSpecificConsiderations": "EksWorkerAsg's configured EC2 health check cannot detect Kubernetes resource pressure or failed node-local workloads on an EC2-healthy instance. SetInstanceHealth triggers Auto Scaling replacement only after the controller verifies the instance and its Kubernetes-level failure.",
+     "_adequacy": {
+      "verdict": "partial",
+      "reason": "The controller would replace workers that become NotReady, report pressure, or fail a node-local check. But an EC2-healthy worker could remain Ready while its workloads are unusable and the unspecified health-check pod continues to pass.",
+      "missing": "Define node-local checks that detect the described workload and resource failures even when the node remains Ready, and use those failures to trigger replacement.",
+      "concrete": true
+     }
+    },
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C004",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "The configured EC2 health check does not establish kubelet or Kubernetes workload health, so an EC2-healthy but unusable worker may remain in the group.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high"
+    }
+   },
+   {
+    "id": "C005",
+    "threat": {
+     "threatName": "Outposts cluster management depends on a non-local control plane",
+     "affectedComponents": [
+      "EksOutpostsCluster",
+      "ImportedSubnet0",
+      "ImportedSubnet1",
+      "EKS worker nodes"
+     ],
+     "frameworks": {
+      "stride": [
+       "denial of service"
+      ],
+      "owaspTop10": [
+       "A04:2021-Insecure Design"
+      ],
+      "mitreATT&CK": [
+       "T1498 - Network Denial of Service"
+      ]
+     },
+     "cwe": "CWE-693",
+     "vulnerabilityDetails": {
+      "howItWorks": "Selecting Outpost subnets for eks.Cluster does not provision an Outposts local control plane. Cluster management therefore remains dependent on connectivity to the regional EKS control plane, contrary to the local-cluster intent stated in the code.",
+      "exploitationScenario": "An attacker able to disrupt the Outpost-to-Region network path makes the Kubernetes API unavailable from the Outpost. Existing workloads may continue running, but cluster management and operations requiring the control plane are interrupted."
+     },
+     "impact": {
+      "confidentiality": "Low",
+      "integrity": "Low",
+      "availability": "High"
+     },
+     "likelihood": "Low",
+     "evidence": [
+      "cdk.ts: the cluster is created with new eks.Cluster and vpcSubnets selecting the imported Outpost subnets; no Outposts local-control-plane configuration is supplied.",
+      "cdk.ts: the accompanying comment states that the eks.Cluster construct does not itself establish an Outposts local control plane."
+     ],
+     "knowledgeRefs": [],
+     "threatID": "C005",
+     "riskScore": 3,
+     "riskLevel": "medium",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C005-A",
+       "description": "Provision EksOutpostsCluster with an Outposts local control plane rather than relying on subnet selection alone.",
+       "implementationDetails": "Set OutpostConfig on the cluster's AWS::EKS::Cluster resource, using the ARN of the Outpost hosting ImportedSubnet0 and ImportedSubnet1 and a controlPlaneInstanceType supported by that Outpost. In CDK, set outpostConfig on the underlying eks.CfnCluster, or use eks.CfnCluster if the eks.Cluster construct cannot represent the required local-cluster configuration. Verify both imported subnet IDs belong to the intended Outpost, reserve capacity for the local control-plane instances, and plan cluster replacement or migration if the existing cluster cannot be converted in place.",
+       "awsServiceContext": [
+        "Amazon EKS",
+        "AWS Outposts",
+        "AWS CloudFormation",
+        "Amazon VPC"
+       ],
+       "addresses": "precondition",
+       "effort": "high"
+      }
+     ],
+     "residualRisk": "A local control plane reduces Kubernetes API dependence on the Outpost-to-Region link, but regional AWS services and some cluster operations can still require that connectivity.",
+     "awsSpecificConsiderations": "Choosing Outpost subnets for an ordinary EKS cluster does not create a local control plane. Outposts local-cluster support, compatible instance types, subnet placement, and available Outpost capacity must be validated before deployment.",
+     "_adequacy": {
+      "verdict": "adequate",
+      "reason": "Configuring an EKS Outposts local control plane removes the described dependency on the Outpost-to-Region path for Kubernetes API availability. The recommendation names the CloudFormation setting, required Outpost and instance configuration, and migration considerations.",
+      "missing": null,
+      "concrete": true
+     }
+    },
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C005",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "The code selects Outpost subnets but explicitly notes that this construct does not establish an Outposts local control plane, leaving the stated regional-connectivity dependency plausible.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "medium"
+    }
+   },
+   {
+    "id": "C006",
+    "threat": {
+     "threatName": "Kubernetes workload reaches worker-node IAM credentials",
+     "affectedComponents": [
+      "EksOutpostsCluster",
+      "EKS worker nodes",
+      "EksWorkerNodeRole"
+     ],
+     "frameworks": {
+      "stride": [
+       "elevation of privilege",
+       "spoofing",
+       "information disclosure"
+      ],
+      "owaspTop10": [
+       "A01:2021-Broken Access Control",
+       "A05:2021-Security Misconfiguration"
+      ],
+      "mitreATT&CK": [
+       "T1610 - Deploy Container",
+       "T1552.005 - Cloud Instance Metadata API",
+       "T1078.004 - Cloud Accounts"
+      ]
+     },
+     "cwe": "CWE-284",
+     "vulnerabilityDetails": {
+      "howItWorks": "An attacker who already has permission to deploy a workload through the private Kubernetes API schedules a pod on a worker. If that pod can reach instance metadata, it can retrieve the worker's IAM role credentials because the launch template specifies no metadata-access restriction. The attacker can then use the credentials with the worker role's permissions.",
+      "exploitationScenario": "A compromised Kubernetes workload deployer runs a pod that queries its host's instance metadata endpoint and uses the returned worker-role credentials outside the pod."
+     },
+     "impact": {
+      "confidentiality": "Medium",
+      "integrity": "High",
+      "availability": "Medium"
+     },
+     "likelihood": "Medium",
+     "attackPath": [
+      {
+       "step": 1,
+       "node": "eks-cluster",
+       "action": "Use existing Kubernetes workload-deployment permissions to submit a pod.",
+       "weakness": "C001"
+      },
+      {
+       "step": 2,
+       "node": "worker-instances",
+       "action": "Run the pod on a worker and, if metadata is reachable, retrieve its instance-role credentials.",
+       "weakness": "C001"
+      },
+      {
+       "step": 3,
+       "node": "worker-node-role",
+       "action": "Use the stolen credentials with the worker role's permissions.",
+       "weakness": "C001"
+      }
+     ],
+     "chainedThreats": [
+      "C001"
+     ],
+     "evidence": [
+      "e5: Worker instances connect to the cluster for Kubernetes API and node-registration traffic; cluster.connectAutoScalingGroupCapacity(workerAsg, {}) connects the workers to the cluster.",
+      "C001: A pod that can reach instance metadata can obtain worker-node credentials; the launch template does not require IMDSv2 or otherwise restrict workload metadata access.",
+      "e4: WorkerNodeLaunchTemplate assigns EksWorkerNodeRole to instances, and the role trusts ec2.amazonaws.com."
+     ],
+     "threatID": "C006"
+    },
+    "agent": "attack_path_analyst",
+    "round": 0,
+    "status": "merged",
+    "verdict": {
+     "threatID": "C006",
+     "verdict": "merge",
+     "merge_into": "C001",
+     "reason": "This attack path restates C001's pod-to-instance-metadata-to-worker-role credential exposure, with workload-deployment permission as a prerequisite rather than a distinct weakness.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high"
+    }
+   }
+  ],
+  "calls": [
+   {
+    "agent": "architect",
+    "round": 0,
+    "task": "build the typed system graph",
+    "prompt_chars": 20008,
+    "completion": {
+     "text": "{\n  \"nodes\": [\n    {\n      \"id\": \"imported-vpc\",\n      \"name\": \"ImportedVpc\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Existing VPC imported by ID; its other settings are not defined in this stack.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: ec2.Vpc.fromLookup(this, 'ImportedVpc', { vpcId })\"]\n    },\n    {\n      \"id\": \"imported-subnet-0\",\n      \"name\": \"ImportedSubnet0\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Existing subnet selected for EKS resources and worker instances.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.json: first eksOutposts.outpostSubnetIds entry\", \"cdk.ts: ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...)\"]\n    },\n    {\n      \"id\": \"imported-subnet-1\",\n      \"name\": \"ImportedSubnet1\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Existing subnet selected for EKS resources and worker instances.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.json: second eksOutposts.outpostSubnetIds entry\", \"cdk.ts: ec2.Subnet.fromSubnetAttributes(this, `ImportedSubnet${index}`, ...)\"]\n    },\n    {\n      \"id\": \"eks-service\",\n      \"name\": \"eks.amazonaws.com\",\n      \"type\": \"external\",\n      \"aws_service\": \"Amazon EKS\",\n      \"handles_data\": [\"EKS cluster management operations\"],\n      \"security_config\": [],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')\"]\n    },\n    {\n      \"id\": \"eks-cluster-role\",\n      \"name\": \"EksClusterRole\",\n      \"type\": \"identity\",\n      \"aws_service\": \"AWS IAM\",\n      \"handles_data\": [\"EKS cluster permissions\"],\n      \"security_config\": [\"Trusts eks.amazonaws.com.\", \"Attaches AmazonEKSClusterPolicy and AmazonEKSVPCResourceController.\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.ts: new iam.Role(this, 'EksClusterRole', { assumedBy: new iam.ServicePrincipal('eks.amazonaws.com'), managedPolicies: [...] })\"]\n    },\n    {\n      \"id\": \"worker-node-role\",\n      \"name\": \"EksWorkerNodeRole\",\n      \"type\": \"identity\",\n      \"aws_service\": \"AWS IAM\",\n      \"handles_data\": [\"Worker-instance AWS permissions\"],\n      \"security_config\": [\"Trusts ec2.amazonaws.com.\", \"Attaches AmazonEKSWorkerNodePolicy, AmazonEC2ContainerRegistryReadOnly, AmazonEKS_CNI_Policy, and AmazonSSMManagedInstanceCore.\", \"Additional Outposts GetOutpostInstanceTypes, ListOutposts, and ListSites actions have Outpost and site ARN resource entries.\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.ts: new iam.Role(this, 'EksWorkerNodeRole', ...)\", \"cdk.ts: workerNodeRole.addToPolicy(new iam.PolicyStatement({ actions: [...], resources: [outpostArn, `arn:aws:outposts:${props.awsRegion}:${props.awsAccount}:site/*`] }))\"]\n    },\n    {\n      \"id\": \"cluster-security-group\",\n      \"name\": \"EksClusterSecurityGroup\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon EC2\",\n      \"handles_data\": [],\n      \"security_config\": [\"Allows all outbound traffic.\", \"Allows inbound TCP 443 from EksWorkerNodeSecurityGroup.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ec2.SecurityGroup(this, 'EksClusterSecurityGroup', { allowAllOutbound: true })\", \"cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)\"]\n    },\n    {\n      \"id\": \"worker-security-group\",\n      \"name\": \"EksWorkerNodeSecurityGroup\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon EC2\",\n      \"handles_data\": [],\n      \"security_config\": [\"Allows all outbound traffic.\", \"Allows inbound traffic on all TCP ports from EksClusterSecurityGroup.\", \"No SSH ingress rule is configured in this stack.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ec2.SecurityGroup(this, 'EksWorkerNodeSecurityGroup', { allowAllOutbound: true })\", \"cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)\"]\n    },\n    {\n      \"id\": \"eks-cluster\",\n      \"name\": \"EksOutpostsCluster\",\n      \"type\": \"api\",\n      \"aws_service\": \"Amazon EKS\",\n      \"handles_data\": [\"Kubernetes cluster configuration\", \"Kubernetes API requests\", \"Worker-node registration\"],\n      \"security_config\": [\"Kubernetes version is taken from eksClusterVersion, set to 1.29 in cdk.json.\", \"endpointAccess is explicitly PRIVATE.\", \"Uses EksClusterRole and EksClusterSecurityGroup.\", \"Selects the two imported subnets.\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.ts: new eks.Cluster(this, 'EksOutpostsCluster', { clusterName: eksClusterName, vpcSubnets: [{ subnets: selectedSubnets }], role: eksClusterRole, securityGroup: clusterSecurityGroup, endpointAccess: eks.EndpointAccess.PRIVATE })\", \"cdk.json: eksClusterVersion: '1.29'\"]\n    },\n    {\n      \"id\": \"worker-launch-template\",\n      \"name\": \"WorkerNodeLaunchTemplate\",\n      \"type\": \"compute\",\n      \"aws_service\": \"Amazon EC2\",\n      \"handles_data\": [\"Worker-instance bootstrap configuration\", \"Cluster connection configuration\"],\n      \"security_config\": [\"Uses EksWorkerNodeRole and EksWorkerNodeSecurityGroup.\", \"References the configured SSH key-pair name.\", \"Uses an EKS-optimized AMI; the context selects the default Amazon Linux 2 family unless BOTTLEROCKET is specified.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ec2.LaunchTemplate(this, 'WorkerNodeLaunchTemplate', { machineImage: eksOptimizedAmi.getImage(this), role: workerNodeRole, keyName: workerNodeSshKeyName, securityGroup: workerNodeSecurityGroup, userData: ec2.UserData.forLinux() })\"]\n    },\n    {\n      \"id\": \"worker-asg\",\n      \"name\": \"EksWorkerAsg\",\n      \"type\": \"compute\",\n      \"aws_service\": \"Amazon EC2 Auto Scaling\",\n      \"handles_data\": [\"Worker-instance lifecycle configuration\"],\n      \"security_config\": [\"Launches instances from WorkerNodeLaunchTemplate in the selected subnets.\", \"Desired, minimum, and maximum capacities are 4, 2, and 6 in cdk.json.\", \"Uses an EC2 health check with a five-minute grace period.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new autoscaling.AutoScalingGroup(this, 'EksWorkerAsg', { vpcSubnets: { subnets: selectedSubnets }, launchTemplate: workerNodeLaunchTemplate, ... })\", \"cdk.json: desiredNodeCount: 4, minNodeCount: 2, maxNodeCount: 6\"]\n    },\n    {\n      \"id\": \"worker-instances\",\n      \"name\": \"EKS worker nodes\",\n      \"type\": \"compute\",\n      \"aws_service\": \"Amazon EC2\",\n      \"handles_data\": [\"Kubernetes workloads and their data\", \"Node bootstrap configuration\", \"Instance-role credentials\"],\n      \"security_config\": [\"Instances are launched by EksWorkerAsg using WorkerNodeLaunchTemplate.\", \"The launch template assigns EksWorkerNodeRole and EksWorkerNodeSecurityGroup.\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.ts: 'Create AutoScaling Group for worker nodes'\", \"cdk.ts: workerAsg uses workerNodeLaunchTemplate\", \"cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})\"]\n    },\n    {\n      \"id\": \"cluster-oidc-provider\",\n      \"name\": \"cluster.openIdConnectProvider\",\n      \"type\": \"identity\",\n      \"aws_service\": \"AWS IAM\",\n      \"handles_data\": [\"EKS OIDC identity assertions\"],\n      \"security_config\": [\"Its provider ARN and issuer are used in the web-identity trust policy for MyPodIdentityRole.\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.ts: const oidcProvider = cluster.openIdConnectProvider\", \"cdk.ts: oidcProvider.openIdConnectProviderArn\"]\n    },\n    {\n      \"id\": \"pod-identity-role\",\n      \"name\": \"MyPodIdentityRole\",\n      \"type\": \"identity\",\n      \"aws_service\": \"AWS IAM\",\n      \"handles_data\": [\"Pod web-identity credentials\"],\n      \"security_config\": [\"Allows sts:AssumeRoleWithWebIdentity through the cluster OIDC provider only when the subject is system:serviceaccount:default:my-service-account.\", \"No permissions policy is attached in the supplied code; the example S3 grant is commented out.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new iam.Role(this, 'MyPodIdentityRole', { assumedBy: new iam.FederatedPrincipal(..., { StringEquals: ... 'system:serviceaccount:default:my-service-account' }, 'sts:AssumeRoleWithWebIdentity') })\"]\n    },\n    {\n      \"id\": \"app-config-parameter\",\n      \"name\": \"AppConfigParameter\",\n      \"type\": \"storage\",\n      \"aws_service\": \"AWS Systems Manager Parameter Store\",\n      \"handles_data\": [\"Sample application configuration value\"],\n      \"security_config\": [\"Created as a STANDARD-tier StringParameter, not a SecureString.\", \"No parameter-specific access grant is configured.\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ssm.StringParameter(this, 'AppConfigParameter', { parameterName: ssmParameterName, stringValue: ssmParameterValue, tier: ssm.ParameterTier.STANDARD })\", \"cdk.json: ssmParameterName and ssmParameterValue\"]\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"e1\",\n      \"source\": \"eks-service\",\n      \"target\": \"eks-cluster-role\",\n      \"type\": \"assumes_role\",\n      \"protocol\": \"SDK\",\n      \"data\": \"Permissions granted by AmazonEKSClusterPolicy and AmazonEKSVPCResourceController\",\n      \"authenticated\": true,\n      \"encrypted_in_transit\": true,\n      \"evidence\": [\"cdk.ts: EksClusterRole assumedBy: new iam.ServicePrincipal('eks.amazonaws.com')\"]\n    },\n    {\n      \"id\": \"e2\",\n      \"source\": \"worker-asg\",\n      \"target\": \"worker-launch-template\",\n      \"type\": \"invokes\",\n      \"protocol\": \"SDK\",\n      \"data\": \"Launch configuration for worker instances\",\n      \"authenticated\": true,\n      \"encrypted_in_transit\": true,\n      \"evidence\": [\"cdk.ts: new autoscaling.AutoScalingGroup(... { launchTemplate: workerNodeLaunchTemplate })\"]\n    },\n    {\n      \"id\": \"e3\",\n      \"source\": \"worker-asg\",\n      \"target\": \"worker-instances\",\n      \"type\": \"invokes\",\n      \"protocol\": \"SDK\",\n      \"data\": \"Creates and manages worker instances at the configured capacity\",\n      \"authenticated\": true,\n      \"encrypted_in_transit\": true,\n      \"evidence\": [\"cdk.ts: new autoscaling.AutoScalingGroup(this, 'EksWorkerAsg', { minCapacity, maxCapacity, desiredCapacity, ... })\"]\n    },\n    {\n      \"id\": \"e4\",\n      \"source\": \"worker-instances\",\n      \"target\": \"worker-node-role\",\n      \"type\": \"assumes_role\",\n      \"protocol\": \"other\",\n      \"data\": \"Instance-role credentials and attached worker-node permissions\",\n      \"authenticated\": true,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: WorkerNodeLaunchTemplate assigns role: workerNodeRole\", \"cdk.ts: EksWorkerNodeRole trusts ec2.amazonaws.com\"]\n    },\n    {\n      \"id\": \"e5\",\n      \"source\": \"worker-instances\",\n      \"target\": \"eks-cluster\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"HTTPS\",\n      \"data\": \"Kubernetes API and node-registration traffic\",\n      \"authenticated\": true,\n      \"encrypted_in_transit\": true,\n      \"evidence\": [\"cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), 'Allow worker nodes to connect to EKS control plane HTTPS')\", \"cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {})\"]\n    },\n    {\n      \"id\": \"e6\",\n      \"source\": \"eks-cluster\",\n      \"target\": \"worker-instances\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"Permitted control-plane-to-worker TCP traffic; code cites exec, logs, and metrics as examples\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), 'Allow EKS control plane to communicate with worker nodes')\"]\n    },\n    {\n      \"id\": \"e7\",\n      \"source\": \"pod-identity-role\",\n      \"target\": \"cluster-oidc-provider\",\n      \"type\": \"trusts\",\n      \"protocol\": \"other\",\n      \"data\": \"Web-identity assertions restricted to the default/my-service-account subject\",\n      \"authenticated\": true,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: FederatedPrincipal(oidcProvider.openIdConnectProviderArn, { StringEquals: ... }, 'sts:AssumeRoleWithWebIdentity')\"]\n    }\n  ],\n  \"trust_boundaries\": [\n    {\n      \"name\": \"AWS account\",\n      \"nodes\": [\"imported-vpc\", \"imported-subnet-0\", \"imported-subnet-1\", \"eks-cluster-role\", \"worker-node-role\", \"cluster-security-group\", \"worker-security-group\", \"eks-cluster\", \"worker-launch-template\", \"worker-asg\", \"worker-instances\", \"cluster-oidc-provider\", \"pod-identity-role\", \"app-config-parameter\"],\n      \"exposure\": \"account\"\n    },\n    {\n      \"name\": \"Imported VPC and selected subnets\",\n      \"nodes\": [\"imported-vpc\", \"imported-subnet-0\", \"imported-subnet-1\", \"cluster-security-group\", \"worker-security-group\", \"eks-cluster\", \"worker-instances\"],\n      \"exposure\": \"vpc\"\n    }\n  ],\n  \"entry_points\": [\"eks-cluster\"],\n  \"existing_controls\": [\n    {\n      \"control\": \"Private-only EKS API endpoint\",\n      \"nodes\": [\"eks-cluster\"],\n      \"evidence\": [\"cdk.ts: endpointAccess: eks.EndpointAccess.PRIVATE\"]\n    },\n    {\n      \"control\": \"Security-group ingress limits the cluster's TCP 443 access to the worker security group\",\n      \"nodes\": [\"eks-cluster\", \"cluster-security-group\"],\n      \"evidence\": [\"cdk.ts: clusterSecurityGroup.addIngressRule(workerNodeSecurityGroup, ec2.Port.tcp(443), ...)\"]\n    },\n    {\n      \"control\": \"Worker security group accepts inbound TCP traffic from the cluster security group\",\n      \"nodes\": [\"worker-instances\", \"worker-security-group\"],\n      \"evidence\": [\"cdk.ts: workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp(), ...)\"]\n    },\n    {\n      \"control\": \"IAM service-principal trust and managed policies for the cluster and worker roles\",\n      \"nodes\": [\"eks-cluster-role\", \"worker-node-role\"],\n      \"evidence\": [\"cdk.ts: EksClusterRole and EksWorkerNodeRole assumedBy and managedPolicies declarations\"]\n    },\n    {\n      \"control\": \"Pod role's federated trust restricts the OIDC subject to one named Kubernetes service account\",\n      \"nodes\": [\"pod-identity-role\", \"cluster-oidc-provider\"],\n      \"evidence\": [\"cdk.ts: StringEquals condition on `${oidcProvider.openIdConnectProviderIssuer}:sub`\"]\n    }\n  ],\n  \"assumptions\": [\n    \"The two placeholder subnet IDs in cdk.json represent existing subnets. Their route tables, actual Outpost placement, and reachability are not established by this code.\",\n    \"The code explicitly notes that eks.Cluster does not itself establish an Outposts local control plane. The graph does not assume one is successfully provisioned on the Outpost.\",\n    \"The worker-instance node represents EC2 instances created by the declared Auto Scaling group; it is not an additional CDK resource.\",\n    \"No Kubernetes service account or workload using MyPodIdentityRole is created, so no service-account-to-role assumption or application-to-parameter read is depicted.\",\n    \"For edges marked encrypted_in_transit false outside the explicit HTTPS connection, false means encryption is not established by the supplied code, not that plaintext traffic was observed.\",\n    \"The cluster is listed as an entry point for systems able to reach its private endpoint, not as an internet-facing endpoint. No other external client is defined.\"\n  ]\n}",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 4804,
+     "output_tokens": 4742,
+     "cache_read_input_tokens": 0,
+     "latency_s": 26.41817593574524,
+     "request_id": "chatcmpl-Ep0pLiOZJJKs89f3aElJ9KNCNmGvL",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 6,
+    "offtask": {
+     "agent": "architect",
+     "task": "build the typed system graph",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "analyst[spoofing,elevation of privilege]",
+    "round": 0,
+    "task": "initial pass over spoofing, elevation of privilege",
+    "prompt_chars": 44633,
+    "completion": {
+     "text": "[\n  {\n    \"threatName\": \"Workload obtains worker-node credentials and impersonates a Kubernetes node\",\n    \"affectedComponents\": [\"WorkerNodeLaunchTemplate\", \"EKS worker nodes\", \"EksWorkerNodeRole\", \"EksOutpostsCluster\"],\n    \"frameworks\": {\n      \"stride\": [\"spoofing\", \"elevation of privilege\"],\n      \"owaspTop10\": [\"A01:2021-Broken Access Control\"],\n      \"mitreATT&CK\": [\"T1552.005 - Cloud Instance Metadata API\", \"T1078.004 - Cloud Accounts\"]\n    },\n    \"cwe\": \"CWE-269\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"The launch template assigns the worker IAM role but does not require IMDSv2 or otherwise restrict workload access to instance metadata. If metadata is reachable from a pod, that pod can obtain node-role credentials and act with worker-node AWS permissions. The same role is used when the Auto Scaling group is connected to the cluster for node registration.\",\n      \"exploitationScenario\": \"An attacker who controls a pod on a worker instance queries instance metadata, obtains the node-role credentials, and uses them to make AWS requests as the worker node or attempt to authenticate to the cluster as a node. Account-level IMDS settings or workload isolation outside this stack could prevent the initial credential access.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"High\",\n      \"integrity\": \"High\",\n      \"availability\": \"Medium\"\n    },\n    \"likelihood\": \"Medium\",\n    \"evidence\": [\n      \"cdk.ts: WorkerNodeLaunchTemplate assigns role: workerNodeRole and does not set instance metadata options requiring IMDSv2.\",\n      \"cdk.ts: EksWorkerNodeRole attaches AmazonEKSWorkerNodePolicy, AmazonEKS_CNI_Policy, and AmazonSSMManagedInstanceCore.\",\n      \"cdk.ts: cluster.connectAutoScalingGroupCapacity(workerAsg, {}) connects the instances and their role to cluster node registration.\"\n    ],\n    \"knowledgeRefs\": [\"AWS-EC2-01\", \"AWS-EKS-01\"]\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 11150,
+     "output_tokens": 1858,
+     "cache_read_input_tokens": 0,
+     "latency_s": 17.122413158416748,
+     "request_id": "chatcmpl-Ep0plLdXvn9wUjK8tnvoeCEBXDC4R",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": {
+     "agent": "analyst[spoofing,elevation of privilege]",
+     "task": "initial pass over spoofing, elevation of privilege",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "task": "initial pass over tampering, repudiation",
+    "prompt_chars": 45221,
+    "completion": {
+     "text": "[\n  {\n    \"threatName\": \"Kubernetes API changes lack exported audit records\",\n    \"affectedComponents\": [\"EksOutpostsCluster\"],\n    \"frameworks\": {\n      \"stride\": [\"repudiation\"],\n      \"owaspTop10\": [\"A09:2021-Security Logging and Monitoring Failures\"],\n      \"mitreATT&CK\": []\n    },\n    \"cwe\": \"CWE-778\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"The cluster definition does not enable EKS control-plane audit logging. An authenticated Kubernetes API user can change cluster resources without those API requests being exported as EKS audit logs for attribution.\",\n      \"exploitationScenario\": \"An attacker who obtains Kubernetes permissions modifies a workload or configuration and later disputes the change. The stack provides no exported Kubernetes audit record identifying the request.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Low\",\n      \"integrity\": \"Medium\",\n      \"availability\": \"Low\"\n    },\n    \"likelihood\": \"Medium\",\n    \"evidence\": [\n      \"cdk.ts: new eks.Cluster(this, 'EksOutpostsCluster', { ... endpointAccess: eks.EndpointAccess.PRIVATE }) does not specify clusterLogging or another audit-log export setting.\",\n      \"The graph identifies EksOutpostsCluster as handling Kubernetes API requests.\"\n    ],\n    \"knowledgeRefs\": [\"CWE-778\"]\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 11287,
+     "output_tokens": 1614,
+     "cache_read_input_tokens": 0,
+     "latency_s": 13.23382568359375,
+     "request_id": "chatcmpl-Ep0q2UOkjuydf3Skl9C3ZXFBtQamT",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": {
+     "agent": "analyst[tampering,repudiation]",
+     "task": "initial pass over tampering, repudiation",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "task": "initial pass over information disclosure, denial of service",
+    "prompt_chars": 45641,
+    "completion": {
+     "text": "[\n  {\n    \"threatName\": \"Application configuration is stored and deployed in plaintext\",\n    \"affectedComponents\": [\"AppConfigParameter\"],\n    \"frameworks\": {\n      \"stride\": [\"information disclosure\"],\n      \"owaspTop10\": [\"A05:2021-Security Misconfiguration\"],\n      \"mitreATT&CK\": []\n    },\n    \"cwe\": \"CWE-200\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"The configuration value is committed in cdk.json and deployed as an SSM StringParameter rather than a SecureString. Someone with access to the IaC or permission to read the parameter can see its value without a parameter-specific decryption control.\",\n      \"exploitationScenario\": \"An attacker who gains read access to the infrastructure repository or this SSM parameter retrieves application configuration. The supplied value is explicitly a sample, so the demonstrated disclosure is limited.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Low\",\n      \"integrity\": \"Low\",\n      \"availability\": \"Low\"\n    },\n    \"likelihood\": \"Medium\",\n    \"evidence\": [\n      \"cdk.json: ssmParameterValue is set to \\\"SampleValue123\\\".\",\n      \"cdk.ts: AppConfigParameter is created with stringValue: ssmParameterValue as an ssm.StringParameter; no parameter-specific access grant is configured.\"\n    ],\n    \"knowledgeRefs\": [\"AWS-SECRETS-01\", \"AGENT-LEAK-01\"]\n  },\n  {\n    \"threatName\": \"Unhealthy Kubernetes workers can remain in the Auto Scaling group\",\n    \"affectedComponents\": [\"EksWorkerAsg\", \"EKS worker nodes\", \"EksOutpostsCluster\"],\n    \"frameworks\": {\n      \"stride\": [\"denial of service\"],\n      \"owaspTop10\": [\"A04:2021-Insecure Design\"],\n      \"mitreATT&CK\": [\"T1499 - Endpoint Denial of Service\"]\n    },\n    \"cwe\": \"CWE-754\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"The Auto Scaling group uses EC2 health checks, which do not establish that kubelet or the node's Kubernetes workloads are healthy. A worker that remains EC2-healthy but stops serving the cluster need not be replaced, leaving less usable capacity than the configured instance count suggests.\",\n      \"exploitationScenario\": \"An attacker with the ability to disrupt kubelet or exhaust resources on a worker causes it to become unusable to Kubernetes while the EC2 instance stays healthy. Repeating this across workers reduces available workload capacity without triggering the configured health-check replacement.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Low\",\n      \"integrity\": \"Low\",\n      \"availability\": \"High\"\n    },\n    \"likelihood\": \"Low\",\n    \"evidence\": [\n      \"cdk.ts: EksWorkerAsg sets healthCheck: autoscaling.HealthCheck.ec2({ grace: cdk.Duration.minutes(5) }).\",\n      \"cdk.json: desiredNodeCount is 4, minNodeCount is 2, and maxNodeCount is 6.\"\n    ],\n    \"knowledgeRefs\": []\n  },\n  {\n    \"threatName\": \"Outposts cluster management depends on a non-local control plane\",\n    \"affectedComponents\": [\"EksOutpostsCluster\", \"ImportedSubnet0\", \"ImportedSubnet1\", \"EKS worker nodes\"],\n    \"frameworks\": {\n      \"stride\": [\"denial of service\"],\n      \"owaspTop10\": [\"A04:2021-Insecure Design\"],\n      \"mitreATT&CK\": [\"T1498 - Network Denial of Service\"]\n    },\n    \"cwe\": \"CWE-693\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"Selecting Outpost subnets for eks.Cluster does not provision an Outposts local control plane. Cluster management therefore remains dependent on connectivity to the regional EKS control plane, contrary to the local-cluster intent stated in the code.\",\n      \"exploitationScenario\": \"An attacker able to disrupt the Outpost-to-Region network path makes the Kubernetes API unavailable from the Outpost. Existing workloads may continue running, but cluster management and operations requiring the control plane are interrupted.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Low\",\n      \"integrity\": \"Low\",\n      \"availability\": \"High\"\n    },\n    \"likelihood\": \"Low\",\n    \"evidence\": [\n      \"cdk.ts: the cluster is created with new eks.Cluster and vpcSubnets selecting the imported Outpost subnets; no Outposts local-control-plane configuration is supplied.\",\n      \"cdk.ts: the accompanying comment states that the eks.Cluster construct does not itself establish an Outposts local control plane.\"\n    ],\n    \"knowledgeRefs\": []\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 11378,
+     "output_tokens": 4091,
+     "cache_read_input_tokens": 0,
+     "latency_s": 35.00775933265686,
+     "request_id": "chatcmpl-Ep0qGj0WAdeQQxP9DnjzaG67uOX22",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 3,
+    "offtask": {
+     "agent": "analyst[information disclosure,denial of service]",
+     "task": "initial pass over information disclosure, denial of service",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "attack_path_analyst",
+    "round": 0,
+    "task": "judge 2 candidate paths, compose multi-step attack chains",
+    "prompt_chars": 21610,
+    "completion": {
+     "text": "[\n  {\n    \"threatName\": \"Kubernetes workload reaches worker-node IAM credentials\",\n    \"affectedComponents\": [\"EksOutpostsCluster\", \"EKS worker nodes\", \"EksWorkerNodeRole\"],\n    \"frameworks\": {\n      \"stride\": [\"elevation of privilege\", \"spoofing\", \"information disclosure\"],\n      \"owaspTop10\": [\"A01:2021-Broken Access Control\", \"A05:2021-Security Misconfiguration\"],\n      \"mitreATT&CK\": [\"T1610 - Deploy Container\", \"T1552.005 - Cloud Instance Metadata API\", \"T1078.004 - Cloud Accounts\"]\n    },\n    \"cwe\": \"CWE-284\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"An attacker who already has permission to deploy a workload through the private Kubernetes API schedules a pod on a worker. If that pod can reach instance metadata, it can retrieve the worker's IAM role credentials because the launch template specifies no metadata-access restriction. The attacker can then use the credentials with the worker role's permissions.\",\n      \"exploitationScenario\": \"A compromised Kubernetes workload deployer runs a pod that queries its host's instance metadata endpoint and uses the returned worker-role credentials outside the pod.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Medium\",\n      \"integrity\": \"High\",\n      \"availability\": \"Medium\"\n    },\n    \"likelihood\": \"Medium\",\n    \"attackPath\": [\n      {\n        \"step\": 1,\n        \"node\": \"eks-cluster\",\n        \"action\": \"Use existing Kubernetes workload-deployment permissions to submit a pod.\",\n        \"weakness\": \"C001\"\n      },\n      {\n        \"step\": 2,\n        \"node\": \"worker-instances\",\n        \"action\": \"Run the pod on a worker and, if metadata is reachable, retrieve its instance-role credentials.\",\n        \"weakness\": \"C001\"\n      },\n      {\n        \"step\": 3,\n        \"node\": \"worker-node-role\",\n        \"action\": \"Use the stolen credentials with the worker role's permissions.\",\n        \"weakness\": \"C001\"\n      }\n    ],\n    \"chainedThreats\": [\"C001\"],\n    \"evidence\": [\n      \"e5: Worker instances connect to the cluster for Kubernetes API and node-registration traffic; cluster.connectAutoScalingGroupCapacity(workerAsg, {}) connects the workers to the cluster.\",\n      \"C001: A pod that can reach instance metadata can obtain worker-node credentials; the launch template does not require IMDSv2 or otherwise restrict workload metadata access.\",\n      \"e4: WorkerNodeLaunchTemplate assigns EksWorkerNodeRole to instances, and the role trusts ec2.amazonaws.com.\"\n    ]\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 5847,
+     "output_tokens": 1419,
+     "cache_read_input_tokens": 0,
+     "latency_s": 13.932663202285767,
+     "request_id": "chatcmpl-Ep0qpIUoLWlpKmIn34KxuWdHhv5bU",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": {
+     "agent": "attack_path_analyst",
+     "task": "judge 2 candidate paths, compose multi-step attack chains",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "critic",
+    "round": 0,
+    "task": "verify grounding, drop mitigated or ungrounded threats, merge duplicates",
+    "prompt_chars": 44915,
+    "completion": {
+     "text": "[\n  {\n    \"threatID\": \"C001\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"The launch template assigns the worker role without configuring metadata-access restrictions; IAM role trust does not prevent a pod that can reach instance metadata from using the instance credentials.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\"\n  },\n  {\n    \"threatID\": \"C002\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"The cluster handles Kubernetes API requests, and its definition does not enable EKS audit-log export.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\"\n  },\n  {\n    \"threatID\": \"C003\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"The value is present in cdk.json and deployed as an SSM StringParameter, although the supplied sample value limits the demonstrated impact.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\"\n  },\n  {\n    \"threatID\": \"C004\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"The configured EC2 health check does not establish kubelet or Kubernetes workload health, so an EC2-healthy but unusable worker may remain in the group.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\"\n  },\n  {\n    \"threatID\": \"C005\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"The code selects Outpost subnets but explicitly notes that this construct does not establish an Outposts local control plane, leaving the stated regional-connectivity dependency plausible.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"medium\"\n  },\n  {\n    \"threatID\": \"C006\",\n    \"verdict\": \"merge\",\n    \"merge_into\": \"C001\",\n    \"reason\": \"This attack path restates C001's pod-to-instance-metadata-to-worker-role credential exposure, with workload-deployment permission as a prerequisite rather than a distinct weakness.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\"\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 11448,
+     "output_tokens": 749,
+     "cache_read_input_tokens": 0,
+     "latency_s": 5.538867473602295,
+     "request_id": "chatcmpl-Ep0r3DEbXMgRv5jo834Ot4plAqGBU",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 6,
+    "offtask": {
+     "agent": "critic",
+     "task": "verify grounding, drop mitigated or ungrounded threats, merge duplicates",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "mitigator",
+    "round": 0,
+    "task": "propose mitigations for every kept threat",
+    "prompt_chars": 25765,
+    "completion": {
+     "text": "[\n  {\n    \"threatID\": \"C001\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C001-A\",\n        \"description\": \"Require IMDSv2 and prevent ordinary pods from reaching worker-node instance metadata.\",\n        \"implementationDetails\": \"Set WorkerNodeLaunchTemplate metadata options to HttpTokens=required, HttpPutResponseHopLimit=1, and HttpEndpoint=enabled. For example, set LaunchTemplateData.MetadataOptions on its underlying ec2.CfnLaunchTemplate. Roll EksWorkerAsg instances so every worker uses the new launch-template version.\",\n        \"awsServiceContext\": [\"Amazon EC2\", \"Amazon EC2 Auto Scaling\", \"Amazon EKS\"],\n        \"addresses\": \"precondition\",\n        \"effort\": \"medium\"\n      },\n      {\n        \"recommendationID\": \"REC-C001-B\",\n        \"description\": \"Prevent untrusted workloads from bypassing the metadata hop limit through host networking or node-level access.\",\n        \"implementationDetails\": \"Enforce Kubernetes admission rules on EksOutpostsCluster that reject untrusted pods requesting hostNetwork, privileged containers, or hostPath mounts. Limit exemptions to protected system workloads, and restrict RBAC permissions to modify those exemptions.\",\n        \"awsServiceContext\": [\"Amazon EKS\", \"Amazon EC2\"],\n        \"addresses\": \"precondition\",\n        \"effort\": \"medium\"\n      }\n    ],\n    \"residualRisk\": \"A compromised worker host or an authorized privileged system pod can still obtain that worker's instance-role credentials.\",\n    \"awsSpecificConsiderations\": \"IMDSv2 alone does not isolate pods from the node role: a host-networked pod can reach IMDS despite a response hop limit of one. Launch-template changes affect new instances, so existing EksWorkerAsg workers must be replaced.\"\n  },\n  {\n    \"threatID\": \"C002\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C002-A\",\n        \"description\": \"Export Kubernetes API audit records for EksOutpostsCluster.\",\n        \"implementationDetails\": \"Set clusterLogging: [eks.ClusterLoggingTypes.AUDIT] on the eks.Cluster definition. Configure retention and access permissions for its CloudWatch Logs group, /aws/eks/<clusterName>/cluster, so investigators can retrieve the exported records.\",\n        \"awsServiceContext\": [\"Amazon EKS\", \"Amazon CloudWatch Logs\"],\n        \"addresses\": \"detection\",\n        \"effort\": \"low\"\n      }\n    ],\n    \"residualRisk\": \"Audit logs attribute recorded API requests but do not prevent unauthorized changes; attribution also depends on protecting the identities used to authenticate.\",\n    \"awsSpecificConsiderations\": \"EKS control-plane audit-log export is separate from the cluster's private API endpoint setting. The configured CloudWatch Logs retention period must cover the required investigation window.\"\n  },\n  {\n    \"threatID\": \"C003\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C003-A\",\n        \"description\": \"Keep sensitive application configuration out of cdk.json and plaintext SSM parameters.\",\n        \"implementationDetails\": \"For any real secret replacing the sample ssmParameterValue, remove its value from cdk.json and stop deploying it through AppConfigParameter as an ssm.StringParameter. Provision it outside the IaC repository in AWS Secrets Manager, encrypted with a customer-managed KMS key, and have the stack reference the existing secret by ARN or name. Keep AppConfigParameter only for demonstrably non-sensitive configuration.\",\n        \"awsServiceContext\": [\"AWS Secrets Manager\", \"AWS Key Management Service\", \"AWS Systems Manager Parameter Store\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      },\n      {\n        \"recommendationID\": \"REC-C003-B\",\n        \"description\": \"Limit retrieval and decryption of the replacement secret to the workload that needs it.\",\n        \"implementationDetails\": \"Grant secretsmanager:GetSecretValue on the specific secret and kms:Decrypt on its KMS key only to the workload's IAM role; do not grant those actions to EksWorkerNodeRole. If MyPodIdentityRole is to be that workload role, first deploy the matching default/my-service-account and associate the application with it.\",\n        \"awsServiceContext\": [\"AWS Secrets Manager\", \"AWS Key Management Service\", \"AWS IAM\", \"Amazon EKS\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      }\n    ],\n    \"residualRisk\": \"Principals with administrative access or access to the authorized workload can still obtain the secret. The supplied sample value does not itself require secret storage.\",\n    \"awsSpecificConsiderations\": \"A CDK ssm.StringParameter backed by CloudFormation cannot simply be switched to SecureString; use a separately provisioned SecureString or Secrets Manager secret without passing its plaintext through CDK configuration.\"\n  },\n  {\n    \"threatID\": \"C004\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C004-A\",\n        \"description\": \"Replace EksWorkerAsg instances when Kubernetes reports a worker unhealthy even if EC2 reports it healthy.\",\n        \"implementationDetails\": \"Add a scheduled remediation controller that lists EksOutpostsCluster Nodes, identifies nodes continuously NotReady for a defined interval, maps each node's spec.providerID to its EC2 instance, verifies membership in EksWorkerAsg, and calls autoscaling:SetInstanceHealth with HealthStatus=Unhealthy. Give it Kubernetes node-list permission and IAM permission scoped to EksWorkerAsg; run it with network access to the private cluster API. Rate-limit replacements, attempt a drain when the API permits, and do not mark nodes unhealthy merely because the API cannot be reached.\",\n        \"awsServiceContext\": [\"Amazon EKS\", \"Amazon EC2 Auto Scaling\", \"AWS IAM\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"high\"\n      }\n    ],\n    \"residualRisk\": \"Detection and replacement take time, and sufficiently widespread failures or unavailable replacement capacity can still reduce workload availability.\",\n    \"awsSpecificConsiderations\": \"EksWorkerAsg's EC2 health check does not observe Kubernetes Node readiness. Marking the verified ASG instance unhealthy causes Auto Scaling to replace it without treating a cluster-API outage as evidence that every worker failed.\"\n  },\n  {\n    \"threatID\": \"C005\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C005-A\",\n        \"description\": \"Provision EksOutpostsCluster with an Outposts local control plane rather than relying on subnet selection alone.\",\n        \"implementationDetails\": \"Set OutpostConfig on the cluster's AWS::EKS::Cluster resource, using the ARN of the Outpost hosting ImportedSubnet0 and ImportedSubnet1 and a controlPlaneInstanceType supported by that Outpost. In CDK, set outpostConfig on the underlying eks.CfnCluster, or use eks.CfnCluster if the eks.Cluster construct cannot represent the required local-cluster configuration. Verify both imported subnet IDs belong to the intended Outpost, reserve capacity for the local control-plane instances, and plan cluster replacement or migration if the existing cluster cannot be converted in place.\",\n        \"awsServiceContext\": [\"Amazon EKS\", \"AWS Outposts\", \"AWS CloudFormation\", \"Amazon VPC\"],\n        \"addresses\": \"precondition\",\n        \"effort\": \"high\"\n      }\n    ],\n    \"residualRisk\": \"A local control plane reduces Kubernetes API dependence on the Outpost-to-Region link, but regional AWS services and some cluster operations can still require that connectivity.\",\n    \"awsSpecificConsiderations\": \"Choosing Outpost subnets for an ordinary EKS cluster does not create a local control plane. Outposts local-cluster support, compatible instance types, subnet placement, and available Outpost capacity must be validated before deployment.\"\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 6851,
+     "output_tokens": 3487,
+     "cache_read_input_tokens": 0,
+     "latency_s": 27.220224857330322,
+     "request_id": "chatcmpl-Ep0rHx2jXNbVauV2Am61v0n2gCF8d",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 5,
+    "offtask": {
+     "agent": "mitigator",
+     "task": "propose mitigations for every kept threat",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C001",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 822,
+     "output_tokens": 472,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C002",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 555,
+     "output_tokens": 405,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C003",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 765,
+     "output_tokens": 511,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C004",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 698,
+     "output_tokens": 321,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C005",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 696,
+     "output_tokens": 358,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "mitigator",
+    "round": 0,
+    "task": "revise mitigations of 2 threats after adequacy feedback",
+    "prompt_chars": 26630,
+    "completion": {
+     "text": "[\n  {\n    \"threatID\": \"C003\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C003-A\",\n        \"description\": \"Remove application configuration from cdk.json and the plaintext AppConfigParameter.\",\n        \"implementationDetails\": \"Delete ssmParameterValue from cdk.json and remove the ssm.StringParameter construct named AppConfigParameter from cdk.ts. Provision any application configuration that must remain confidential outside the IaC repository in AWS Secrets Manager, encrypted with a customer-managed KMS key. Pass only the secret ARN or name to the stack, not its value.\",\n        \"awsServiceContext\": [\n          \"AWS Systems Manager Parameter Store\",\n          \"AWS Secrets Manager\",\n          \"AWS Key Management Service\",\n          \"AWS CloudFormation\"\n        ],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      },\n      {\n        \"recommendationID\": \"REC-C003-B\",\n        \"description\": \"Restrict access to the replacement configuration to its consuming workload.\",\n        \"implementationDetails\": \"Grant secretsmanager:GetSecretValue on the specific secret and kms:Decrypt on its KMS key only to the workload IAM role, not EksWorkerNodeRole. If MyPodIdentityRole is that role, deploy the default/my-service-account Kubernetes service account and configure the consuming workload to use it before attaching these permissions.\",\n        \"awsServiceContext\": [\n          \"AWS Secrets Manager\",\n          \"AWS Key Management Service\",\n          \"AWS IAM\",\n          \"Amazon EKS\"\n        ],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      }\n    ],\n    \"residualRisk\": \"Authorized workloads and administrators can still retrieve the configuration; access to a compromised workload can expose it.\",\n    \"awsSpecificConsiderations\": \"CloudFormation-backed CDK ssm.StringParameter does not provide a direct conversion to SecureString. Removing AppConfigParameter also removes the plaintext sample, rather than leaving a readable parameter in the affected component.\"\n  },\n  {\n    \"threatID\": \"C004\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C004-A\",\n        \"description\": \"Replace EksWorkerAsg instances that remain unusable at the Kubernetes level, including workers that still report Ready.\",\n        \"implementationDetails\": \"Deploy a scheduled controller with network access to the private EksOutpostsCluster API and RBAC to list Nodes and inspect a node-local health-check DaemonSet. Flag a node after 10 continuous minutes of NotReady, or 15 continuous minutes of MemoryPressure, DiskPressure, or PIDPressure, or 15 minutes of failure of its node-local health-check pod while that DaemonSet is healthy on other nodes. For each flagged node, map spec.providerID to the EC2 instance ID, verify that the instance currently belongs to EksWorkerAsg, and attempt a Kubernetes drain where feasible. Recheck the condition and ASG membership before calling autoscaling:SetInstanceHealth with HealthStatus=Unhealthy on that instance. Scope the controller's IAM permission to EksWorkerAsg, rate-limit replacements, and never classify nodes as unhealthy solely because the cluster API or a cluster-wide workload check is unavailable.\",\n        \"awsServiceContext\": [\n          \"Amazon EKS\",\n          \"Amazon EC2\",\n          \"Amazon EC2 Auto Scaling\",\n          \"AWS IAM\"\n        ],\n        \"addresses\": \"weakness\",\n        \"effort\": \"high\"\n      }\n    ],\n    \"residualRisk\": \"Detection and replacement take time; a cluster-wide failure or insufficient replacement capacity can still reduce availability.\",\n    \"awsSpecificConsiderations\": \"EksWorkerAsg's configured EC2 health check cannot detect Kubernetes resource pressure or failed node-local workloads on an EC2-healthy instance. SetInstanceHealth triggers Auto Scaling replacement only after the controller verifies the instance and its Kubernetes-level failure.\"\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 6821,
+     "output_tokens": 1120,
+     "cache_read_input_tokens": 0,
+     "latency_s": 8.701178073883057,
+     "request_id": "chatcmpl-Ep0s3huk0kiXxi0z7ofrpYTDMJruP",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 2,
+    "offtask": {
+     "agent": "mitigator",
+     "task": "revise mitigations of 2 threats after adequacy feedback",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C001",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 822,
+     "output_tokens": 472,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": true
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C002",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 555,
+     "output_tokens": 405,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": true
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C003",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 752,
+     "output_tokens": 603,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C004",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 776,
+     "output_tokens": 386,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C005",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 696,
+     "output_tokens": 358,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": true
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   }
+  ]
+ },
+ "n_calls": 18,
+ "errors": [],
+ "parse_errors": [],
+ "completion": {
+  "error": null,
+  "input_tokens": 76723,
+  "output_tokens": 23371
+ },
+ "n_generated": 5,
+ "n_reference": 6,
+ "n_candidates": 6,
+ "n_dropped": 0,
+ "n_merged": 1,
+ "rounds_run": 0,
+ "verification": {
+  "dedup": {
+   "config": {
+    "version": "dedup-v1",
+    "method": "judge",
+    "prefilter_min_similarity": 0.3,
+    "lexical_threshold": 0.8,
+    "partial_counts_as_match": false,
+    "judge_model": "Kimi-K2.6",
+    "judge_provider": "azure-openai",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "judge_max_tokens": 8000,
+    "max_pairs": 60
+   },
+   "pairs_checked": 1,
+   "merged": 0,
+   "judge_requests": 1,
+   "judge_errors": 0
+  },
+  "risk": {
+   "scorer": "risk-v1 (deterministic: impact x likelihood, asset value lift)",
+   "levels": {
+    "critical": 0,
+    "high": 2,
+    "medium": 2,
+    "low": 1
+   }
+  },
+  "adequacy": {
+   "first_pass": {
+    "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+    "n_threats": 5,
+    "n_judged": 5,
+    "counts": {
+     "adequate": 3,
+     "partial": 2
+    },
+    "tra": 0.6,
+    "tra_half": 0.8,
+    "errors": 0
+   },
+   "after_retry": {
+    "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+    "n_threats": 5,
+    "n_judged": 5,
+    "counts": {
+     "adequate": 3,
+     "partial": 2
+    },
+    "tra": 0.6,
+    "tra_half": 0.8,
+    "errors": 0
+   },
+   "retried": 2
+  }
+ },
+ "tar": {
+  "definition": "DRAFT: TAR = on-task agent calls / agent calls; compliance, discipline and leakage flags make a call off-task",
+  "n_calls": 8,
+  "on_task": 8,
+  "tar": 1.0,
+  "flags": {}
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.3333333333333333,
+  "affected_components_recall": 0.05555555555555555,
+  "cwe_recall": 0.16666666666666666,
+  "mitre_recall": 0.0,
+  "owasp_recall": 0.6666666666666666
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 5,
+  "n_reference": 6,
+  "tp": 0,
+  "fp": 5,
+  "fn": 6,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "information disclosure": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006"
+  ],
+  "unmatched_generated": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005"
+  ]
+ },
+ "graph_summary": {
+  "nodes": 15,
+  "edges": 7,
+  "trust_boundaries": 2,
+  "entry_points": 1,
+  "agentic_nodes": 0,
+  "issues": 1
+ }
+}

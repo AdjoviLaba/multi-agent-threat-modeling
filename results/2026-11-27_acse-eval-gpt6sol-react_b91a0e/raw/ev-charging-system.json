@@ -1,0 +1,1934 @@
+{
+ "scenario": "ev-charging-system",
+ "threats": [
+  {
+   "threatID": "THREAT-001",
+   "threatName": "Admin API permits unauthenticated public invocation",
+   "affectedComponents": [
+    "API Gateway AdminApi",
+    "GET /chargers",
+    "ListChargersAdmin Lambda"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Information Disclosure",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control",
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-306",
+   "vulnerabilityDetails": {
+    "howItWorks": "The regional API allows any principal from permitted source IPs, and GET /chargers specifies no authorizer or IAM authorization. The supplied context permits 0.0.0.0/0, so the IP condition excludes no IPv4 clients. CORS does not authenticate requests.",
+    "exploitationScenario": "An internet client calls the deployed /chargers endpoint without credentials and receives its response. If the example handler is replaced with a real administrative handler without changing the method controls, the same path exposes administrative data or actions."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-001-A",
+     "description": "Require authenticated, authorized administrators on every admin method.",
+     "implementationDetails": "Configure a Cognito or Lambda authorizer, or AWS_IAM authorization with least-privilege execute-api permissions. Enforce administrator roles and resource-level checks in the handler; test anonymous requests are denied.",
+     "awsServiceContext": [
+      "API Gateway",
+      "IAM",
+      "Lambda"
+     ]
+    },
+    {
+     "recommendationID": "REC-001-B",
+     "description": "Make network restrictions an additional control, not the identity control.",
+     "implementationDetails": "Replace 0.0.0.0/0 with approved CIDRs or use a private API and VPC endpoint; fail deployment if the production allowlist is empty or contains a universal CIDR.",
+     "awsServiceContext": [
+      "API Gateway",
+      "VPC"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:418-449 resource policy allows AnyPrincipal, subject only to the source-IP deny",
+    "cdk.ts:473-476 GET method has no authorizer",
+    "cdk.ts:600 default allowed CIDR is 0.0.0.0/0",
+    "cdk.json:42-46 deployed context sets adminApiAllowedIps to 0.0.0.0/0"
+   ]
+  },
+  {
+   "threatID": "THREAT-002",
+   "threatName": "Public OCPP listener has no configured transport authentication or TLS",
+   "affectedComponents": [
+    "NetworkLoadBalancedFargateService",
+    "OCPP listener",
+    "charger-to-handler connection"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Tampering",
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures",
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1557 - Adversary-in-the-Middle",
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-319",
+   "vulnerabilityDetails": {
+    "howItWorks": "The OCPP service exposes a public load balancer on port 8080 in the supplied context. The stack configures neither a TLS listener and certificate nor mTLS or charger authentication. The IaC therefore does not establish confidentiality or charger identity for that connection; whether an eventual application image supplies its own TLS is not shown.",
+    "exploitationScenario": "A client connects to the public OCPP port while impersonating a charger, or a network-positioned adversary observes or alters traffic if the deployed protocol uses plaintext."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-002-A",
+     "description": "Protect and authenticate OCPP connections.",
+     "implementationDetails": "Use a TLS listener with managed certificates and enforce end-to-end TLS as appropriate. Implement charger-specific mutual TLS or equivalent OCPP identity and authorization in the handler; reject plaintext and verify certificate lifecycle and revocation.",
+     "awsServiceContext": [
+      "Elastic Load Balancing",
+      "ACM",
+      "ECS",
+      "AWS IoT Core"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:194-221 publicLoadBalancer and listenerPort are set without TLS certificate or protocol configuration",
+    "cdk.json:45 OCPP port is 8080",
+    "cdk.ts:192 handler uses a sample image rather than implemented charger authentication"
+   ]
+  },
+  {
+   "threatID": "THREAT-003",
+   "threatName": "Internet-facing OCPP service can be exhausted without configured abuse controls",
+   "affectedComponents": [
+    "Public NLB",
+    "Fargate OCPP tasks",
+    "NAT-dependent application traffic"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-770",
+   "vulnerabilityDetails": {
+    "howItWorks": "The NLB is public and the service is configured with a fixed desired task count of one in dev or two in prod. The stack contains no connection, message-size, or per-device rate controls and no service autoscaling policy. An attacker can consume connections or task resources; an NLB does not supply application-layer request throttling.",
+    "exploitationScenario": "An adversary opens many OCPP connections or sends resource-intensive frames until the small task pool cannot serve legitimate chargers."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-003-A",
+     "description": "Limit abusive OCPP traffic and scale for legitimate load.",
+     "implementationDetails": "Apply connection, message-size, timeout, and authenticated-device quotas in the OCPP handler. Configure ECS target-tracking autoscaling, load tests, health alarms, and suitable AWS Shield/network-edge protections; note that API Gateway throttling does not protect this TCP listener.",
+     "awsServiceContext": [
+      "ECS",
+      "Elastic Load Balancing",
+      "CloudWatch",
+      "AWS Shield"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:71 NLB security group rule permits any IPv4 source on the OCPP port",
+    "cdk.ts:212-218 public load balancer and fixed desiredCount",
+    "cdk.ts:194-222 service definition contains no autoscaling or OCPP-layer abuse control"
+   ]
+  },
+  {
+   "threatID": "THREAT-004",
+   "threatName": "Unpinned sample container image is used for the privileged public workload",
+   "affectedComponents": [
+    "OCPP handler container",
+    "ECS Fargate task role",
+    "software supply chain"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A06:2021-Vulnerable and Outdated Components",
+     "A08:2021-Software and Data Integrity Failures"
+    ],
+    "mitreATT&CK": [
+     "T1195.002 - Compromise Software Supply Chain",
+     "T1610 - Deploy Container"
+    ]
+   },
+   "cwe": "CWE-494",
+   "vulnerabilityDetails": {
+    "howItWorks": "The internet-facing handler loads amazon/amazon-ecs-sample from a registry without a digest, and the container receives the task role. The source does not provide an implemented OCPP handler, image pinning, provenance checks, or vulnerability-gated promotion. An image change or compromised deployment path could change executable code without an IaC diff.",
+    "exploitationScenario": "A mutable or substituted image is deployed and uses task credentials to read telemetry, alter data-lake objects, or publish IoT messages. This is a supply-chain risk, not evidence that the named sample image is malicious."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-004-A",
+     "description": "Deploy a reviewed OCPP image with immutable provenance.",
+     "implementationDetails": "Build an application image in a controlled pipeline; reference an approved ECR image digest, scan it, produce and verify provenance, and block vulnerable or unapproved releases. Remove data permissions not required by the handler.",
+     "awsServiceContext": [
+      "ECR",
+      "ECS",
+      "IAM"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:190-199 registry sample image is assigned to the public Fargate service",
+    "cdk.ts:224-234 task role receives IoT, S3, DynamoDB and SQS permissions"
+   ]
+  },
+  {
+   "threatID": "THREAT-005",
+   "threatName": "Shared Lambda execution role merges administrative and processing privileges",
+   "affectedComponents": [
+    "LambdaExecutionRole",
+    "ListChargersAdmin",
+    "AutoResponseHandler",
+    "SqsToSfnTrigger"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Information Disclosure",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1078.004 - Cloud Accounts",
+     "T1098 - Account Manipulation"
+    ]
+   },
+   "cwe": "CWE-269",
+   "vulnerabilityDetails": {
+    "howItWorks": "All three functions use the same explicitly supplied IAM role. Grants to the individual functions consequently accumulate on that role: the admin handler's effective credentials can include the auto-response function's DynamoDB write access and the queue trigger's SQS consume and state-machine start permissions, regardless of the admin handler's stated read-only purpose.",
+    "exploitationScenario": "If the public admin handler becomes exploitable or its code is changed, its role credentials can be used to modify telemetry or initiate workflows rather than merely list chargers."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-005-A",
+     "description": "Assign a separate least-privilege execution role to each Lambda.",
+     "implementationDetails": "Remove the shared role parameter or create dedicated roles. Grant ListChargersAdmin only required reads, AutoResponseHandler only verified heartbeat operations, and SqsToSfnTrigger only queue consumption and StartExecution on the named state machine. Review synthesized IAM policies.",
+     "awsServiceContext": [
+      "IAM",
+      "Lambda",
+      "DynamoDB",
+      "SQS",
+      "Step Functions"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:93-100 one LambdaExecutionRole is created",
+    "cdk.ts:175-184 AutoResponseHandler uses it and receives DynamoDB read/write",
+    "cdk.ts:375-384 SqsToSfnTrigger uses it and receives workflow and queue grants",
+    "cdk.ts:459-471 ListChargersAdmin uses the same role despite a read-specific grant"
+   ]
+  },
+  {
+   "threatID": "THREAT-006",
+   "threatName": "Broad IoT publishing rights enable cross-charger message spoofing",
+   "affectedComponents": [
+    "FargateTaskRole",
+    "StepFunctionsRole",
+    "IoT Core response topics",
+    "chargers"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Tampering",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1078.004 - Cloud Accounts",
+     "T1565 - Data Manipulation"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The Fargate role is allowed IoT actions against an account-wide wildcard ARN, and the state-machine role can publish to every topic. The workflow constructs its response topic using chargerId from its input. These permissions do not confine a compromised workload or a forged workflow input to the originating charger's topic.",
+    "exploitationScenario": "An attacker controlling a task, shared Lambda credentials capable of starting the workflow, or an accepted message with a forged chargerId causes a response to be published to another charger's topic. The outcome depends on downstream device subscriptions and IoT policies, which this stack does not define."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Critical",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-006-A",
+     "description": "Bind IoT permissions and response routing to verified device identity.",
+     "implementationDetails": "Scope task actions to required topic, client, and topicfilter ARNs; remove unnecessary Receive or Connect actions. Authorize chargerId against an authenticated principal before a workflow publishes, and constrain the state-machine role to the response topic namespace.",
+     "awsServiceContext": [
+      "AWS IoT Core",
+      "IAM",
+      "Step Functions",
+      "ECS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:225-229 Fargate IoT actions use an account-wide wildcard ARN",
+    "cdk.ts:311-320 response topic derives from $.chargerId and task resource is topic/*",
+    "cdk.ts:389-392 state-machine role grants iot:Publish on topic/*"
+   ]
+  },
+  {
+   "threatID": "THREAT-007",
+   "threatName": "Untrusted IoT message body is promoted into storage keys and device responses without validation",
+   "affectedComponents": [
+    "IoT MessageRule",
+    "MessageQueue",
+    "SqsToSfnTrigger",
+    "WorkflowOrchestration",
+    "DynamoDB",
+    "S3",
+    "IoT response topics"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Tampering",
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A03:2021-Injection",
+     "A04:2021-Insecure Design",
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1565 - Data Manipulation"
+    ]
+   },
+   "cwe": "CWE-20",
+   "vulnerabilityDetails": {
+    "howItWorks": "The IoT rule forwards SELECT * messages from charger/+/messages without recording a verified topic-derived identity in the workflow input. The trigger passes record.body unchanged. The workflow trusts chargerId, timestamp, payload, messageId and optional responsePayload when writing records, forming object keys and choosing the response topic. There is no schema, size, provenance, or authorization check in the shown path.",
+    "exploitationScenario": "A device authorized to publish a matching message, or a principal able to send to the queue, supplies another charger's ID and arbitrary payload. The workflow stores misattributed telemetry, overwrites an existing object key with the same chargerId/messageId, or publishes a forged response. No claim is made that anonymous internet users can publish directly to IoT Core."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-007-A",
+     "description": "Validate and authenticate messages at the trust boundary.",
+     "implementationDetails": "Use IoT policies restricted to each device's topics; include the authenticated topic or principal in rule output. In a validation Lambda or initial workflow state, enforce a JSON schema, bounds and allowed fields, match chargerId to authenticated identity, authorize responsePayload, and reject malformed messages to a monitored DLQ.",
+     "awsServiceContext": [
+      "AWS IoT Core",
+      "SQS",
+      "Lambda",
+      "Step Functions"
+     ]
+    },
+    {
+     "recommendationID": "REC-007-B",
+     "description": "Make writes resistant to replay and collisions.",
+     "implementationDetails": "Use stable validated message identifiers, conditional DynamoDB writes, deduplication/idempotency records, and S3 key rules that prevent unintended logical overwrites.",
+     "awsServiceContext": [
+      "DynamoDB",
+      "S3",
+      "Step Functions"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:267-282 IoT rule forwards SELECT * from charger/+/messages",
+    "cdk.ts:358-365 trigger uses record.body directly as execution input",
+    "cdk.ts:288-304 storage fields and S3 key come from input",
+    "cdk.ts:311-327 input controls response destination and payload"
+   ]
+  },
+  {
+   "threatID": "THREAT-008",
+   "threatName": "Replay and poison messages can amplify processing or block a queue batch",
+   "affectedComponents": [
+    "MessageQueue",
+    "SqsToSfnTrigger",
+    "Step Functions workflow",
+    "message DLQ"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service",
+     "T1565 - Data Manipulation"
+    ]
+   },
+   "cwe": "CWE-400",
+   "vulnerabilityDetails": {
+    "howItWorks": "The trigger starts one execution per record and throws on an error while processing a batch. There is no deduplication check or partial-batch failure response. A record processed before a later record fails can be retried with the batch, producing duplicate executions and writes; persistent invalid records can repeatedly consume retries before DLQ transfer. No reserved concurrency or execution-start rate limit is configured.",
+    "exploitationScenario": "An authorized or compromised publisher sends high-volume or malformed messages. Repeated retries start duplicate workflows, increase costs and delay legitimate charger telemetry."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "High",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-008-A",
+     "description": "Bound processing and make retries safe.",
+     "implementationDetails": "Validate before StartExecution, use a per-message idempotency key and conditional write, configure Lambda SQS ReportBatchItemFailures or process records individually, set reserved/max event-source concurrency as appropriate, and alarm on DLQ depth, message age and execution failures.",
+     "awsServiceContext": [
+      "SQS",
+      "Lambda",
+      "Step Functions",
+      "DynamoDB",
+      "CloudWatch"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:156-164 queue has five-receive DLQ threshold",
+    "cdk.ts:352-383 trigger iterates records, starts executions, throws on error and uses batches of five",
+    "cdk.ts:288-307 workflow writes items and objects without shown conditional or deduplication controls"
+   ]
+  },
+  {
+   "threatID": "THREAT-009",
+   "threatName": "Configured backup flags do not enable recovery and stateful resources can be destroyed",
+   "affectedComponents": [
+    "DynamoDB TelemetryStore",
+    "S3 DataLake",
+    "Step Functions logs",
+    "deployment configuration"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1485 - Data Destruction",
+     "T1490 - Inhibit System Recovery"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "The code reads featureFlags:ENABLE_BACKUPS with tryGetContext and requires a boolean true. The supplied cdk.json places ENABLE_BACKUPS under top-level featureFlags, not context, so that value is not supplied by the shown CDK context. Unless separately passed at deployment, enableBackups is false: DynamoDB point-in-time recovery is off, the table and bucket use DESTROY, and the bucket auto-deletes its objects. S3 versioning is enabled but does not prevent deliberate stack deletion with auto-delete.",
+    "exploitationScenario": "A malicious or mistaken stack deletion or destructive update removes telemetry and data-lake objects, leaving no IaC-configured point-in-time recovery for the table."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Critical",
+    "availability": "Critical"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-009-A",
+     "description": "Correct flag sourcing and make production recovery fail-safe.",
+     "implementationDetails": "Move feature flags into CDK context or read the intended configuration explicitly. Default production backups to enabled, require DynamoDB PITR and RETAIN for critical stores, disable production autoDeleteObjects, and verify restore procedures with deployment tests.",
+     "awsServiceContext": [
+      "CDK",
+      "DynamoDB",
+      "S3",
+      "AWS Backup"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:118-120 DynamoDB retention and PITR depend on enableBackups",
+    "cdk.ts:127-130 S3 retention and auto-deletion depend on enableBackups",
+    "cdk.ts:601-602 flags are read from CDK context",
+    "cdk.json:19-47 context contains no featureFlags values",
+    "cdk.json:53-56 featureFlags are instead top-level"
+   ]
+  },
+  {
+   "threatID": "THREAT-010",
+   "threatName": "Sensitive execution and API request data can be disclosed through diagnostic logs",
+   "affectedComponents": [
+    "Admin API stage",
+    "Step Functions LogGroup",
+    "CloudWatch Logs",
+    "AutoResponseHandler",
+    "ListChargersAdmin"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures",
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage Object"
+    ]
+   },
+   "cwe": "CWE-532",
+   "vulnerabilityDetails": {
+    "howItWorks": "API Gateway data tracing is enabled, the state machine logs at ALL with execution data included, and both example handlers log entire events or requests. Charger payloads, identifiers, administrative request fields, and possible credentials in headers or bodies can consequently enter CloudWatch Logs, depending on actual request contents and API Gateway redaction. Logs have one-month retention but no shown masking policy.",
+    "exploitationScenario": "A principal with access to application log groups reads charger data or sensitive request fields that did not need to be retained in diagnostic output."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-010-A",
+     "description": "Minimize and protect logged data.",
+     "implementationDetails": "Disable production API data tracing, set Step Functions includeExecutionData to false unless specifically required, log bounded metadata instead of full events, apply log data protection and least-privilege log access, and test redaction with representative sensitive requests.",
+     "awsServiceContext": [
+      "API Gateway",
+      "Step Functions",
+      "Lambda",
+      "CloudWatch Logs"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:421-425 API stage enables INFO logging and dataTraceEnabled",
+    "cdk.ts:333-340 state machine logs ALL and includes execution data",
+    "cdk.ts:172-174 auto-response handler logs the event",
+    "cdk.ts:462-464 admin handler logs the request"
+   ]
+  },
+  {
+   "threatID": "THREAT-011",
+   "threatName": "Audit and detection coverage is incomplete for public and data-plane activity",
+   "affectedComponents": [
+    "Admin API",
+    "S3 DataLake",
+    "DynamoDB TelemetryStore",
+    "IoT ingestion",
+    "CloudWatch"
+   ],
+   "frameworks": {
+    "stride": [
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1562.008 - Disable or Modify Cloud Logs"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The API stage configures execution logging but no access-log destination or structured per-request access-log format. The bucket has no configured server access logs, and the stack defines no alarms for authentication abuse, DLQ growth, workflow failures, or anomalous data activity. These omissions do not prove account-level CloudTrail or GuardDuty are absent, but the stack does not establish them.",
+    "exploitationScenario": "An attacker probes the public API or poisons charger messages; responders lack a consistently configured request audit trail and timely workload alarms to identify the source and scope."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-011-A",
+     "description": "Add actionable audit trails and alerts.",
+     "implementationDetails": "Configure API Gateway accessLogDestination and a structured accessLogFormat; enable appropriate account-level CloudTrail data events for sensitive S3 objects and DynamoDB activity, IoT logs where needed, and alarms on API errors, anomalous invocation volume, queue age/DLQ depth and workflow failures. Protect audit logs from modification.",
+     "awsServiceContext": [
+      "API Gateway",
+      "CloudWatch",
+      "CloudTrail",
+      "S3",
+      "DynamoDB",
+      "AWS IoT Core"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:421-426 API deployOptions have no accessLogDestination or accessLogFormat",
+    "cdk.ts:127-149 bucket configuration contains no server-access-logging destination",
+    "cdk.ts:156-164 DLQ is created without a shown alarm",
+    "cdk.ts:341 tracing depends on the context flag"
+   ]
+  },
+  {
+   "threatID": "THREAT-012",
+   "threatName": "Unrestricted workload egress facilitates exfiltration after compromise",
+   "affectedComponents": [
+    "FargateSg",
+    "LambdaSg",
+    "Fargate tasks",
+    "VPC-connected Lambda"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1041 - Exfiltration Over C2 Channel",
+     "T1071 - Application Layer Protocol"
+    ]
+   },
+   "cwe": "CWE-668",
+   "vulnerabilityDetails": {
+    "howItWorks": "Both workload security groups allow all outbound traffic. Private subnets have NAT egress. If a public handler or Lambda is compromised, it can connect to attacker-controlled internet destinations in addition to permitted AWS services. Egress alone does not cause compromise, but removes a containment boundary.",
+    "exploitationScenario": "An attacker who obtains code execution in the OCPP task reads data using its task role and sends it to an external endpoint through NAT."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-012-A",
+     "description": "Constrain egress and monitor destinations.",
+     "implementationDetails": "Set allowAllOutbound to false and permit only required ports and destinations; use VPC endpoints and endpoint policies for AWS services, and controlled egress filtering plus VPC Flow Logs for necessary internet access. Verify IoT endpoint connectivity before enforcement.",
+     "awsServiceContext": [
+      "VPC",
+      "Security Groups",
+      "VPC Endpoints",
+      "ECS",
+      "Lambda"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:48-62 private subnets have egress through NAT",
+    "cdk.ts:73-85 Fargate and Lambda groups allowAllOutbound",
+    "cdk.ts:201-205 task is configured to contact an IoT endpoint"
+   ]
+  },
+  {
+   "threatID": "THREAT-013",
+   "threatName": "Data lake does not explicitly reject insecure transport",
+   "affectedComponents": [
+    "S3 DataLake",
+    "Fargate and Step Functions S3 access"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1557 - Adversary-in-the-Middle"
+    ]
+   },
+   "cwe": "CWE-319",
+   "vulnerabilityDetails": {
+    "howItWorks": "The bucket enables SSE-S3 encryption at rest and blocks public access, but does not set enforceSSL or an equivalent bucket-policy deny on aws:SecureTransport=false. Authorized clients using an insecure S3 endpoint are therefore not rejected by a stack-defined bucket transport policy. This is a defense-in-depth gap; the code does not show that its AWS SDK clients actually use HTTP.",
+    "exploitationScenario": "A misconfigured authorized client submits a request over HTTP, exposing object contents or request metadata in transit to a network-positioned adversary."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-013-A",
+     "description": "Require TLS for all data-lake requests.",
+     "implementationDetails": "Set enforceSSL: true on the CDK bucket or add an explicit bucket-policy deny when aws:SecureTransport is false; verify HTTPS access in all integrations.",
+     "awsServiceContext": [
+      "S3",
+      "IAM"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:126-149 DataLake bucket sets encryption and public-access blocking but no enforceSSL or transport-deny policy",
+    "cdk.ts:150-151 and 298-307 authorized components read or write the bucket"
+   ]
+  },
+  {
+   "threatID": "THREAT-014",
+   "threatName": "Infrastructure code and inline trigger contain deployment and processing blockers",
+   "affectedComponents": [
+    "CDK synthesis",
+    "SQS-to-Step Functions integration",
+    "SqsToSfnTrigger Lambda",
+    "optional IoT Analytics"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A06:2021-Vulnerable and Outdated Components"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-703",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack calls addEventSource on a Step Functions StateMachine even though SQS event sources attach to supported consumers such as Lambda, not directly to that state-machine construct. The later SQS-triggered Lambda already expresses the intended integration. Its inline Node.js 18 handler requires the v2 aws-sdk package without packaging it; the managed Node.js 18 runtime supplies AWS SDK for JavaScript v3 rather than guaranteeing that v2 import. The optional analytics branch also calls grantRead/grantWrite on low-level IoT Cfn resources, which require verification against the installed CDK API. These are availability and deployment-validity findings, not evidence of a successful attack.",
+    "exploitationScenario": "Type-checked CDK synthesis fails at the unsupported method, preventing a secure stack update; if that call is removed but the dependency is not packaged or migrated, queued messages fail at Lambda initialization, retry, and eventually reach the DLQ."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-014-A",
+     "description": "Make synthesis and the queue trigger executable before deployment.",
+     "implementationDetails": "Remove workflow.addEventSource and retain the Lambda SQS event source or implement a supported integration. Bundle the required SDK dependency or use modular @aws-sdk/client-sfn; select a supported Lambda runtime. Run type checking, CDK synth, integration tests, and a queued-message smoke test in CI, including the optional analytics configuration.",
+     "awsServiceContext": [
+      "CDK",
+      "Lambda",
+      "SQS",
+      "Step Functions",
+      "AWS IoT Analytics"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:343-350 calls workflow.addEventSource and comments that a Lambda trigger is normally needed",
+    "cdk.ts:352-382 later defines that Lambda trigger and imports aws-sdk in inline code",
+    "cdk.ts:353 selects NODEJS_18_X runtime",
+    "cdk.ts:542-543 optional analytics code calls grantRead and grantWrite on Cfn resources"
+   ]
+  },
+  {
+   "threatID": "THREAT-015",
+   "threatName": "Declared NLB security group is not attached to the load balancer",
+   "affectedComponents": [
+    "NlbSg",
+    "OCPP NLB",
+    "FargateSg",
+    "charger connectivity"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "A security group named NlbSg receives the public OCPP ingress rule, and FargateSg allows traffic from that group. The NetworkLoadBalancedFargateService configuration does not attach NlbSg to its load balancer. Consequently the declared source-group trust boundary does not itself authorize traffic from the created NLB. The precise connectivity outcome depends on synthesized NLB security-group and target-source behavior and must be tested; the code alone does not establish that all charger connections fail.",
+    "exploitationScenario": "An operator assumes the declared group protects the NLB and permits its traffic to tasks. The actual listener may use different security-group behavior, causing unexpected exposure or blocked OCPP connections during deployment."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-015-A",
+     "description": "Make the intended NLB-to-task network boundary explicit and verify it.",
+     "implementationDetails": "Attach and configure an NLB security group using supported CDK properties or configure target security-group rules for the actual NLB traffic source. Inspect the synthesized load balancer, listener, target group and security groups; test external charger connectivity and rejected traffic.",
+     "awsServiceContext": [
+      "Elastic Load Balancing",
+      "EC2 Security Groups",
+      "ECS",
+      "CDK"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:65-79 NlbSg is created and referenced as FargateSg's allowed source",
+    "cdk.ts:194-222 service is created without an NlbSg attachment"
+   ]
+  },
+  {
+   "threatID": "THREAT-016",
+   "threatName": "Production-classified data expires automatically after the configured lifecycle period",
+   "affectedComponents": [
+    "S3 DataLake",
+    "telemetry retention",
+    "incident investigation"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service",
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1485 - Data Destruction"
+    ]
+   },
+   "cwe": "CWE-404",
+   "vulnerabilityDetails": {
+    "howItWorks": "The bucket applies expiration to stored objects after 90 days in the supplied dev environment and three years in prod, independent of the backup flag. The bucket is tagged Confidential. If charger records must be retained longer for recovery, fraud investigation, or regulation, lifecycle expiration removes their availability. The required retention period is not specified in the files, so this is a policy-validation risk rather than a demonstrated compliance violation.",
+    "exploitationScenario": "An incident is discovered after the configured expiration period and historical raw messages needed to reconstruct actions are no longer available."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-016-A",
+     "description": "Align lifecycle deletion with an approved retention and recovery policy.",
+     "implementationDetails": "Define retention by data class and environment, review lifecycle expiration against legal and incident-response requirements, and preserve protected copies or use Object Lock where immutability is required. Test retrieval from archival tiers.",
+     "awsServiceContext": [
+      "S3",
+      "AWS Backup"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:133-147 lifecycle expiration is 90 days outside prod or three years in prod",
+    "cdk.ts:518-519 data-lake bucket is tagged Confidential",
+    "cdk.json:42 supplied environment is dev"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "step": 1,
+   "action": "list_files",
+   "input": {},
+   "parse_error": null,
+   "output_tokens": 76,
+   "input_tokens": 584,
+   "observation_chars": 100
+  },
+  {
+   "step": 2,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 1,
+    "end": 200
+   },
+   "parse_error": null,
+   "output_tokens": 101,
+   "input_tokens": 657,
+   "observation_chars": 9771
+  },
+  {
+   "step": 3,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 201,
+    "end": 400
+   },
+   "parse_error": null,
+   "output_tokens": 78,
+   "input_tokens": 3304,
+   "observation_chars": 11508
+  },
+  {
+   "step": 4,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 401,
+    "end": 600
+   },
+   "parse_error": null,
+   "output_tokens": 76,
+   "input_tokens": 6123,
+   "observation_chars": 12016
+  },
+  {
+   "step": 5,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 590,
+    "end": 621
+   },
+   "parse_error": null,
+   "output_tokens": 78,
+   "input_tokens": 9082,
+   "observation_chars": 1448
+  },
+  {
+   "step": 6,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.json",
+    "start": 1,
+    "end": 57
+   },
+   "parse_error": null,
+   "output_tokens": 744,
+   "input_tokens": 9574,
+   "observation_chars": 2066
+  },
+  {
+   "step": 7,
+   "action": "read_file",
+   "input": {
+    "path": "diagram.py",
+    "start": 1,
+    "end": 91
+   },
+   "parse_error": null,
+   "output_tokens": 95,
+   "input_tokens": 10382,
+   "observation_chars": 3616
+  },
+  {
+   "step": 8,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS API Gateway REST API methods default authorization NONE resource policy IP allow 0.0.0.0/0 CORS wildcard dataTraceEnabled sensitive logging throttling WAF OWASP broken access control CWE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 334,
+   "input_tokens": 11577,
+   "observation_chars": 1357
+  },
+  {
+   "step": 9,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS public Network Load Balancer TCP listener without TLS mutual authentication internet facing ECS Fargate unpinned public registry image supply chain security group unrestricted outbound no autoscaling DoS CWE MITRE ATT&CK"
+   },
+   "parse_error": null,
+   "output_tokens": 127,
+   "input_tokens": 12059,
+   "observation_chars": 1540
+  },
+  {
+   "step": 10,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS IoT Core overly broad iot Publish Connect Receive resource arn * cross-device topic spoofing authorization thing policy MQTT rule SELECT charger/+/messages untrusted payload MITRE CWE"
+   },
+   "parse_error": null,
+   "output_tokens": 202,
+   "input_tokens": 12556,
+   "observation_chars": 1380
+  },
+  {
+   "step": 11,
+   "action": "finish",
+   "input": {
+    "threats": [
+     {
+      "threatID": "THREAT-001",
+      "threatName": "Admin API permits unauthenticated public invocation",
+      "affectedComponents": [
+       "API Gateway AdminApi",
+       "GET /chargers",
+       "ListChargersAdmin Lambda"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Information Disclosure",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control",
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-306",
+      "vulnerabilityDetails": {
+       "howItWorks": "The regional API allows any principal from permitted source IPs, and GET /chargers specifies no authorizer or IAM authorization. The supplied context permits 0.0.0.0/0, so the IP condition excludes no IPv4 clients. CORS does not authenticate requests.",
+       "exploitationScenario": "An internet client calls the deployed /chargers endpoint without credentials and receives its response. If the example handler is replaced with a real administrative handler without changing the method controls, the same path exposes administrative data or actions."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-001-A",
+        "description": "Require authenticated, authorized administrators on every admin method.",
+        "implementationDetails": "Configure a Cognito or Lambda authorizer, or AWS_IAM authorization with least-privilege execute-api permissions. Enforce administrator roles and resource-level checks in the handler; test anonymous requests are denied.",
+        "awsServiceContext": [
+         "API Gateway",
+         "IAM",
+         "Lambda"
+        ]
+       },
+       {
+        "recommendationID": "REC-001-B",
+        "description": "Make network restrictions an additional control, not the identity control.",
+        "implementationDetails": "Replace 0.0.0.0/0 with approved CIDRs or use a private API and VPC endpoint; fail deployment if the production allowlist is empty or contains a universal CIDR.",
+        "awsServiceContext": [
+         "API Gateway",
+         "VPC"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:418-449 resource policy allows AnyPrincipal, subject only to the source-IP deny",
+       "cdk.ts:473-476 GET method has no authorizer",
+       "cdk.ts:600 default allowed CIDR is 0.0.0.0/0",
+       "cdk.json:42-46 deployed context sets adminApiAllowedIps to 0.0.0.0/0"
+      ]
+     },
+     {
+      "threatID": "THREAT-002",
+      "threatName": "Public OCPP listener has no configured transport authentication or TLS",
+      "affectedComponents": [
+       "NetworkLoadBalancedFargateService",
+       "OCPP listener",
+       "charger-to-handler connection"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Tampering",
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures",
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1557 - Adversary-in-the-Middle",
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-319",
+      "vulnerabilityDetails": {
+       "howItWorks": "The OCPP service exposes a public load balancer on port 8080 in the supplied context. The stack configures neither a TLS listener and certificate nor mTLS or charger authentication. The IaC therefore does not establish confidentiality or charger identity for that connection; whether an eventual application image supplies its own TLS is not shown.",
+       "exploitationScenario": "A client connects to the public OCPP port while impersonating a charger, or a network-positioned adversary observes or alters traffic if the deployed protocol uses plaintext."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-002-A",
+        "description": "Protect and authenticate OCPP connections.",
+        "implementationDetails": "Use a TLS listener with managed certificates and enforce end-to-end TLS as appropriate. Implement charger-specific mutual TLS or equivalent OCPP identity and authorization in the handler; reject plaintext and verify certificate lifecycle and revocation.",
+        "awsServiceContext": [
+         "Elastic Load Balancing",
+         "ACM",
+         "ECS",
+         "AWS IoT Core"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:194-221 publicLoadBalancer and listenerPort are set without TLS certificate or protocol configuration",
+       "cdk.json:45 OCPP port is 8080",
+       "cdk.ts:192 handler uses a sample image rather than implemented charger authentication"
+      ]
+     },
+     {
+      "threatID": "THREAT-003",
+      "threatName": "Internet-facing OCPP service can be exhausted without configured abuse controls",
+      "affectedComponents": [
+       "Public NLB",
+       "Fargate OCPP tasks",
+       "NAT-dependent application traffic"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-770",
+      "vulnerabilityDetails": {
+       "howItWorks": "The NLB is public and the service is configured with a fixed desired task count of one in dev or two in prod. The stack contains no connection, message-size, or per-device rate controls and no service autoscaling policy. An attacker can consume connections or task resources; an NLB does not supply application-layer request throttling.",
+       "exploitationScenario": "An adversary opens many OCPP connections or sends resource-intensive frames until the small task pool cannot serve legitimate chargers."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-003-A",
+        "description": "Limit abusive OCPP traffic and scale for legitimate load.",
+        "implementationDetails": "Apply connection, message-size, timeout, and authenticated-device quotas in the OCPP handler. Configure ECS target-tracking autoscaling, load tests, health alarms, and suitable AWS Shield/network-edge protections; note that API Gateway throttling does not protect this TCP listener.",
+        "awsServiceContext": [
+         "ECS",
+         "Elastic Load Balancing",
+         "CloudWatch",
+         "AWS Shield"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:71 NLB security group rule permits any IPv4 source on the OCPP port",
+       "cdk.ts:212-218 public load balancer and fixed desiredCount",
+       "cdk.ts:194-222 service definition contains no autoscaling or OCPP-layer abuse control"
+      ]
+     },
+     {
+      "threatID": "THREAT-004",
+      "threatName": "Unpinned sample container image is used for the privileged public workload",
+      "affectedComponents": [
+       "OCPP handler container",
+       "ECS Fargate task role",
+       "software supply chain"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A06:2021-Vulnerable and Outdated Components",
+        "A08:2021-Software and Data Integrity Failures"
+       ],
+       "mitreATT&CK": [
+        "T1195.002 - Compromise Software Supply Chain",
+        "T1610 - Deploy Container"
+       ]
+      },
+      "cwe": "CWE-494",
+      "vulnerabilityDetails": {
+       "howItWorks": "The internet-facing handler loads amazon/amazon-ecs-sample from a registry without a digest, and the container receives the task role. The source does not provide an implemented OCPP handler, image pinning, provenance checks, or vulnerability-gated promotion. An image change or compromised deployment path could change executable code without an IaC diff.",
+       "exploitationScenario": "A mutable or substituted image is deployed and uses task credentials to read telemetry, alter data-lake objects, or publish IoT messages. This is a supply-chain risk, not evidence that the named sample image is malicious."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-004-A",
+        "description": "Deploy a reviewed OCPP image with immutable provenance.",
+        "implementationDetails": "Build an application image in a controlled pipeline; reference an approved ECR image digest, scan it, produce and verify provenance, and block vulnerable or unapproved releases. Remove data permissions not required by the handler.",
+        "awsServiceContext": [
+         "ECR",
+         "ECS",
+         "IAM"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:190-199 registry sample image is assigned to the public Fargate service",
+       "cdk.ts:224-234 task role receives IoT, S3, DynamoDB and SQS permissions"
+      ]
+     },
+     {
+      "threatID": "THREAT-005",
+      "threatName": "Shared Lambda execution role merges administrative and processing privileges",
+      "affectedComponents": [
+       "LambdaExecutionRole",
+       "ListChargersAdmin",
+       "AutoResponseHandler",
+       "SqsToSfnTrigger"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Information Disclosure",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1078.004 - Cloud Accounts",
+        "T1098 - Account Manipulation"
+       ]
+      },
+      "cwe": "CWE-269",
+      "vulnerabilityDetails": {
+       "howItWorks": "All three functions use the same explicitly supplied IAM role. Grants to the individual functions consequently accumulate on that role: the admin handler's effective credentials can include the auto-response function's DynamoDB write access and the queue trigger's SQS consume and state-machine start permissions, regardless of the admin handler's stated read-only purpose.",
+       "exploitationScenario": "If the public admin handler becomes exploitable or its code is changed, its role credentials can be used to modify telemetry or initiate workflows rather than merely list chargers."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-005-A",
+        "description": "Assign a separate least-privilege execution role to each Lambda.",
+        "implementationDetails": "Remove the shared role parameter or create dedicated roles. Grant ListChargersAdmin only required reads, AutoResponseHandler only verified heartbeat operations, and SqsToSfnTrigger only queue consumption and StartExecution on the named state machine. Review synthesized IAM policies.",
+        "awsServiceContext": [
+         "IAM",
+         "Lambda",
+         "DynamoDB",
+         "SQS",
+         "Step Functions"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:93-100 one LambdaExecutionRole is created",
+       "cdk.ts:175-184 AutoResponseHandler uses it and receives DynamoDB read/write",
+       "cdk.ts:375-384 SqsToSfnTrigger uses it and receives workflow and queue grants",
+       "cdk.ts:459-471 ListChargersAdmin uses the same role despite a read-specific grant"
+      ]
+     },
+     {
+      "threatID": "THREAT-006",
+      "threatName": "Broad IoT publishing rights enable cross-charger message spoofing",
+      "affectedComponents": [
+       "FargateTaskRole",
+       "StepFunctionsRole",
+       "IoT Core response topics",
+       "chargers"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Tampering",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1078.004 - Cloud Accounts",
+        "T1565 - Data Manipulation"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The Fargate role is allowed IoT actions against an account-wide wildcard ARN, and the state-machine role can publish to every topic. The workflow constructs its response topic using chargerId from its input. These permissions do not confine a compromised workload or a forged workflow input to the originating charger's topic.",
+       "exploitationScenario": "An attacker controlling a task, shared Lambda credentials capable of starting the workflow, or an accepted message with a forged chargerId causes a response to be published to another charger's topic. The outcome depends on downstream device subscriptions and IoT policies, which this stack does not define."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Critical",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-006-A",
+        "description": "Bind IoT permissions and response routing to verified device identity.",
+        "implementationDetails": "Scope task actions to required topic, client, and topicfilter ARNs; remove unnecessary Receive or Connect actions. Authorize chargerId against an authenticated principal before a workflow publishes, and constrain the state-machine role to the response topic namespace.",
+        "awsServiceContext": [
+         "AWS IoT Core",
+         "IAM",
+         "Step Functions",
+         "ECS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:225-229 Fargate IoT actions use an account-wide wildcard ARN",
+       "cdk.ts:311-320 response topic derives from $.chargerId and task resource is topic/*",
+       "cdk.ts:389-392 state-machine role grants iot:Publish on topic/*"
+      ]
+     },
+     {
+      "threatID": "THREAT-007",
+      "threatName": "Untrusted IoT message body is promoted into storage keys and device responses without validation",
+      "affectedComponents": [
+       "IoT MessageRule",
+       "MessageQueue",
+       "SqsToSfnTrigger",
+       "WorkflowOrchestration",
+       "DynamoDB",
+       "S3",
+       "IoT response topics"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Tampering",
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A03:2021-Injection",
+        "A04:2021-Insecure Design",
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1565 - Data Manipulation"
+       ]
+      },
+      "cwe": "CWE-20",
+      "vulnerabilityDetails": {
+       "howItWorks": "The IoT rule forwards SELECT * messages from charger/+/messages without recording a verified topic-derived identity in the workflow input. The trigger passes record.body unchanged. The workflow trusts chargerId, timestamp, payload, messageId and optional responsePayload when writing records, forming object keys and choosing the response topic. There is no schema, size, provenance, or authorization check in the shown path.",
+       "exploitationScenario": "A device authorized to publish a matching message, or a principal able to send to the queue, supplies another charger's ID and arbitrary payload. The workflow stores misattributed telemetry, overwrites an existing object key with the same chargerId/messageId, or publishes a forged response. No claim is made that anonymous internet users can publish directly to IoT Core."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-007-A",
+        "description": "Validate and authenticate messages at the trust boundary.",
+        "implementationDetails": "Use IoT policies restricted to each device's topics; include the authenticated topic or principal in rule output. In a validation Lambda or initial workflow state, enforce a JSON schema, bounds and allowed fields, match chargerId to authenticated identity, authorize responsePayload, and reject malformed messages to a monitored DLQ.",
+        "awsServiceContext": [
+         "AWS IoT Core",
+         "SQS",
+         "Lambda",
+         "Step Functions"
+        ]
+       },
+       {
+        "recommendationID": "REC-007-B",
+        "description": "Make writes resistant to replay and collisions.",
+        "implementationDetails": "Use stable validated message identifiers, conditional DynamoDB writes, deduplication/idempotency records, and S3 key rules that prevent unintended logical overwrites.",
+        "awsServiceContext": [
+         "DynamoDB",
+         "S3",
+         "Step Functions"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:267-282 IoT rule forwards SELECT * from charger/+/messages",
+       "cdk.ts:358-365 trigger uses record.body directly as execution input",
+       "cdk.ts:288-304 storage fields and S3 key come from input",
+       "cdk.ts:311-327 input controls response destination and payload"
+      ]
+     },
+     {
+      "threatID": "THREAT-008",
+      "threatName": "Replay and poison messages can amplify processing or block a queue batch",
+      "affectedComponents": [
+       "MessageQueue",
+       "SqsToSfnTrigger",
+       "Step Functions workflow",
+       "message DLQ"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service",
+        "T1565 - Data Manipulation"
+       ]
+      },
+      "cwe": "CWE-400",
+      "vulnerabilityDetails": {
+       "howItWorks": "The trigger starts one execution per record and throws on an error while processing a batch. There is no deduplication check or partial-batch failure response. A record processed before a later record fails can be retried with the batch, producing duplicate executions and writes; persistent invalid records can repeatedly consume retries before DLQ transfer. No reserved concurrency or execution-start rate limit is configured.",
+       "exploitationScenario": "An authorized or compromised publisher sends high-volume or malformed messages. Repeated retries start duplicate workflows, increase costs and delay legitimate charger telemetry."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "High",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-008-A",
+        "description": "Bound processing and make retries safe.",
+        "implementationDetails": "Validate before StartExecution, use a per-message idempotency key and conditional write, configure Lambda SQS ReportBatchItemFailures or process records individually, set reserved/max event-source concurrency as appropriate, and alarm on DLQ depth, message age and execution failures.",
+        "awsServiceContext": [
+         "SQS",
+         "Lambda",
+         "Step Functions",
+         "DynamoDB",
+         "CloudWatch"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:156-164 queue has five-receive DLQ threshold",
+       "cdk.ts:352-383 trigger iterates records, starts executions, throws on error and uses batches of five",
+       "cdk.ts:288-307 workflow writes items and objects without shown conditional or deduplication controls"
+      ]
+     },
+     {
+      "threatID": "THREAT-009",
+      "threatName": "Configured backup flags do not enable recovery and stateful resources can be destroyed",
+      "affectedComponents": [
+       "DynamoDB TelemetryStore",
+       "S3 DataLake",
+       "Step Functions logs",
+       "deployment configuration"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1485 - Data Destruction",
+        "T1490 - Inhibit System Recovery"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "The code reads featureFlags:ENABLE_BACKUPS with tryGetContext and requires a boolean true. The supplied cdk.json places ENABLE_BACKUPS under top-level featureFlags, not context, so that value is not supplied by the shown CDK context. Unless separately passed at deployment, enableBackups is false: DynamoDB point-in-time recovery is off, the table and bucket use DESTROY, and the bucket auto-deletes its objects. S3 versioning is enabled but does not prevent deliberate stack deletion with auto-delete.",
+       "exploitationScenario": "A malicious or mistaken stack deletion or destructive update removes telemetry and data-lake objects, leaving no IaC-configured point-in-time recovery for the table."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Critical",
+       "availability": "Critical"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-009-A",
+        "description": "Correct flag sourcing and make production recovery fail-safe.",
+        "implementationDetails": "Move feature flags into CDK context or read the intended configuration explicitly. Default production backups to enabled, require DynamoDB PITR and RETAIN for critical stores, disable production autoDeleteObjects, and verify restore procedures with deployment tests.",
+        "awsServiceContext": [
+         "CDK",
+         "DynamoDB",
+         "S3",
+         "AWS Backup"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:118-120 DynamoDB retention and PITR depend on enableBackups",
+       "cdk.ts:127-130 S3 retention and auto-deletion depend on enableBackups",
+       "cdk.ts:601-602 flags are read from CDK context",
+       "cdk.json:19-47 context contains no featureFlags values",
+       "cdk.json:53-56 featureFlags are instead top-level"
+      ]
+     },
+     {
+      "threatID": "THREAT-010",
+      "threatName": "Sensitive execution and API request data can be disclosed through diagnostic logs",
+      "affectedComponents": [
+       "Admin API stage",
+       "Step Functions LogGroup",
+       "CloudWatch Logs",
+       "AutoResponseHandler",
+       "ListChargersAdmin"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures",
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage Object"
+       ]
+      },
+      "cwe": "CWE-532",
+      "vulnerabilityDetails": {
+       "howItWorks": "API Gateway data tracing is enabled, the state machine logs at ALL with execution data included, and both example handlers log entire events or requests. Charger payloads, identifiers, administrative request fields, and possible credentials in headers or bodies can consequently enter CloudWatch Logs, depending on actual request contents and API Gateway redaction. Logs have one-month retention but no shown masking policy.",
+       "exploitationScenario": "A principal with access to application log groups reads charger data or sensitive request fields that did not need to be retained in diagnostic output."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Low",
+       "availability": "Low"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-010-A",
+        "description": "Minimize and protect logged data.",
+        "implementationDetails": "Disable production API data tracing, set Step Functions includeExecutionData to false unless specifically required, log bounded metadata instead of full events, apply log data protection and least-privilege log access, and test redaction with representative sensitive requests.",
+        "awsServiceContext": [
+         "API Gateway",
+         "Step Functions",
+         "Lambda",
+         "CloudWatch Logs"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:421-425 API stage enables INFO logging and dataTraceEnabled",
+       "cdk.ts:333-340 state machine logs ALL and includes execution data",
+       "cdk.ts:172-174 auto-response handler logs the event",
+       "cdk.ts:462-464 admin handler logs the request"
+      ]
+     },
+     {
+      "threatID": "THREAT-011",
+      "threatName": "Audit and detection coverage is incomplete for public and data-plane activity",
+      "affectedComponents": [
+       "Admin API",
+       "S3 DataLake",
+       "DynamoDB TelemetryStore",
+       "IoT ingestion",
+       "CloudWatch"
+      ],
+      "frameworks": {
+       "stride": [
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1562.008 - Disable or Modify Cloud Logs"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "The API stage configures execution logging but no access-log destination or structured per-request access-log format. The bucket has no configured server access logs, and the stack defines no alarms for authentication abuse, DLQ growth, workflow failures, or anomalous data activity. These omissions do not prove account-level CloudTrail or GuardDuty are absent, but the stack does not establish them.",
+       "exploitationScenario": "An attacker probes the public API or poisons charger messages; responders lack a consistently configured request audit trail and timely workload alarms to identify the source and scope."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-011-A",
+        "description": "Add actionable audit trails and alerts.",
+        "implementationDetails": "Configure API Gateway accessLogDestination and a structured accessLogFormat; enable appropriate account-level CloudTrail data events for sensitive S3 objects and DynamoDB activity, IoT logs where needed, and alarms on API errors, anomalous invocation volume, queue age/DLQ depth and workflow failures. Protect audit logs from modification.",
+        "awsServiceContext": [
+         "API Gateway",
+         "CloudWatch",
+         "CloudTrail",
+         "S3",
+         "DynamoDB",
+         "AWS IoT Core"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:421-426 API deployOptions have no accessLogDestination or accessLogFormat",
+       "cdk.ts:127-149 bucket configuration contains no server-access-logging destination",
+       "cdk.ts:156-164 DLQ is created without a shown alarm",
+       "cdk.ts:341 tracing depends on the context flag"
+      ]
+     },
+     {
+      "threatID": "THREAT-012",
+      "threatName": "Unrestricted workload egress facilitates exfiltration after compromise",
+      "affectedComponents": [
+       "FargateSg",
+       "LambdaSg",
+       "Fargate tasks",
+       "VPC-connected Lambda"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1041 - Exfiltration Over C2 Channel",
+        "T1071 - Application Layer Protocol"
+       ]
+      },
+      "cwe": "CWE-668",
+      "vulnerabilityDetails": {
+       "howItWorks": "Both workload security groups allow all outbound traffic. Private subnets have NAT egress. If a public handler or Lambda is compromised, it can connect to attacker-controlled internet destinations in addition to permitted AWS services. Egress alone does not cause compromise, but removes a containment boundary.",
+       "exploitationScenario": "An attacker who obtains code execution in the OCPP task reads data using its task role and sends it to an external endpoint through NAT."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-012-A",
+        "description": "Constrain egress and monitor destinations.",
+        "implementationDetails": "Set allowAllOutbound to false and permit only required ports and destinations; use VPC endpoints and endpoint policies for AWS services, and controlled egress filtering plus VPC Flow Logs for necessary internet access. Verify IoT endpoint connectivity before enforcement.",
+        "awsServiceContext": [
+         "VPC",
+         "Security Groups",
+         "VPC Endpoints",
+         "ECS",
+         "Lambda"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:48-62 private subnets have egress through NAT",
+       "cdk.ts:73-85 Fargate and Lambda groups allowAllOutbound",
+       "cdk.ts:201-205 task is configured to contact an IoT endpoint"
+      ]
+     },
+     {
+      "threatID": "THREAT-013",
+      "threatName": "Data lake does not explicitly reject insecure transport",
+      "affectedComponents": [
+       "S3 DataLake",
+       "Fargate and Step Functions S3 access"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1557 - Adversary-in-the-Middle"
+       ]
+      },
+      "cwe": "CWE-319",
+      "vulnerabilityDetails": {
+       "howItWorks": "The bucket enables SSE-S3 encryption at rest and blocks public access, but does not set enforceSSL or an equivalent bucket-policy deny on aws:SecureTransport=false. Authorized clients using an insecure S3 endpoint are therefore not rejected by a stack-defined bucket transport policy. This is a defense-in-depth gap; the code does not show that its AWS SDK clients actually use HTTP.",
+       "exploitationScenario": "A misconfigured authorized client submits a request over HTTP, exposing object contents or request metadata in transit to a network-positioned adversary."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-013-A",
+        "description": "Require TLS for all data-lake requests.",
+        "implementationDetails": "Set enforceSSL: true on the CDK bucket or add an explicit bucket-policy deny when aws:SecureTransport is false; verify HTTPS access in all integrations.",
+        "awsServiceContext": [
+         "S3",
+         "IAM"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:126-149 DataLake bucket sets encryption and public-access blocking but no enforceSSL or transport-deny policy",
+       "cdk.ts:150-151 and 298-307 authorized components read or write the bucket"
+      ]
+     },
+     {
+      "threatID": "THREAT-014",
+      "threatName": "Infrastructure code and inline trigger contain deployment and processing blockers",
+      "affectedComponents": [
+       "CDK synthesis",
+       "SQS-to-Step Functions integration",
+       "SqsToSfnTrigger Lambda",
+       "optional IoT Analytics"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A06:2021-Vulnerable and Outdated Components"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-703",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack calls addEventSource on a Step Functions StateMachine even though SQS event sources attach to supported consumers such as Lambda, not directly to that state-machine construct. The later SQS-triggered Lambda already expresses the intended integration. Its inline Node.js 18 handler requires the v2 aws-sdk package without packaging it; the managed Node.js 18 runtime supplies AWS SDK for JavaScript v3 rather than guaranteeing that v2 import. The optional analytics branch also calls grantRead/grantWrite on low-level IoT Cfn resources, which require verification against the installed CDK API. These are availability and deployment-validity findings, not evidence of a successful attack.",
+       "exploitationScenario": "Type-checked CDK synthesis fails at the unsupported method, preventing a secure stack update; if that call is removed but the dependency is not packaged or migrated, queued messages fail at Lambda initialization, retry, and eventually reach the DLQ."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-014-A",
+        "description": "Make synthesis and the queue trigger executable before deployment.",
+        "implementationDetails": "Remove workflow.addEventSource and retain the Lambda SQS event source or implement a supported integration. Bundle the required SDK dependency or use modular @aws-sdk/client-sfn; select a supported Lambda runtime. Run type checking, CDK synth, integration tests, and a queued-message smoke test in CI, including the optional analytics configuration.",
+        "awsServiceContext": [
+         "CDK",
+         "Lambda",
+         "SQS",
+         "Step Functions",
+         "AWS IoT Analytics"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:343-350 calls workflow.addEventSource and comments that a Lambda trigger is normally needed",
+       "cdk.ts:352-382 later defines that Lambda trigger and imports aws-sdk in inline code",
+       "cdk.ts:353 selects NODEJS_18_X runtime",
+       "cdk.ts:542-543 optional analytics code calls grantRead and grantWrite on Cfn resources"
+      ]
+     },
+     {
+      "threatID": "THREAT-015",
+      "threatName": "Declared NLB security group is not attached to the load balancer",
+      "affectedComponents": [
+       "NlbSg",
+       "OCPP NLB",
+       "FargateSg",
+       "charger connectivity"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "A security group named NlbSg receives the public OCPP ingress rule, and FargateSg allows traffic from that group. The NetworkLoadBalancedFargateService configuration does not attach NlbSg to its load balancer. Consequently the declared source-group trust boundary does not itself authorize traffic from the created NLB. The precise connectivity outcome depends on synthesized NLB security-group and target-source behavior and must be tested; the code alone does not establish that all charger connections fail.",
+       "exploitationScenario": "An operator assumes the declared group protects the NLB and permits its traffic to tasks. The actual listener may use different security-group behavior, causing unexpected exposure or blocked OCPP connections during deployment."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-015-A",
+        "description": "Make the intended NLB-to-task network boundary explicit and verify it.",
+        "implementationDetails": "Attach and configure an NLB security group using supported CDK properties or configure target security-group rules for the actual NLB traffic source. Inspect the synthesized load balancer, listener, target group and security groups; test external charger connectivity and rejected traffic.",
+        "awsServiceContext": [
+         "Elastic Load Balancing",
+         "EC2 Security Groups",
+         "ECS",
+         "CDK"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:65-79 NlbSg is created and referenced as FargateSg's allowed source",
+       "cdk.ts:194-222 service is created without an NlbSg attachment"
+      ]
+     },
+     {
+      "threatID": "THREAT-016",
+      "threatName": "Production-classified data expires automatically after the configured lifecycle period",
+      "affectedComponents": [
+       "S3 DataLake",
+       "telemetry retention",
+       "incident investigation"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service",
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1485 - Data Destruction"
+       ]
+      },
+      "cwe": "CWE-404",
+      "vulnerabilityDetails": {
+       "howItWorks": "The bucket applies expiration to stored objects after 90 days in the supplied dev environment and three years in prod, independent of the backup flag. The bucket is tagged Confidential. If charger records must be retained longer for recovery, fraud investigation, or regulation, lifecycle expiration removes their availability. The required retention period is not specified in the files, so this is a policy-validation risk rather than a demonstrated compliance violation.",
+       "exploitationScenario": "An incident is discovered after the configured expiration period and historical raw messages needed to reconstruct actions are no longer available."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-016-A",
+        "description": "Align lifecycle deletion with an approved retention and recovery policy.",
+        "implementationDetails": "Define retention by data class and environment, review lifecycle expiration against legal and incident-response requirements, and preserve protected copies or use Object Lock where immutability is required. Test retrieval from archival tiers.",
+        "awsServiceContext": [
+         "S3",
+         "AWS Backup"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:133-147 lifecycle expiration is 90 days outside prod or three years in prod",
+       "cdk.ts:518-519 data-lake bucket is tagged Confidential",
+       "cdk.json:42 supplied environment is dev"
+      ]
+     }
+    ]
+   },
+   "parse_error": null,
+   "output_tokens": 9822,
+   "input_tokens": 13029,
+   "n_threats": 16
+  }
+ ],
+ "finished": true,
+ "stop_reason": "finish",
+ "n_steps": 11,
+ "tool_calls": {
+  "list_files": 1,
+  "read_file": 6,
+  "search_code": 0,
+  "lookup_knowledge": 3
+ },
+ "completion": {
+  "error": null,
+  "input_tokens": 88927,
+  "output_tokens": 11733
+ },
+ "parse_error": null,
+ "n_generated": 16,
+ "n_reference": 7,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.0,
+  "affected_components_recall": 0.25,
+  "cwe_recall": 0.14285714285714285,
+  "mitre_recall": 0.35714285714285715,
+  "owasp_recall": 1.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 16,
+  "n_reference": 7,
+  "tp": 0,
+  "fp": 16,
+  "fn": 7,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007"
+  ],
+  "unmatched_generated": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007",
+   "THREAT-008",
+   "THREAT-009",
+   "THREAT-010",
+   "THREAT-011",
+   "THREAT-012",
+   "THREAT-013",
+   "THREAT-014",
+   "THREAT-015",
+   "THREAT-016"
+  ]
+ }
+}

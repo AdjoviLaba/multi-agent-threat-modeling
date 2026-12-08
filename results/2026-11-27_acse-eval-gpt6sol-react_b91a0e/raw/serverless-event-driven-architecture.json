@@ -1,0 +1,224 @@
+{
+ "scenario": "serverless-event-driven-architecture",
+ "threats": [],
+ "steps": [
+  {
+   "step": 1,
+   "action": "list_files",
+   "input": {},
+   "parse_error": null,
+   "output_tokens": 71,
+   "input_tokens": 584,
+   "observation_chars": 101
+  },
+  {
+   "step": 2,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 1,
+    "end": 190
+   },
+   "parse_error": null,
+   "output_tokens": 95,
+   "input_tokens": 655,
+   "observation_chars": 9511
+  },
+  {
+   "step": 3,
+   "action": null,
+   "input": null,
+   "parse_error": "no Action / Action Input found",
+   "output_tokens": 32000,
+   "input_tokens": 3373,
+   "observation_chars": 56
+  },
+  {
+   "step": 4,
+   "action": null,
+   "input": null,
+   "parse_error": "no Action / Action Input found",
+   "output_tokens": 32000,
+   "input_tokens": 3389,
+   "observation_chars": 56
+  },
+  {
+   "step": 5,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 191,
+    "end": 380
+   },
+   "parse_error": null,
+   "output_tokens": 1995,
+   "input_tokens": 3403,
+   "observation_chars": 9890
+  },
+  {
+   "step": 6,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 381,
+    "end": 518
+   },
+   "parse_error": null,
+   "output_tokens": 70,
+   "input_tokens": 5913,
+   "observation_chars": 6539
+  },
+  {
+   "step": 7,
+   "action": null,
+   "input": null,
+   "parse_error": "no Action / Action Input found",
+   "output_tokens": 12720,
+   "input_tokens": 7733,
+   "observation_chars": 56
+  },
+  {
+   "step": 8,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.json",
+    "start": 1,
+    "end": 59
+   },
+   "parse_error": null,
+   "output_tokens": 84,
+   "input_tokens": 7849,
+   "observation_chars": 1962
+  },
+  {
+   "step": 9,
+   "action": "read_file",
+   "input": {
+    "path": "diagram.py",
+    "start": 1,
+    "end": 156
+   },
+   "parse_error": null,
+   "output_tokens": 113,
+   "input_tokens": 8615,
+   "observation_chars": 6242
+  },
+  {
+   "step": 10,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS API Gateway REST API public methods default authorization NONE missing WAF throttling request validation excessive data tracing; Lambda execution IAM privilege escalation and Step Functions StartExecution authorization CWE OWASP MITRE"
+   },
+   "parse_error": null,
+   "output_tokens": 239,
+   "input_tokens": 10459,
+   "observation_chars": 1498
+  },
+  {
+   "step": 11,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS S3 bucket default encryption SSE-S3 versus SSE-KMS require TLS bucket policy access logging object expiration versioned data; DynamoDB PITR streams encryption; SQS dead letter queue encryption shared with live processing; SNS topic encryption access policy EventBridge bus permissions"
+   },
+   "parse_error": null,
+   "output_tokens": 150,
+   "input_tokens": 10959,
+   "observation_chars": 1292
+  },
+  {
+   "step": 12,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS CloudWatch Logs Lambda logs sensitive event payload API Gateway dataTraceEnabled INFO Step Functions includeExecutionData ALL logging PII exfiltration; Firehose DirectPut noEncryptionConfig S3 encryption logging subscription log group mismatch"
+   },
+   "parse_error": null,
+   "output_tokens": 155,
+   "input_tokens": 11431,
+   "observation_chars": 1322
+  },
+  {
+   "step": 13,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "AWS Lambda SNS publish to own subscribed topic recursion loop; SQS queue used both primary event source and dead letter queue EventBridge SNS S3 DynamoDB poison message replay; FIFO queue as EventBridge target dead letter queue; DynamoDB streams onFailure SQS FIFO"
+   },
+   "parse_error": null,
+   "output_tokens": 604,
+   "input_tokens": 11906,
+   "observation_chars": 2042
+  },
+  {
+   "step": 14,
+   "action": "finish",
+   "input": null,
+   "parse_error": "unbalanced JSON object",
+   "output_tokens": 7561,
+   "input_tokens": 12521,
+   "n_threats": 0
+  }
+ ],
+ "finished": true,
+ "stop_reason": "finish (no threats field)",
+ "n_steps": 14,
+ "tool_calls": {
+  "list_files": 1,
+  "read_file": 5,
+  "search_code": 0,
+  "lookup_knowledge": 4
+ },
+ "completion": {
+  "error": null,
+  "input_tokens": 98790,
+  "output_tokens": 87857
+ },
+ "parse_error": "no threats returned",
+ "n_generated": 0,
+ "n_reference": 5,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 0.0,
+  "stride_false_positive": 0.0,
+  "affected_components_recall": 0.0,
+  "cwe_recall": 0.0,
+  "mitre_recall": 0.0,
+  "owasp_recall": 0.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 0,
+  "n_reference": 5,
+  "tp": 0,
+  "fp": 0,
+  "fn": 5,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005"
+  ],
+  "unmatched_generated": []
+ }
+}

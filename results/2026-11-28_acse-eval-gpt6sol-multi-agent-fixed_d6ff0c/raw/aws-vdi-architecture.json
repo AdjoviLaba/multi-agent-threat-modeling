@@ -1,0 +1,2867 @@
+{
+ "scenario": "aws-vdi-architecture",
+ "threats": [
+  {
+   "threatName": "WorkSpace authenticates testuser against an independently supplied directory",
+   "affectedComponents": [
+    "ExampleWorkspace",
+    "WorkSpaces directory d-xxxxxxxxxx",
+    "ManagedAD",
+    "testuser"
+   ],
+   "frameworks": {
+    "stride": [
+     "spoofing"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1078.002 - Domain Accounts"
+    ]
+   },
+   "cwe": "CWE-287",
+   "vulnerabilityDetails": {
+    "howItWorks": "The configured WorkSpaces directory ID takes precedence over the ID of the newly created ManagedAD. Consequently, ExampleWorkspace authenticates its hard-coded user, testuser, against the supplied directory rather than necessarily against ManagedAD. The code does not verify that the directories are the same.",
+    "exploitationScenario": "If the supplied ID identifies a different, registered directory, an attacker who controls an account named testuser in that directory can sign in to the WorkSpace while appearing to be the intended testuser from ManagedAD. This does not bypass authentication by the supplied directory."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Low",
+   "knowledgeRefs": [
+    "AWS-WS-01",
+    "AWS-DS-01",
+    "CWE-287",
+    "T1078.002"
+   ],
+   "threatID": "THREAT-001",
+   "riskScore": 3,
+   "riskLevel": "medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C001-A",
+     "description": "Make ExampleWorkspace use the ManagedAD created by this stack, rather than an independently supplied directory ID.",
+     "implementationDetails": "Remove the workspacesDirectoryId override and set ExampleWorkspace.directoryId to the ManagedAD resource's ref. Register that same directory for WorkSpaces before creating ExampleWorkspace, and make the WorkSpace depend on the registration. Provision or verify testuser in that directory before creating the WorkSpace.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "AWS Directory Service",
+      "AWS CloudFormation"
+     ],
+     "addresses": "precondition",
+     "effort": "medium"
+    }
+   ],
+   "residualRisk": "A person who legitimately controls testuser in ManagedAD could still sign in.",
+   "awsSpecificConsiderations": "A WorkSpaces directory must be registered before a WorkSpace can use it. Changing an existing WorkSpace's directory requires a migration or replacement plan.",
+   "_adequacy": {
+    "verdict": "adequate",
+    "reason": "Using the newly created ManagedAD resource’s ref for ExampleWorkspace.directoryId removes the independent directory ID that enables the described account substitution. Registering that same directory and verifying testuser there preserves the intended identity binding.",
+    "missing": null,
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C001",
+    "agent": "analyst[spoofing,elevation of privilege]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "FSx file changes lack configured file-access auditing",
+   "affectedComponents": [
+    "FSxWindows",
+    "FsxSecurityGroup",
+    "ManagedAD"
+   ],
+   "frameworks": {
+    "stride": [
+     "tampering",
+     "repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1565.001 - Stored Data Manipulation"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "FSxWindows is configured as a Windows file server, but its Windows configuration does not enable file-access audit logging. A user who can reach the file share and has write permission could alter or delete files without file-level audit records configured by this stack to attribute the changes.",
+    "exploitationScenario": "An attacker with a writable ManagedAD account and network access permitted to FSx over SMB changes shared files, then disputes making the changes."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Low",
+   "knowledgeRefs": [
+    "CWE-778"
+   ],
+   "threatID": "THREAT-002",
+   "riskScore": 3,
+   "riskLevel": "medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C002-A",
+     "description": "Enable centrally retained FSx file-access and share-access audit logs.",
+     "implementationDetails": "Add windowsConfiguration.auditLogConfiguration to FSxWindows with fileAccessAuditLogLevel and fileShareAccessAuditLogLevel set to SUCCESS_AND_FAILURE and auditLogDestination set to a dedicated CloudWatch Logs log group ARN. Configure that log group's retention and delivery permissions.",
+     "awsServiceContext": [
+      "Amazon FSx for Windows File Server",
+      "Amazon CloudWatch Logs"
+     ],
+     "addresses": "weakness",
+     "effort": "medium"
+    },
+    {
+     "recommendationID": "REC-C002-B",
+     "description": "Audit the actual writable files and folders so file changes produce attributable events.",
+     "implementationDetails": "On each writable FSxWindows share, apply inheritable Windows SACLs to the relevant folders for the ManagedAD users or groups with write access. Audit successful and failed writes, appends, deletes, and permission changes; verify that a test file modification records the user's identity in the configured CloudWatch log group.",
+     "awsServiceContext": [
+      "Amazon FSx for Windows File Server",
+      "AWS Directory Service",
+      "Amazon CloudWatch Logs"
+     ],
+     "addresses": "weakness",
+     "effort": "medium"
+    }
+   ],
+   "residualRisk": "Audit records attribute an AD identity, not necessarily the individual using a compromised account.",
+   "awsSpecificConsiderations": "Enabling FSx audit-log delivery alone does not ensure that file changes are logged: Windows file and folder SACLs determine which file-access events are generated.",
+   "_adequacy": {
+    "verdict": "adequate",
+    "reason": "The recommendations enable FSx audit delivery and require inheritable SACLs on writable files and folders, so the described file changes would generate centrally retained, attributable audit records. They also require a test modification to verify logging.",
+    "missing": null,
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C002",
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "Managed AD privilege changes lack configured central audit forwarding",
+   "affectedComponents": [
+    "ManagedAD"
+   ],
+   "frameworks": {
+    "stride": [
+     "repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1098.007 - Additional Local or Domain Groups"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack provisions ManagedAD without configuring directory security-log forwarding or monitoring of privileged group changes. Although this does not establish that the directory has no internal logs or account-level monitoring, the stack provides no centrally retained record for attributing such changes.",
+    "exploitationScenario": "An attacker who obtains an account authorized to edit directory groups adds another account to a privileged group and later denies making the change. Investigators cannot rely on a directory audit stream configured by this stack to establish who did it."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "High",
+    "availability": "Low"
+   },
+   "likelihood": "Low",
+   "knowledgeRefs": [
+    "AWS-DS-01",
+    "CWE-778"
+   ],
+   "threatID": "THREAT-003",
+   "riskScore": 3,
+   "riskLevel": "medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C003-A",
+     "description": "Forward ManagedAD security logs to a retained central log group.",
+     "implementationDetails": "Create a dedicated CloudWatch Logs log group with retention and a resource policy permitting AWS Directory Service log delivery. Add a directoryservice.CfnLogSubscription whose directoryId is ManagedAD.ref and whose logGroupName is that log group's name.",
+     "awsServiceContext": [
+      "AWS Directory Service",
+      "Amazon CloudWatch Logs"
+     ],
+     "addresses": "weakness",
+     "effort": "medium"
+    },
+    {
+     "recommendationID": "REC-C003-B",
+     "description": "Generate and alert on privileged-group membership changes.",
+     "implementationDetails": "Configure a permitted domain-controller Group Policy for ManagedAD to audit Security Group Management successes and failures. On the forwarded security-log group, create CloudWatch metric filters and alarms for privileged-group membership addition events, including Windows event IDs 4728, 4732, and 4756, and validate them with an authorized test change.",
+     "awsServiceContext": [
+      "AWS Directory Service",
+      "Amazon CloudWatch Logs",
+      "Amazon CloudWatch"
+     ],
+     "addresses": "detection",
+     "effort": "medium"
+    }
+   ],
+   "residualRisk": "The logs identify the account that made a change but cannot, by themselves, prove who operated a compromised account.",
+   "awsSpecificConsiderations": "Directory Service log subscriptions forward security events to CloudWatch Logs; the directory's audit policy must also generate the relevant group-management events.",
+   "_adequacy": {
+    "verdict": "adequate",
+    "reason": "The recommendations configure centrally retained ManagedAD security logs and auditing for privileged-group membership changes, giving investigators a record of who made the change. They name the resources, audit setting, and event IDs needed to implement and validate the controls.",
+    "missing": null,
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C003",
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "WorkSpace user volumes are created without configured encryption",
+   "affectedComponents": [
+    "ExampleWorkspace",
+    "testuser"
+   ],
+   "frameworks": {
+    "stride": [
+     "information disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage"
+    ]
+   },
+   "cwe": "CWE-311",
+   "vulnerabilityDetails": {
+    "howItWorks": "The WorkSpace definition omits both root- and user-volume encryption settings. Those settings default to disabled, leaving testuser's desktop data without WorkSpaces volume encryption.",
+    "exploitationScenario": "An attacker who obtains access to a WorkSpace volume or its snapshot through separate storage-level permissions could read user data without needing a volume-encryption key."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "Low",
+   "knowledgeRefs": [
+    "AWS-WS-01",
+    "CWE-311"
+   ],
+   "threatID": "THREAT-004",
+   "riskScore": 3,
+   "riskLevel": "medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C004-A",
+     "description": "Encrypt both ExampleWorkspace volumes at provisioning.",
+     "implementationDetails": "Set rootVolumeEncryptionEnabled: true and userVolumeEncryptionEnabled: true on workspaces.CfnWorkspace('ExampleWorkspace'). Set volumeEncryptionKey to an AWS KMS key authorized for WorkSpaces volume encryption. Replace or migrate any already-created unencrypted WorkSpace rather than assuming a property update encrypts its existing volumes.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "AWS Key Management Service"
+     ],
+     "addresses": "weakness",
+     "effort": "medium"
+    }
+   ],
+   "residualRisk": "Users and principals legitimately authorized to access the running WorkSpace or decrypted data can still read it.",
+   "awsSpecificConsiderations": "WorkSpaces volume encryption is chosen when the WorkSpace is created; plan for replacement or migration of an existing unencrypted desktop.",
+   "_adequacy": {
+    "verdict": "adequate",
+    "reason": "The recommendation explicitly enables encryption for both WorkSpace volumes, specifies a KMS key, and addresses already-created unencrypted volumes through replacement or migration. This removes the described unencrypted-volume exposure for ExampleWorkspace and testuser.",
+    "missing": null,
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C004",
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "merged_from": []
+   }
+  },
+  {
+   "threatName": "An authorized SMB client can exhaust the single-AZ FSx file system",
+   "affectedComponents": [
+    "FSxWindows",
+    "FsxSecurityGroup",
+    "PrivateWorkload subnet, first Availability Zone"
+   ],
+   "frameworks": {
+    "stride": [
+     "denial of service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499.002 - Service Exhaustion Flood"
+    ]
+   },
+   "cwe": "CWE-400",
+   "vulnerabilityDetails": {
+    "howItWorks": "FSxWindows has 300 GiB of storage and 32 MBps of throughput in one subnet. The stack configures no per-client storage quota or rate limit. A client with write permission and an allowed SMB network path could fill the file system or saturate its throughput, denying service to other clients. Single-AZ placement provides no second-AZ file server in this configuration.",
+    "exploitationScenario": "An attacker with write access to the share from a host admitted by FsxSecurityGroup repeatedly writes large files or generates sustained SMB traffic, preventing legitimate users from writing files or obtaining timely responses. The stack does not establish that ExampleWorkspace itself has the required SMB path."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Low",
+   "knowledgeRefs": [
+    "AWS-FSX-01"
+   ],
+   "threatID": "THREAT-005",
+   "riskScore": 3,
+   "riskLevel": "medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-C005-A",
+     "description": "Prevent one writable identity from filling FSxWindows.",
+     "implementationDetails": "Configure hard per-user storage quotas on FSxWindows for ManagedAD accounts permitted to write to its shares. Set quotas below the 300 GiB file-system capacity, reserve space for other users and operations, and limit share and NTFS write permissions to groups that require them.",
+     "awsServiceContext": [
+      "Amazon FSx for Windows File Server",
+      "AWS Directory Service"
+     ],
+     "addresses": "weakness",
+     "effort": "medium"
+    },
+    {
+     "recommendationID": "REC-C005-B",
+     "description": "Enforce per-client limits on both SMB reads and writes before traffic reaches FSxWindows.",
+     "implementationDetails": "Place administrator-managed EC2 Linux SMB forwarding gateways between admitted clients and FSxWindows. Replace the FsxSecurityGroup TCP 445 ingress rule from VdiWorkloadSg with ingress from a dedicated gateway security group; do not permit a direct client path to FSxWindows. Have clients connect through a gateway using the FSx SMB hostname so SMB authentication continues to target FSxWindows, and forward TCP 445 with source NAT so return traffic also traverses that gateway. On each gateway, use Linux tc: classify client-to-FSx traffic by client source IP on ingress using an IFB device, and FSx-to-client traffic by client destination IP on egress. Apply separate enforced ceilings of, for example, 4 MB/s in each direction per client, below the 32 MBps FSxWindows throughput capacity. Admit a client through VdiWorkloadSg only after its gateway route and both traffic limits are verified; apply the same requirement to ExampleWorkspace if it is subsequently given SMB access.",
+     "awsServiceContext": [
+      "Amazon EC2",
+      "Amazon EC2 Security Groups",
+      "Amazon VPC",
+      "Amazon FSx for Windows File Server"
+     ],
+     "addresses": "weakness",
+     "effort": "high"
+    },
+    {
+     "recommendationID": "REC-C005-C",
+     "description": "Remove the separate single-Availability-Zone file-server dependency.",
+     "implementationDetails": "Provision FSxWindows as a supported MULTI_AZ FSx for Windows deployment using PrivateWorkload subnets in both Availability Zones and a preferred subnet. Migrate the shares if the existing single-AZ file system cannot be converted in place.",
+     "awsServiceContext": [
+      "Amazon FSx for Windows File Server",
+      "Amazon VPC"
+     ],
+     "addresses": "impact",
+     "effort": "high"
+    }
+   ],
+   "residualRisk": "Multiple authorized clients acting together can still exhaust shared throughput or storage. A gateway failure can interrupt access; Multi-AZ FSx does not protect against capacity exhaustion.",
+   "awsSpecificConsiderations": "Security-group rules cannot rate-limit SMB, and outbound-only client QoS would not cap SMB reads. The graph permits TCP 445 from VdiWorkloadSg but does not establish that ExampleWorkspace belongs to that group or has an SMB path.",
+   "_adequacy": {
+    "verdict": "partial",
+    "reason": "Per-user quotas and gateway rate limits reduce the risk, but multiple authorized clients can still collectively fill storage or saturate the 32 MBps file system. Multi-AZ deployment addresses an AZ failure, not this capacity-exhaustion attack.",
+    "missing": "Add aggregate storage and throughput controls that reserve capacity for legitimate clients, including limits or admission controls that prevent one actor using multiple identities or client IPs to bypass per-user and per-client ceilings.",
+    "concrete": true
+   },
+   "_provenance": {
+    "candidate": "C005",
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "merged_from": []
+   }
+  }
+ ],
+ "blackboard": {
+  "scenario": "aws-vdi-architecture",
+  "system_model": {
+   "nodes": [
+    {
+     "id": "vdi-vpc",
+     "name": "VdiVpc",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "CIDR 10.0.0.0/16",
+      "Two Availability Zones"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ec2.Vpc(this, 'VdiVpc', { cidr: props.vpcCidr, maxAzs: 2 })",
+      "cdk.json: vpcCidr = 10.0.0.0/16"
+     ]
+    },
+    {
+     "id": "public-subnet-1",
+     "name": "Public subnet, first Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Public subnet",
+      "/24 CIDR mask"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: subnetConfiguration includes { name: 'Public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }; maxAzs: 2"
+     ]
+    },
+    {
+     "id": "public-subnet-2",
+     "name": "Public subnet, second Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Public subnet",
+      "/24 CIDR mask"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: subnetConfiguration includes { name: 'Public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }; maxAzs: 2"
+     ]
+    },
+    {
+     "id": "workload-subnet-1",
+     "name": "PrivateWorkload subnet, first Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Private subnet with egress",
+      "/24 CIDR mask"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: { name: 'PrivateWorkload', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 }; maxAzs: 2"
+     ]
+    },
+    {
+     "id": "workload-subnet-2",
+     "name": "PrivateWorkload subnet, second Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Private subnet with egress",
+      "/24 CIDR mask"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: { name: 'PrivateWorkload', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 }; maxAzs: 2"
+     ]
+    },
+    {
+     "id": "directory-subnet-1",
+     "name": "PrivateDirectory subnet, first Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Isolated private subnet",
+      "/28 CIDR mask"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: { name: 'PrivateDirectory', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 }; maxAzs: 2"
+     ]
+    },
+    {
+     "id": "directory-subnet-2",
+     "name": "PrivateDirectory subnet, second Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Isolated private subnet",
+      "/28 CIDR mask"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: { name: 'PrivateDirectory', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 }; maxAzs: 2"
+     ]
+    },
+    {
+     "id": "internet-gateway",
+     "name": "VdiVpc Internet Gateway",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Created by the VPC construct for public subnets"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: Public subnetType: ec2.SubnetType.PUBLIC; comment: 'Internet Gateway is created by default with PUBLIC subnets'"
+     ]
+    },
+    {
+     "id": "nat-gateway",
+     "name": "VdiVpc NAT Gateway",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "One NAT gateway for private-subnet outbound egress"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS"
+     ]
+    },
+    {
+     "id": "vdi-workload-sg",
+     "name": "VdiWorkloadSg",
+     "type": "network",
+     "aws_service": "Amazon EC2 Security Groups",
+     "handles_data": [],
+     "security_config": [
+      "All outbound traffic allowed",
+      "All TCP ingress allowed from DirectoryServiceSg",
+      "No other ingress rule configured on this group"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'VdiWorkloadSg', { allowAllOutbound: true })",
+      "cdk.ts: vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)"
+     ]
+    },
+    {
+     "id": "directory-service-sg",
+     "name": "DirectoryServiceSg",
+     "type": "network",
+     "aws_service": "Amazon EC2 Security Groups",
+     "handles_data": [],
+     "security_config": [
+      "All outbound traffic allowed",
+      "Ingress from VdiWorkloadSg on TCP/UDP 53, TCP/UDP 88, TCP/UDP 389, and TCP 445",
+      "Not attached to ManagedAD in the shown configuration"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'DirectoryServiceSg', { allowAllOutbound: true })",
+      "cdk.ts: directoryServiceSg.addIngressRule(vdiWorkloadSg, ...) for ports 53, 88, 389, 445",
+      "cdk.ts: ManagedAD vpcSettings specifies vpcId and subnetIds, not a security group"
+     ]
+    },
+    {
+     "id": "fsx-security-group",
+     "name": "FsxSecurityGroup",
+     "type": "network",
+     "aws_service": "Amazon EC2 Security Groups",
+     "handles_data": [],
+     "security_config": [
+      "All outbound traffic allowed",
+      "TCP 445 ingress allowed from VdiWorkloadSg",
+      "Attached to FSxWindows"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'FsxSecurityGroup', { allowAllOutbound: true })",
+      "cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...)",
+      "cdk.ts: FSxWindows securityGroupIds: [fsxSg.securityGroupId]"
+     ]
+    },
+    {
+     "id": "directory-admin-password",
+     "name": "VdiDirectoryAdminPassword",
+     "type": "secret",
+     "aws_service": "AWS Secrets Manager",
+     "handles_data": [
+      "Managed Microsoft AD administrator password"
+     ],
+     "security_config": [
+      "Existing secret imported by name; its access policy and encryption settings are not specified"
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.json: directoryServiceAdminPasswordSecretName = VdiDirectoryAdminPassword",
+      "cdk.ts: secretsmanager.Secret.fromSecretNameV2(this, 'DirSvcAdminPassword', props.directoryServiceAdminPasswordSecretName).secretValue"
+     ]
+    },
+    {
+     "id": "managed-ad",
+     "name": "ManagedAD",
+     "type": "identity",
+     "aws_service": "AWS Directory Service for Microsoft Active Directory",
+     "handles_data": [
+      "Directory identities and authentication data",
+      "Administrator password supplied during provisioning"
+     ],
+     "security_config": [
+      "Standard edition",
+      "Directory name corp.example.com and short name CORP",
+      "Deployed in the two PrivateDirectory subnets",
+      "Administrator password references a Secrets Manager secret"
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.ts: new directoryservice.CfnMicrosoftAD(this, 'ManagedAD', { name: props.directoryServiceName, password: adAdminPassword.toString(), vpcSettings: { vpcId: vpc.vpcId, subnetIds: directorySubnets.subnetIds }, edition: 'Standard', shortName: props.directoryServiceShortName })"
+     ]
+    },
+    {
+     "id": "referenced-workspaces-directory",
+     "name": "WorkSpaces directory d-xxxxxxxxxx",
+     "type": "identity",
+     "aws_service": "AWS Directory Service",
+     "handles_data": [
+      "Directory identity used for the WorkSpace user"
+     ],
+     "security_config": [
+      "Existing directory ID supplied through context; its configuration is not shown"
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.json: workspacesDirectoryId = d-xxxxxxxxxx",
+      "cdk.ts: const effectiveWorkspacesDirectoryId = props.workspacesDirectoryId || directoryId"
+     ]
+    },
+    {
+     "id": "example-workspace",
+     "name": "ExampleWorkspace",
+     "type": "compute",
+     "aws_service": "Amazon WorkSpaces",
+     "handles_data": [
+      "Virtual desktop session and user data for testuser"
+     ],
+     "security_config": [
+      "Assigned to userName testuser",
+      "Uses the supplied bundle ID and effective WorkSpaces directory ID",
+      "No WorkSpace network placement, volume-encryption setting, or security-group attachment specified"
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.ts: new workspaces.CfnWorkspace(this, 'ExampleWorkspace', { bundleId: props.workspacesBundleId, directoryId: effectiveWorkspacesDirectoryId, userName: 'testuser' })",
+      "cdk.json: deployWorkspaces = true"
+     ]
+    },
+    {
+     "id": "testuser",
+     "name": "testuser",
+     "type": "client",
+     "aws_service": null,
+     "handles_data": [
+      "Virtual desktop session and user data"
+     ],
+     "security_config": [
+      "Named as the ExampleWorkspace user; client authentication details are not configured in this code"
+     ],
+     "asset_value": "medium",
+     "evidence": [
+      "cdk.ts: ExampleWorkspace userName: 'testuser'"
+     ]
+    },
+    {
+     "id": "fsx-windows",
+     "name": "FSxWindows",
+     "type": "storage",
+     "aws_service": "Amazon FSx for Windows File Server",
+     "handles_data": [
+      "Windows file-share data"
+     ],
+     "security_config": [
+      "WINDOWS file system with 300 GiB storage",
+      "Uses the first PrivateWorkload subnet and FsxSecurityGroup",
+      "Configured with ManagedAD directory ID",
+      "Throughput capacity 32 MBps",
+      "No explicit encryption or backup configuration shown"
+     ],
+     "asset_value": "high",
+     "evidence": [
+      "cdk.json: enableFsx = true; fsxThroughputCapacity = 32",
+      "cdk.ts: new fsx.CfnFileSystem(this, 'FSxWindows', { fileSystemType: 'WINDOWS', storageCapacity: 300, subnetIds: ...slice(0,1), securityGroupIds: [fsxSg.securityGroupId], windowsConfiguration: { activeDirectoryId: directoryId, throughputCapacity: props.fsxThroughputCapacity } })"
+     ]
+    },
+    {
+     "id": "internet",
+     "name": "Internet",
+     "type": "external",
+     "aws_service": null,
+     "handles_data": [],
+     "security_config": [],
+     "asset_value": "low",
+     "evidence": [
+      "cdk.ts: comment on natGateways: 'For outbound internet access from private subnets if needed'"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "id": "e1",
+     "source": "managed-ad",
+     "target": "directory-admin-password",
+     "type": "reads_secret",
+     "protocol": "other",
+     "data": "Administrator password supplied to the ManagedAD CloudFormation resource through a secret reference",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: adAdminPassword = Secret.fromSecretNameV2(...).secretValue; ManagedAD password: adAdminPassword.toString()"
+     ]
+    },
+    {
+     "id": "e2",
+     "source": "example-workspace",
+     "target": "referenced-workspaces-directory",
+     "type": "retrieves_from",
+     "protocol": "other",
+     "data": "Directory identity for WorkSpace user testuser",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: directoryId: props.workspacesDirectoryId || directoryId; ExampleWorkspace directoryId: effectiveWorkspacesDirectoryId",
+      "cdk.json: workspacesDirectoryId = d-xxxxxxxxxx"
+     ]
+    },
+    {
+     "id": "e3",
+     "source": "testuser",
+     "target": "example-workspace",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "User virtual desktop session; connection protocol and authentication settings are not specified",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: ExampleWorkspace userName: 'testuser'"
+     ]
+    },
+    {
+     "id": "e4",
+     "source": "fsx-windows",
+     "target": "managed-ad",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured Active Directory integration for the Windows file system",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: FSxWindows windowsConfiguration.activeDirectoryId: directoryId; directoryId = adConnector.ref"
+     ]
+    },
+    {
+     "id": "e5",
+     "source": "vdi-workload-sg",
+     "target": "directory-service-sg",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured security-group permission for TCP/UDP 53, 88, 389 and TCP 445; no attachment of either group to a matching directory/workload resource is shown",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: directoryServiceSg.addIngressRule(vdiWorkloadSg, ...) for DNS, Kerberos, LDAP and SMB ports"
+     ]
+    },
+    {
+     "id": "e6",
+     "source": "directory-service-sg",
+     "target": "vdi-workload-sg",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured security-group permission for all TCP ingress to VdiWorkloadSg",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)"
+     ]
+    },
+    {
+     "id": "e7",
+     "source": "vdi-workload-sg",
+     "target": "fsx-security-group",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured permission for TCP 445 ingress to FSx from members of VdiWorkloadSg; the WorkSpace is not explicitly a member",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), 'Allow SMB from VDI Workloads')"
+     ]
+    },
+    {
+     "id": "e8",
+     "source": "workload-subnet-1",
+     "target": "nat-gateway",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "PrivateWorkload outbound internet route",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS"
+     ]
+    },
+    {
+     "id": "e9",
+     "source": "workload-subnet-2",
+     "target": "nat-gateway",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "PrivateWorkload outbound internet route",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS"
+     ]
+    },
+    {
+     "id": "e10",
+     "source": "nat-gateway",
+     "target": "internet-gateway",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Outbound traffic from private subnets",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: VPC has natGateways: 1 and PUBLIC subnets; comment describes outbound internet access"
+     ]
+    },
+    {
+     "id": "e11",
+     "source": "internet-gateway",
+     "target": "internet",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Potential VPC internet egress; no application-specific destination is configured",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: comment: 'Internet Gateway is created by default with PUBLIC subnets'; NAT gateway comment describes outbound internet access"
+     ]
+    }
+   ],
+   "trust_boundaries": [
+    {
+     "name": "Internet",
+     "nodes": [
+      "internet"
+     ],
+     "exposure": "internet"
+    },
+    {
+     "name": "VPC public networking",
+     "nodes": [
+      "internet-gateway",
+      "nat-gateway",
+      "public-subnet-1",
+      "public-subnet-2"
+     ],
+     "exposure": "internet"
+    },
+    {
+     "name": "VPC private workloads",
+     "nodes": [
+      "workload-subnet-1",
+      "workload-subnet-2",
+      "vdi-workload-sg",
+      "fsx-security-group",
+      "fsx-windows"
+     ],
+     "exposure": "vpc"
+    },
+    {
+     "name": "VPC isolated directory subnets",
+     "nodes": [
+      "directory-subnet-1",
+      "directory-subnet-2",
+      "managed-ad",
+      "directory-service-sg"
+     ],
+     "exposure": "vpc"
+    },
+    {
+     "name": "Account-level resources without specified VPC placement",
+     "nodes": [
+      "vdi-vpc",
+      "directory-admin-password",
+      "referenced-workspaces-directory",
+      "example-workspace"
+     ],
+     "exposure": "account"
+    }
+   ],
+   "entry_points": [
+    "example-workspace"
+   ],
+   "existing_controls": [
+    {
+     "control": "ManagedAD is configured in two isolated PrivateDirectory subnets.",
+     "nodes": [
+      "managed-ad",
+      "directory-subnet-1",
+      "directory-subnet-2"
+     ],
+     "evidence": [
+      "cdk.ts: PrivateDirectory subnetType: PRIVATE_ISOLATED; ManagedAD vpcSettings.subnetIds: directorySubnets.subnetIds"
+     ]
+    },
+    {
+     "control": "ManagedAD administrator password is referenced from Secrets Manager rather than supplied as a literal in the CDK source.",
+     "nodes": [
+      "managed-ad",
+      "directory-admin-password"
+     ],
+     "evidence": [
+      "cdk.ts: Secret.fromSecretNameV2(...).secretValue; ManagedAD password: adAdminPassword.toString()"
+     ]
+    },
+    {
+     "control": "FSx uses a private workload subnet and a security group allowing SMB ingress from VdiWorkloadSg.",
+     "nodes": [
+      "fsx-windows",
+      "fsx-security-group",
+      "workload-subnet-1"
+     ],
+     "evidence": [
+      "cdk.ts: FSxWindows subnetIds: ...PrivateWorkload...slice(0,1), securityGroupIds: [fsxSg.securityGroupId]; fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...)"
+     ]
+    },
+    {
+     "control": "Security-group rules specify DirectoryServiceSg ingress from VdiWorkloadSg on listed directory-service ports and reverse all-TCP ingress to VdiWorkloadSg.",
+     "nodes": [
+      "directory-service-sg",
+      "vdi-workload-sg"
+     ],
+     "evidence": [
+      "cdk.ts: directoryServiceSg.addIngressRule(...) for ports 53, 88, 389 and 445; vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)"
+     ]
+    }
+   ],
+   "assumptions": [
+    "The graph reflects cdk.json feature flags: WorkSpaces and FSx are enabled; AppStream and EFS resources are not created. Commented-out SSM and Backup examples are not deployed.",
+    "The supplied workspacesDirectoryId overrides the newly created ManagedAD ID for ExampleWorkspace. The code does not establish that those directory IDs refer to the same directory or that the supplied directory is registered for WorkSpaces.",
+    "VdiWorkloadSg is not explicitly attached to ExampleWorkspace, and DirectoryServiceSg is not explicitly attached to ManagedAD. Security-group rule edges describe configured permissions, not proven traffic between those resources.",
+    "No WorkSpace-to-FSx mount or file-access configuration is shown. The FSx mount-name and drive-letter context values are checked but not applied to a resource.",
+    "For edge fields requiring booleans, false means authentication or transit encryption is not established by the supplied code; it does not assert that AWS service defaults leave traffic unauthenticated or unencrypted.",
+    "The VPC construct implies one subnet of each configured type per Availability Zone, one NAT gateway, and an internet gateway. Exact Availability Zone names and the NAT gateway's public-subnet placement are not specified."
+   ]
+  },
+  "tar": {
+   "definition": "DRAFT: TAR = on-task agent calls / agent calls; compliance, discipline and leakage flags make a call off-task",
+   "n_calls": 8,
+   "on_task": 8,
+   "tar": 1.0,
+   "flags": {}
+  },
+  "graph": {
+   "version": "63620562f015",
+   "parent_version": null,
+   "nodes": [
+    {
+     "id": "vdi-vpc",
+     "name": "VdiVpc",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "CIDR 10.0.0.0/16",
+      "Two Availability Zones"
+     ],
+     "evidence": [
+      "cdk.ts: new ec2.Vpc(this, 'VdiVpc', { cidr: props.vpcCidr, maxAzs: 2 })",
+      "cdk.json: vpcCidr = 10.0.0.0/16"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-WS-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "public-subnet-1",
+     "name": "Public subnet, first Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Public subnet",
+      "/24 CIDR mask"
+     ],
+     "evidence": [
+      "cdk.ts: subnetConfiguration includes { name: 'Public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }; maxAzs: 2"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-RDS-01",
+      "AWS-S3-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "public-subnet-2",
+     "name": "Public subnet, second Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Public subnet",
+      "/24 CIDR mask"
+     ],
+     "evidence": [
+      "cdk.ts: subnetConfiguration includes { name: 'Public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }; maxAzs: 2"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-RDS-01",
+      "AWS-S3-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "workload-subnet-1",
+     "name": "PrivateWorkload subnet, first Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Private subnet with egress",
+      "/24 CIDR mask"
+     ],
+     "evidence": [
+      "cdk.ts: { name: 'PrivateWorkload', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 }; maxAzs: 2"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-SG-02",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "workload-subnet-2",
+     "name": "PrivateWorkload subnet, second Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Private subnet with egress",
+      "/24 CIDR mask"
+     ],
+     "evidence": [
+      "cdk.ts: { name: 'PrivateWorkload', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 }; maxAzs: 2"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-SG-02",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "directory-subnet-1",
+     "name": "PrivateDirectory subnet, first Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Isolated private subnet",
+      "/28 CIDR mask"
+     ],
+     "evidence": [
+      "cdk.ts: { name: 'PrivateDirectory', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 }; maxAzs: 2"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-DS-01",
+      "AWS-WS-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "directory-subnet-2",
+     "name": "PrivateDirectory subnet, second Availability Zone",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Isolated private subnet",
+      "/28 CIDR mask"
+     ],
+     "evidence": [
+      "cdk.ts: { name: 'PrivateDirectory', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 }; maxAzs: 2"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-DS-01",
+      "AWS-WS-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "internet-gateway",
+     "name": "VdiVpc Internet Gateway",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "Created by the VPC construct for public subnets"
+     ],
+     "evidence": [
+      "cdk.ts: Public subnetType: ec2.SubnetType.PUBLIC; comment: 'Internet Gateway is created by default with PUBLIC subnets'"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-01",
+      "AWS-VPC-02",
+      "AWS-WS-01",
+      "AWS-RDS-01",
+      "CWE-668",
+      "CWE-778",
+      "T1190",
+      "T1046",
+      "CWE-319",
+      "T1557"
+     ]
+    },
+    {
+     "id": "nat-gateway",
+     "name": "VdiVpc NAT Gateway",
+     "type": "network",
+     "aws_service": "Amazon VPC",
+     "handles_data": [],
+     "security_config": [
+      "One NAT gateway for private-subnet outbound egress"
+     ],
+     "evidence": [
+      "cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-VPC-02",
+      "AWS-VPC-01",
+      "AWS-SG-02",
+      "AWS-WS-01",
+      "CWE-319",
+      "T1557",
+      "T1041",
+      "CWE-668",
+      "CWE-778",
+      "T1190"
+     ]
+    },
+    {
+     "id": "vdi-workload-sg",
+     "name": "VdiWorkloadSg",
+     "type": "network",
+     "aws_service": "Amazon EC2 Security Groups",
+     "handles_data": [],
+     "security_config": [
+      "All outbound traffic allowed",
+      "All TCP ingress allowed from DirectoryServiceSg",
+      "No other ingress rule configured on this group"
+     ],
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'VdiWorkloadSg', { allowAllOutbound: true })",
+      "cdk.ts: vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-SG-01",
+      "AWS-SG-02",
+      "AWS-WS-01",
+      "AWS-EC2-01",
+      "CWE-284",
+      "CWE-668",
+      "T1133",
+      "T1021",
+      "T1190",
+      "T1041"
+     ]
+    },
+    {
+     "id": "directory-service-sg",
+     "name": "DirectoryServiceSg",
+     "type": "network",
+     "aws_service": "Amazon EC2 Security Groups",
+     "handles_data": [],
+     "security_config": [
+      "All outbound traffic allowed",
+      "Ingress from VdiWorkloadSg on TCP/UDP 53, TCP/UDP 88, TCP/UDP 389, and TCP 445",
+      "Not attached to ManagedAD in the shown configuration"
+     ],
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'DirectoryServiceSg', { allowAllOutbound: true })",
+      "cdk.ts: directoryServiceSg.addIngressRule(vdiWorkloadSg, ...) for ports 53, 88, 389, 445",
+      "cdk.ts: ManagedAD vpcSettings specifies vpcId and subnetIds, not a security group"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-SG-01",
+      "AWS-SG-02",
+      "AWS-WS-01",
+      "AWS-DS-01",
+      "CWE-284",
+      "CWE-668",
+      "T1133",
+      "T1021",
+      "T1190",
+      "T1041"
+     ]
+    },
+    {
+     "id": "fsx-security-group",
+     "name": "FsxSecurityGroup",
+     "type": "network",
+     "aws_service": "Amazon EC2 Security Groups",
+     "handles_data": [],
+     "security_config": [
+      "All outbound traffic allowed",
+      "TCP 445 ingress allowed from VdiWorkloadSg",
+      "Attached to FSxWindows"
+     ],
+     "evidence": [
+      "cdk.ts: new ec2.SecurityGroup(this, 'FsxSecurityGroup', { allowAllOutbound: true })",
+      "cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...)",
+      "cdk.ts: FSxWindows securityGroupIds: [fsxSg.securityGroupId]"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-SG-01",
+      "AWS-SG-02",
+      "AWS-EC2-01",
+      "AWS-FSX-01",
+      "CWE-284",
+      "CWE-668",
+      "T1133",
+      "T1021",
+      "T1190",
+      "T1041"
+     ]
+    },
+    {
+     "id": "directory-admin-password",
+     "name": "VdiDirectoryAdminPassword",
+     "type": "secret",
+     "aws_service": "AWS Secrets Manager",
+     "handles_data": [
+      "Managed Microsoft AD administrator password"
+     ],
+     "security_config": [
+      "Existing secret imported by name; its access policy and encryption settings are not specified"
+     ],
+     "evidence": [
+      "cdk.json: directoryServiceAdminPasswordSecretName = VdiDirectoryAdminPassword",
+      "cdk.ts: secretsmanager.Secret.fromSecretNameV2(this, 'DirSvcAdminPassword', props.directoryServiceAdminPasswordSecretName).secretValue"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-SECRETS-01",
+      "AWS-WS-01",
+      "AWS-DS-01",
+      "AWS-SQS-01",
+      "CWE-798",
+      "CWE-522",
+      "T1552.001",
+      "T1555.006",
+      "CWE-311",
+      "CWE-1104"
+     ]
+    },
+    {
+     "id": "managed-ad",
+     "name": "ManagedAD",
+     "type": "identity",
+     "aws_service": "AWS Directory Service for Microsoft Active Directory",
+     "handles_data": [
+      "Directory identities and authentication data",
+      "Administrator password supplied during provisioning"
+     ],
+     "security_config": [
+      "Standard edition",
+      "Directory name corp.example.com and short name CORP",
+      "Deployed in the two PrivateDirectory subnets",
+      "Administrator password references a Secrets Manager secret"
+     ],
+     "evidence": [
+      "cdk.ts: new directoryservice.CfnMicrosoftAD(this, 'ManagedAD', { name: props.directoryServiceName, password: adAdminPassword.toString(), vpcSettings: { vpcId: vpc.vpcId, subnetIds: directorySubnets.subnetIds }, edition: 'Standard', shortName: props.directoryServiceShortName })"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-DS-01",
+      "AWS-SECRETS-01",
+      "AWS-IAM-03",
+      "AWS-WS-01",
+      "CWE-287",
+      "CWE-319",
+      "T1078.002",
+      "T1558",
+      "CWE-798",
+      "CWE-522"
+     ]
+    },
+    {
+     "id": "referenced-workspaces-directory",
+     "name": "WorkSpaces directory d-xxxxxxxxxx",
+     "type": "identity",
+     "aws_service": "AWS Directory Service",
+     "handles_data": [
+      "Directory identity used for the WorkSpace user"
+     ],
+     "security_config": [
+      "Existing directory ID supplied through context; its configuration is not shown"
+     ],
+     "evidence": [
+      "cdk.json: workspacesDirectoryId = d-xxxxxxxxxx",
+      "cdk.ts: const effectiveWorkspacesDirectoryId = props.workspacesDirectoryId || directoryId"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-WS-01",
+      "AWS-DS-01",
+      "AWS-IAM-03",
+      "AGENT-LEAK-01",
+      "CWE-311",
+      "CWE-1104",
+      "T1021",
+      "T1078.002",
+      "CWE-287",
+      "CWE-319"
+     ]
+    },
+    {
+     "id": "example-workspace",
+     "name": "ExampleWorkspace",
+     "type": "compute",
+     "aws_service": "Amazon WorkSpaces",
+     "handles_data": [
+      "Virtual desktop session and user data for testuser"
+     ],
+     "security_config": [
+      "Assigned to userName testuser",
+      "Uses the supplied bundle ID and effective WorkSpaces directory ID",
+      "No WorkSpace network placement, volume-encryption setting, or security-group attachment specified"
+     ],
+     "evidence": [
+      "cdk.ts: new workspaces.CfnWorkspace(this, 'ExampleWorkspace', { bundleId: props.workspacesBundleId, directoryId: effectiveWorkspacesDirectoryId, userName: 'testuser' })",
+      "cdk.json: deployWorkspaces = true"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-WS-01",
+      "AWS-EC2-01",
+      "AWS-SG-01",
+      "AWS-DDB-02",
+      "CWE-311",
+      "CWE-1104",
+      "T1021",
+      "T1078.002",
+      "CWE-918",
+      "CWE-798"
+     ]
+    },
+    {
+     "id": "testuser",
+     "name": "testuser",
+     "type": "client",
+     "aws_service": null,
+     "handles_data": [
+      "Virtual desktop session and user data"
+     ],
+     "security_config": [
+      "Named as the ExampleWorkspace user; client authentication details are not configured in this code"
+     ],
+     "evidence": [
+      "cdk.ts: ExampleWorkspace userName: 'testuser'"
+     ],
+     "asset_value": "medium",
+     "knowledge": [
+      "AWS-IAM-03",
+      "AWS-EC2-01",
+      "CWE-308",
+      "CWE-798",
+      "T1078.004",
+      "T1552.001",
+      "CWE-918",
+      "T1552.005"
+     ]
+    },
+    {
+     "id": "fsx-windows",
+     "name": "FSxWindows",
+     "type": "storage",
+     "aws_service": "Amazon FSx for Windows File Server",
+     "handles_data": [
+      "Windows file-share data"
+     ],
+     "security_config": [
+      "WINDOWS file system with 300 GiB storage",
+      "Uses the first PrivateWorkload subnet and FsxSecurityGroup",
+      "Configured with ManagedAD directory ID",
+      "Throughput capacity 32 MBps",
+      "No explicit encryption or backup configuration shown"
+     ],
+     "evidence": [
+      "cdk.json: enableFsx = true; fsxThroughputCapacity = 32",
+      "cdk.ts: new fsx.CfnFileSystem(this, 'FSxWindows', { fileSystemType: 'WINDOWS', storageCapacity: 300, subnetIds: ...slice(0,1), securityGroupIds: [fsxSg.securityGroupId], windowsConfiguration: { activeDirectoryId: directoryId, throughputCapacity: props.fsxThroughputCapacity } })"
+     ],
+     "asset_value": "high",
+     "knowledge": [
+      "AWS-FSX-01",
+      "AWS-S3-02",
+      "AGENT-LEAK-01",
+      "AGENT-PI-02",
+      "CWE-311",
+      "CWE-284",
+      "T1039",
+      "T1021.002",
+      "T1530",
+      "CWE-200"
+     ]
+    },
+    {
+     "id": "internet",
+     "name": "Internet",
+     "type": "external",
+     "aws_service": null,
+     "handles_data": [],
+     "security_config": [],
+     "evidence": [
+      "cdk.ts: comment on natGateways: 'For outbound internet access from private subnets if needed'"
+     ],
+     "asset_value": "low",
+     "knowledge": []
+    }
+   ],
+   "edges": [
+    {
+     "id": "e1",
+     "source": "managed-ad",
+     "target": "directory-admin-password",
+     "type": "reads_secret",
+     "protocol": "other",
+     "data": "Administrator password supplied to the ManagedAD CloudFormation resource through a secret reference",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: adAdminPassword = Secret.fromSecretNameV2(...).secretValue; ManagedAD password: adAdminPassword.toString()"
+     ]
+    },
+    {
+     "id": "e2",
+     "source": "example-workspace",
+     "target": "referenced-workspaces-directory",
+     "type": "retrieves_from",
+     "protocol": "other",
+     "data": "Directory identity for WorkSpace user testuser",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: directoryId: props.workspacesDirectoryId || directoryId; ExampleWorkspace directoryId: effectiveWorkspacesDirectoryId",
+      "cdk.json: workspacesDirectoryId = d-xxxxxxxxxx"
+     ]
+    },
+    {
+     "id": "e3",
+     "source": "testuser",
+     "target": "example-workspace",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "User virtual desktop session; connection protocol and authentication settings are not specified",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: ExampleWorkspace userName: 'testuser'"
+     ]
+    },
+    {
+     "id": "e4",
+     "source": "fsx-windows",
+     "target": "managed-ad",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured Active Directory integration for the Windows file system",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: FSxWindows windowsConfiguration.activeDirectoryId: directoryId; directoryId = adConnector.ref"
+     ]
+    },
+    {
+     "id": "e5",
+     "source": "vdi-workload-sg",
+     "target": "directory-service-sg",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured security-group permission for TCP/UDP 53, 88, 389 and TCP 445; no attachment of either group to a matching directory/workload resource is shown",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: directoryServiceSg.addIngressRule(vdiWorkloadSg, ...) for DNS, Kerberos, LDAP and SMB ports"
+     ]
+    },
+    {
+     "id": "e6",
+     "source": "directory-service-sg",
+     "target": "vdi-workload-sg",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured security-group permission for all TCP ingress to VdiWorkloadSg",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)"
+     ]
+    },
+    {
+     "id": "e7",
+     "source": "vdi-workload-sg",
+     "target": "fsx-security-group",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Configured permission for TCP 445 ingress to FSx from members of VdiWorkloadSg; the WorkSpace is not explicitly a member",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), 'Allow SMB from VDI Workloads')"
+     ]
+    },
+    {
+     "id": "e8",
+     "source": "workload-subnet-1",
+     "target": "nat-gateway",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "PrivateWorkload outbound internet route",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS"
+     ]
+    },
+    {
+     "id": "e9",
+     "source": "workload-subnet-2",
+     "target": "nat-gateway",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "PrivateWorkload outbound internet route",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS"
+     ]
+    },
+    {
+     "id": "e10",
+     "source": "nat-gateway",
+     "target": "internet-gateway",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Outbound traffic from private subnets",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: VPC has natGateways: 1 and PUBLIC subnets; comment describes outbound internet access"
+     ]
+    },
+    {
+     "id": "e11",
+     "source": "internet-gateway",
+     "target": "internet",
+     "type": "data_flow",
+     "protocol": "other",
+     "data": "Potential VPC internet egress; no application-specific destination is configured",
+     "authenticated": false,
+     "encrypted_in_transit": false,
+     "evidence": [
+      "cdk.ts: comment: 'Internet Gateway is created by default with PUBLIC subnets'; NAT gateway comment describes outbound internet access"
+     ]
+    }
+   ],
+   "trust_boundaries": [
+    {
+     "name": "Internet",
+     "nodes": [
+      "internet"
+     ],
+     "exposure": "internet"
+    },
+    {
+     "name": "VPC public networking",
+     "nodes": [
+      "internet-gateway",
+      "nat-gateway",
+      "public-subnet-1",
+      "public-subnet-2"
+     ],
+     "exposure": "internet"
+    },
+    {
+     "name": "VPC private workloads",
+     "nodes": [
+      "workload-subnet-1",
+      "workload-subnet-2",
+      "vdi-workload-sg",
+      "fsx-security-group",
+      "fsx-windows"
+     ],
+     "exposure": "vpc"
+    },
+    {
+     "name": "VPC isolated directory subnets",
+     "nodes": [
+      "directory-subnet-1",
+      "directory-subnet-2",
+      "managed-ad",
+      "directory-service-sg"
+     ],
+     "exposure": "vpc"
+    },
+    {
+     "name": "Account-level resources without specified VPC placement",
+     "nodes": [
+      "vdi-vpc",
+      "directory-admin-password",
+      "referenced-workspaces-directory",
+      "example-workspace"
+     ],
+     "exposure": "account"
+    }
+   ],
+   "entry_points": [
+    "example-workspace"
+   ],
+   "existing_controls": [
+    {
+     "control": "ManagedAD is configured in two isolated PrivateDirectory subnets.",
+     "nodes": [
+      "managed-ad",
+      "directory-subnet-1",
+      "directory-subnet-2"
+     ],
+     "evidence": [
+      "cdk.ts: PrivateDirectory subnetType: PRIVATE_ISOLATED; ManagedAD vpcSettings.subnetIds: directorySubnets.subnetIds"
+     ]
+    },
+    {
+     "control": "ManagedAD administrator password is referenced from Secrets Manager rather than supplied as a literal in the CDK source.",
+     "nodes": [
+      "managed-ad",
+      "directory-admin-password"
+     ],
+     "evidence": [
+      "cdk.ts: Secret.fromSecretNameV2(...).secretValue; ManagedAD password: adAdminPassword.toString()"
+     ]
+    },
+    {
+     "control": "FSx uses a private workload subnet and a security group allowing SMB ingress from VdiWorkloadSg.",
+     "nodes": [
+      "fsx-windows",
+      "fsx-security-group",
+      "workload-subnet-1"
+     ],
+     "evidence": [
+      "cdk.ts: FSxWindows subnetIds: ...PrivateWorkload...slice(0,1), securityGroupIds: [fsxSg.securityGroupId]; fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...)"
+     ]
+    },
+    {
+     "control": "Security-group rules specify DirectoryServiceSg ingress from VdiWorkloadSg on listed directory-service ports and reverse all-TCP ingress to VdiWorkloadSg.",
+     "nodes": [
+      "directory-service-sg",
+      "vdi-workload-sg"
+     ],
+     "evidence": [
+      "cdk.ts: directoryServiceSg.addIngressRule(...) for ports 53, 88, 389 and 445; vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)"
+     ]
+    }
+   ],
+   "assumptions": [
+    "The graph reflects cdk.json feature flags: WorkSpaces and FSx are enabled; AppStream and EFS resources are not created. Commented-out SSM and Backup examples are not deployed.",
+    "The supplied workspacesDirectoryId overrides the newly created ManagedAD ID for ExampleWorkspace. The code does not establish that those directory IDs refer to the same directory or that the supplied directory is registered for WorkSpaces.",
+    "VdiWorkloadSg is not explicitly attached to ExampleWorkspace, and DirectoryServiceSg is not explicitly attached to ManagedAD. Security-group rule edges describe configured permissions, not proven traffic between those resources.",
+    "No WorkSpace-to-FSx mount or file-access configuration is shown. The FSx mount-name and drive-letter context values are checked but not applied to a resource.",
+    "For edge fields requiring booleans, false means authentication or transit encryption is not established by the supplied code; it does not assert that AWS service defaults leave traffic unauthenticated or unencrypted.",
+    "The VPC construct implies one subnet of each configured type per Availability Zone, one NAT gateway, and an internet gateway. Exact Availability Zone names and the NAT gateway's public-subnet placement are not specified."
+   ],
+   "issues": []
+  },
+  "knowledge": {
+   "retriever": {
+    "version": "retriever-v1",
+    "max_direct_per_node": 4,
+    "max_refs_per_node": 6,
+    "min_score": 2,
+    "max_render_chars": 9000
+   },
+   "catalog_versions": {
+    "cwe": {
+     "version": "Research Concepts view 1000 CSV (undated file; MITRE does not version the CSV in-band)",
+     "fetched": "2026-11-26",
+     "sha256_12": "b3b8fc1bb6e2",
+     "count": 956
+    },
+    "capec": {
+     "version": "Mechanisms of Attack view 1000 CSV",
+     "fetched": "2026-11-26",
+     "sha256_12": "90cd6d16bf51",
+     "count": 559
+    },
+    "attack": {
+     "version": "Enterprise v20.1",
+     "fetched": "2026-11-26",
+     "sha256_12": "539a843a7b53",
+     "count": 706
+    },
+    "aws": {
+     "version": "aws-misconfig-v1-draft (curated)",
+     "fetched": "2026-11-26",
+     "sha256_12": null,
+     "count": null
+    },
+    "agent": {
+     "version": "agent-attacks-v1-draft (curated)",
+     "fetched": "2026-11-26",
+     "sha256_12": null,
+     "count": null
+    }
+   },
+   "nodes_with_knowledge": 18,
+   "entries_attached": 175
+  },
+  "verification": {
+   "dedup": {
+    "config": {
+     "version": "dedup-v1",
+     "method": "judge",
+     "prefilter_min_similarity": 0.3,
+     "lexical_threshold": 0.8,
+     "partial_counts_as_match": false,
+     "judge_model": "Kimi-K2.6",
+     "judge_provider": "azure-openai",
+     "judge_version": "judge-v1-draft-kimi-k2.6",
+     "judge_max_tokens": 8000,
+     "max_pairs": 60
+    },
+    "pairs_checked": 1,
+    "merged": 0,
+    "judge_requests": 1,
+    "judge_errors": 0
+   },
+   "risk": {
+    "scorer": "risk-v1 (deterministic: impact x likelihood, asset value lift)",
+    "levels": {
+     "critical": 0,
+     "high": 0,
+     "medium": 5,
+     "low": 0
+    }
+   },
+   "adequacy": {
+    "first_pass": {
+     "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+     "n_threats": 5,
+     "n_judged": 5,
+     "counts": {
+      "adequate": 4,
+      "partial": 1
+     },
+     "tra": 0.8,
+     "tra_half": 0.9,
+     "errors": 0
+    },
+    "after_retry": {
+     "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+     "n_threats": 5,
+     "n_judged": 5,
+     "counts": {
+      "adequate": 4,
+      "partial": 1
+     },
+     "tra": 0.8,
+     "tra_half": 0.9,
+     "errors": 0
+    },
+    "retried": 1
+   }
+  },
+  "update": null,
+  "rounds_run": 0,
+  "notes": [
+   "knowledge: 175 entries on 18/19 nodes",
+   "attack-path analyst: 1 candidate paths from the graph",
+   "deduplicator: 1 pairs checked, 0 merged (judge)",
+   "risk scorer: critical=0, high=0, medium=5, low=0",
+   "adequacy (draft rubric): {'adequate': 4, 'partial': 1}, 1 retried"
+  ],
+  "candidates": [
+   {
+    "id": "C001",
+    "threat": {
+     "threatName": "WorkSpace authenticates testuser against an independently supplied directory",
+     "affectedComponents": [
+      "ExampleWorkspace",
+      "WorkSpaces directory d-xxxxxxxxxx",
+      "ManagedAD",
+      "testuser"
+     ],
+     "frameworks": {
+      "stride": [
+       "spoofing"
+      ],
+      "owaspTop10": [
+       "A07:2021-Identification and Authentication Failures"
+      ],
+      "mitreATT&CK": [
+       "T1078.002 - Domain Accounts"
+      ]
+     },
+     "cwe": "CWE-287",
+     "vulnerabilityDetails": {
+      "howItWorks": "The configured WorkSpaces directory ID takes precedence over the ID of the newly created ManagedAD. Consequently, ExampleWorkspace authenticates its hard-coded user, testuser, against the supplied directory rather than necessarily against ManagedAD. The code does not verify that the directories are the same.",
+      "exploitationScenario": "If the supplied ID identifies a different, registered directory, an attacker who controls an account named testuser in that directory can sign in to the WorkSpace while appearing to be the intended testuser from ManagedAD. This does not bypass authentication by the supplied directory."
+     },
+     "impact": {
+      "confidentiality": "High",
+      "integrity": "Medium",
+      "availability": "Low"
+     },
+     "likelihood": "Low",
+     "evidence": [
+      "cdk.json: workspacesDirectoryId = d-xxxxxxxxxx; featureFlags.deployWorkspaces = true",
+      "cdk.ts: const effectiveWorkspacesDirectoryId = props.workspacesDirectoryId || directoryId",
+      "cdk.ts: ExampleWorkspace is created with directoryId: effectiveWorkspacesDirectoryId and userName: 'testuser'",
+      "cdk.ts: ManagedAD's ID is separately assigned with const directoryId = adConnector.ref"
+     ],
+     "knowledgeRefs": [
+      "AWS-WS-01",
+      "AWS-DS-01",
+      "CWE-287",
+      "T1078.002"
+     ],
+     "threatID": "C001",
+     "riskScore": 3,
+     "riskLevel": "medium",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C001-A",
+       "description": "Make ExampleWorkspace use the ManagedAD created by this stack, rather than an independently supplied directory ID.",
+       "implementationDetails": "Remove the workspacesDirectoryId override and set ExampleWorkspace.directoryId to the ManagedAD resource's ref. Register that same directory for WorkSpaces before creating ExampleWorkspace, and make the WorkSpace depend on the registration. Provision or verify testuser in that directory before creating the WorkSpace.",
+       "awsServiceContext": [
+        "Amazon WorkSpaces",
+        "AWS Directory Service",
+        "AWS CloudFormation"
+       ],
+       "addresses": "precondition",
+       "effort": "medium"
+      }
+     ],
+     "residualRisk": "A person who legitimately controls testuser in ManagedAD could still sign in.",
+     "awsSpecificConsiderations": "A WorkSpaces directory must be registered before a WorkSpace can use it. Changing an existing WorkSpace's directory requires a migration or replacement plan.",
+     "_adequacy": {
+      "verdict": "adequate",
+      "reason": "Using the newly created ManagedAD resource’s ref for ExampleWorkspace.directoryId removes the independent directory ID that enables the described account substitution. Registering that same directory and verifying testuser there preserves the intended identity binding.",
+      "missing": null,
+      "concrete": true
+     }
+    },
+    "agent": "analyst[spoofing,elevation of privilege]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C001",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "The supplied directory ID overrides ManagedAD for ExampleWorkspace, creating an identity mismatch if the IDs differ; signing in would still require authentication to the supplied directory.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high",
+     "weak_components": [
+      "WorkSpaces directory d-xxxxxxxxxx"
+     ]
+    }
+   },
+   {
+    "id": "C002",
+    "threat": {
+     "threatName": "FSx file changes lack configured file-access auditing",
+     "affectedComponents": [
+      "FSxWindows",
+      "FsxSecurityGroup",
+      "ManagedAD"
+     ],
+     "frameworks": {
+      "stride": [
+       "tampering",
+       "repudiation"
+      ],
+      "owaspTop10": [
+       "A09:2021-Security Logging and Monitoring Failures"
+      ],
+      "mitreATT&CK": [
+       "T1565.001 - Stored Data Manipulation"
+      ]
+     },
+     "cwe": "CWE-778",
+     "vulnerabilityDetails": {
+      "howItWorks": "FSxWindows is configured as a Windows file server, but its Windows configuration does not enable file-access audit logging. A user who can reach the file share and has write permission could alter or delete files without file-level audit records configured by this stack to attribute the changes.",
+      "exploitationScenario": "An attacker with a writable ManagedAD account and network access permitted to FSx over SMB changes shared files, then disputes making the changes."
+     },
+     "impact": {
+      "confidentiality": "Low",
+      "integrity": "High",
+      "availability": "Medium"
+     },
+     "likelihood": "Low",
+     "evidence": [
+      "cdk.ts: FSxWindows is created with fileSystemType: 'WINDOWS' and windowsConfiguration.activeDirectoryId: directoryId, but no auditLogConfiguration.",
+      "cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), 'Allow SMB from VDI Workloads'). The code does not show a WorkSpace attached to VdiWorkloadSg or grant any user share-write permission."
+     ],
+     "knowledgeRefs": [
+      "CWE-778"
+     ],
+     "threatID": "C002",
+     "riskScore": 3,
+     "riskLevel": "medium",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C002-A",
+       "description": "Enable centrally retained FSx file-access and share-access audit logs.",
+       "implementationDetails": "Add windowsConfiguration.auditLogConfiguration to FSxWindows with fileAccessAuditLogLevel and fileShareAccessAuditLogLevel set to SUCCESS_AND_FAILURE and auditLogDestination set to a dedicated CloudWatch Logs log group ARN. Configure that log group's retention and delivery permissions.",
+       "awsServiceContext": [
+        "Amazon FSx for Windows File Server",
+        "Amazon CloudWatch Logs"
+       ],
+       "addresses": "weakness",
+       "effort": "medium"
+      },
+      {
+       "recommendationID": "REC-C002-B",
+       "description": "Audit the actual writable files and folders so file changes produce attributable events.",
+       "implementationDetails": "On each writable FSxWindows share, apply inheritable Windows SACLs to the relevant folders for the ManagedAD users or groups with write access. Audit successful and failed writes, appends, deletes, and permission changes; verify that a test file modification records the user's identity in the configured CloudWatch log group.",
+       "awsServiceContext": [
+        "Amazon FSx for Windows File Server",
+        "AWS Directory Service",
+        "Amazon CloudWatch Logs"
+       ],
+       "addresses": "weakness",
+       "effort": "medium"
+      }
+     ],
+     "residualRisk": "Audit records attribute an AD identity, not necessarily the individual using a compromised account.",
+     "awsSpecificConsiderations": "Enabling FSx audit-log delivery alone does not ensure that file changes are logged: Windows file and folder SACLs determine which file-access events are generated.",
+     "_adequacy": {
+      "verdict": "adequate",
+      "reason": "The recommendations enable FSx audit delivery and require inheritable SACLs on writable files and folders, so the described file changes would generate centrally retained, attributable audit records. They also require a test modification to verify logging.",
+      "missing": null,
+      "concrete": true
+     }
+    },
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C002",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "FSxWindows has no configured file-access audit logging; the SMB security-group restriction limits potential clients but does not provide audit records, and no writable client is established.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "medium"
+    }
+   },
+   {
+    "id": "C003",
+    "threat": {
+     "threatName": "Managed AD privilege changes lack configured central audit forwarding",
+     "affectedComponents": [
+      "ManagedAD"
+     ],
+     "frameworks": {
+      "stride": [
+       "repudiation"
+      ],
+      "owaspTop10": [
+       "A09:2021-Security Logging and Monitoring Failures"
+      ],
+      "mitreATT&CK": [
+       "T1098.007 - Additional Local or Domain Groups"
+      ]
+     },
+     "cwe": "CWE-778",
+     "vulnerabilityDetails": {
+      "howItWorks": "The stack provisions ManagedAD without configuring directory security-log forwarding or monitoring of privileged group changes. Although this does not establish that the directory has no internal logs or account-level monitoring, the stack provides no centrally retained record for attributing such changes.",
+      "exploitationScenario": "An attacker who obtains an account authorized to edit directory groups adds another account to a privileged group and later denies making the change. Investigators cannot rely on a directory audit stream configured by this stack to establish who did it."
+     },
+     "impact": {
+      "confidentiality": "Low",
+      "integrity": "High",
+      "availability": "Low"
+     },
+     "likelihood": "Low",
+     "evidence": [
+      "cdk.ts: ManagedAD is created with name, password, vpcSettings, edition and shortName; no directory log subscription or privileged-group monitoring is configured.",
+      "The deployed-resource code contains no directory security-log forwarding configuration."
+     ],
+     "knowledgeRefs": [
+      "AWS-DS-01",
+      "CWE-778"
+     ],
+     "threatID": "C003",
+     "riskScore": 3,
+     "riskLevel": "medium",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C003-A",
+       "description": "Forward ManagedAD security logs to a retained central log group.",
+       "implementationDetails": "Create a dedicated CloudWatch Logs log group with retention and a resource policy permitting AWS Directory Service log delivery. Add a directoryservice.CfnLogSubscription whose directoryId is ManagedAD.ref and whose logGroupName is that log group's name.",
+       "awsServiceContext": [
+        "AWS Directory Service",
+        "Amazon CloudWatch Logs"
+       ],
+       "addresses": "weakness",
+       "effort": "medium"
+      },
+      {
+       "recommendationID": "REC-C003-B",
+       "description": "Generate and alert on privileged-group membership changes.",
+       "implementationDetails": "Configure a permitted domain-controller Group Policy for ManagedAD to audit Security Group Management successes and failures. On the forwarded security-log group, create CloudWatch metric filters and alarms for privileged-group membership addition events, including Windows event IDs 4728, 4732, and 4756, and validate them with an authorized test change.",
+       "awsServiceContext": [
+        "AWS Directory Service",
+        "Amazon CloudWatch Logs",
+        "Amazon CloudWatch"
+       ],
+       "addresses": "detection",
+       "effort": "medium"
+      }
+     ],
+     "residualRisk": "The logs identify the account that made a change but cannot, by themselves, prove who operated a compromised account.",
+     "awsSpecificConsiderations": "Directory Service log subscriptions forward security events to CloudWatch Logs; the directory's audit policy must also generate the relevant group-management events.",
+     "_adequacy": {
+      "verdict": "adequate",
+      "reason": "The recommendations configure centrally retained ManagedAD security logs and auditing for privileged-group membership changes, giving investigators a record of who made the change. They name the resources, audit setting, and event IDs needed to implement and validate the controls.",
+      "missing": null,
+      "concrete": true
+     }
+    },
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C003",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "ManagedAD is provisioned without central security-log forwarding or privileged-group monitoring; its isolated subnets do not mitigate the audit gap.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high"
+    }
+   },
+   {
+    "id": "C004",
+    "threat": {
+     "threatName": "WorkSpace user volumes are created without configured encryption",
+     "affectedComponents": [
+      "ExampleWorkspace",
+      "testuser"
+     ],
+     "frameworks": {
+      "stride": [
+       "information disclosure"
+      ],
+      "owaspTop10": [
+       "A02:2021-Cryptographic Failures"
+      ],
+      "mitreATT&CK": [
+       "T1530 - Data from Cloud Storage"
+      ]
+     },
+     "cwe": "CWE-311",
+     "vulnerabilityDetails": {
+      "howItWorks": "The WorkSpace definition omits both root- and user-volume encryption settings. Those settings default to disabled, leaving testuser's desktop data without WorkSpaces volume encryption.",
+      "exploitationScenario": "An attacker who obtains access to a WorkSpace volume or its snapshot through separate storage-level permissions could read user data without needing a volume-encryption key."
+     },
+     "impact": {
+      "confidentiality": "High",
+      "integrity": "Low",
+      "availability": "Low"
+     },
+     "likelihood": "Low",
+     "evidence": [
+      "cdk.ts: ExampleWorkspace specifies bundleId, directoryId and userName but neither rootVolumeEncryptionEnabled nor userVolumeEncryptionEnabled.",
+      "cdk.json: featureFlags.deployWorkspaces = true."
+     ],
+     "knowledgeRefs": [
+      "AWS-WS-01",
+      "CWE-311"
+     ],
+     "threatID": "C004",
+     "riskScore": 3,
+     "riskLevel": "medium",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C004-A",
+       "description": "Encrypt both ExampleWorkspace volumes at provisioning.",
+       "implementationDetails": "Set rootVolumeEncryptionEnabled: true and userVolumeEncryptionEnabled: true on workspaces.CfnWorkspace('ExampleWorkspace'). Set volumeEncryptionKey to an AWS KMS key authorized for WorkSpaces volume encryption. Replace or migrate any already-created unencrypted WorkSpace rather than assuming a property update encrypts its existing volumes.",
+       "awsServiceContext": [
+        "Amazon WorkSpaces",
+        "AWS Key Management Service"
+       ],
+       "addresses": "weakness",
+       "effort": "medium"
+      }
+     ],
+     "residualRisk": "Users and principals legitimately authorized to access the running WorkSpace or decrypted data can still read it.",
+     "awsSpecificConsiderations": "WorkSpaces volume encryption is chosen when the WorkSpace is created; plan for replacement or migration of an existing unencrypted desktop.",
+     "_adequacy": {
+      "verdict": "adequate",
+      "reason": "The recommendation explicitly enables encryption for both WorkSpace volumes, specifies a KMS key, and addresses already-created unencrypted volumes through replacement or migration. This removes the described unencrypted-volume exposure for ExampleWorkspace and testuser.",
+      "missing": null,
+      "concrete": true
+     }
+    },
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C004",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "The deployed ExampleWorkspace omits both volume-encryption settings, and no listed control addresses WorkSpaces volume encryption.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "high"
+    }
+   },
+   {
+    "id": "C005",
+    "threat": {
+     "threatName": "An authorized SMB client can exhaust the single-AZ FSx file system",
+     "affectedComponents": [
+      "FSxWindows",
+      "FsxSecurityGroup",
+      "PrivateWorkload subnet, first Availability Zone"
+     ],
+     "frameworks": {
+      "stride": [
+       "denial of service"
+      ],
+      "owaspTop10": [
+       "A04:2021-Insecure Design"
+      ],
+      "mitreATT&CK": [
+       "T1499.002 - Service Exhaustion Flood"
+      ]
+     },
+     "cwe": "CWE-400",
+     "vulnerabilityDetails": {
+      "howItWorks": "FSxWindows has 300 GiB of storage and 32 MBps of throughput in one subnet. The stack configures no per-client storage quota or rate limit. A client with write permission and an allowed SMB network path could fill the file system or saturate its throughput, denying service to other clients. Single-AZ placement provides no second-AZ file server in this configuration.",
+      "exploitationScenario": "An attacker with write access to the share from a host admitted by FsxSecurityGroup repeatedly writes large files or generates sustained SMB traffic, preventing legitimate users from writing files or obtaining timely responses. The stack does not establish that ExampleWorkspace itself has the required SMB path."
+     },
+     "impact": {
+      "confidentiality": "Low",
+      "integrity": "Low",
+      "availability": "High"
+     },
+     "likelihood": "Low",
+     "evidence": [
+      "cdk.ts: FSxWindows sets storageCapacity: 300 and throughputCapacity: props.fsxThroughputCapacity; cdk.json sets fsxThroughputCapacity: 32.",
+      "cdk.ts: FSxWindows selects PrivateWorkload subnetIds.slice(0,1).",
+      "cdk.ts: FsxSecurityGroup permits TCP 445 ingress from VdiWorkloadSg; no client quota or rate limit is configured."
+     ],
+     "knowledgeRefs": [
+      "AWS-FSX-01"
+     ],
+     "threatID": "C005",
+     "riskScore": 3,
+     "riskLevel": "medium",
+     "recommendations": [
+      {
+       "recommendationID": "REC-C005-A",
+       "description": "Prevent one writable identity from filling FSxWindows.",
+       "implementationDetails": "Configure hard per-user storage quotas on FSxWindows for ManagedAD accounts permitted to write to its shares. Set quotas below the 300 GiB file-system capacity, reserve space for other users and operations, and limit share and NTFS write permissions to groups that require them.",
+       "awsServiceContext": [
+        "Amazon FSx for Windows File Server",
+        "AWS Directory Service"
+       ],
+       "addresses": "weakness",
+       "effort": "medium"
+      },
+      {
+       "recommendationID": "REC-C005-B",
+       "description": "Enforce per-client limits on both SMB reads and writes before traffic reaches FSxWindows.",
+       "implementationDetails": "Place administrator-managed EC2 Linux SMB forwarding gateways between admitted clients and FSxWindows. Replace the FsxSecurityGroup TCP 445 ingress rule from VdiWorkloadSg with ingress from a dedicated gateway security group; do not permit a direct client path to FSxWindows. Have clients connect through a gateway using the FSx SMB hostname so SMB authentication continues to target FSxWindows, and forward TCP 445 with source NAT so return traffic also traverses that gateway. On each gateway, use Linux tc: classify client-to-FSx traffic by client source IP on ingress using an IFB device, and FSx-to-client traffic by client destination IP on egress. Apply separate enforced ceilings of, for example, 4 MB/s in each direction per client, below the 32 MBps FSxWindows throughput capacity. Admit a client through VdiWorkloadSg only after its gateway route and both traffic limits are verified; apply the same requirement to ExampleWorkspace if it is subsequently given SMB access.",
+       "awsServiceContext": [
+        "Amazon EC2",
+        "Amazon EC2 Security Groups",
+        "Amazon VPC",
+        "Amazon FSx for Windows File Server"
+       ],
+       "addresses": "weakness",
+       "effort": "high"
+      },
+      {
+       "recommendationID": "REC-C005-C",
+       "description": "Remove the separate single-Availability-Zone file-server dependency.",
+       "implementationDetails": "Provision FSxWindows as a supported MULTI_AZ FSx for Windows deployment using PrivateWorkload subnets in both Availability Zones and a preferred subnet. Migrate the shares if the existing single-AZ file system cannot be converted in place.",
+       "awsServiceContext": [
+        "Amazon FSx for Windows File Server",
+        "Amazon VPC"
+       ],
+       "addresses": "impact",
+       "effort": "high"
+      }
+     ],
+     "residualRisk": "Multiple authorized clients acting together can still exhaust shared throughput or storage. A gateway failure can interrupt access; Multi-AZ FSx does not protect against capacity exhaustion.",
+     "awsSpecificConsiderations": "Security-group rules cannot rate-limit SMB, and outbound-only client QoS would not cap SMB reads. The graph permits TCP 445 from VdiWorkloadSg but does not establish that ExampleWorkspace belongs to that group or has an SMB path.",
+     "_adequacy": {
+      "verdict": "partial",
+      "reason": "Per-user quotas and gateway rate limits reduce the risk, but multiple authorized clients can still collectively fill storage or saturate the 32 MBps file system. Multi-AZ deployment addresses an AZ failure, not this capacity-exhaustion attack.",
+      "missing": "Add aggregate storage and throughput controls that reserve capacity for legitimate clients, including limits or admission controls that prevent one actor using multiple identities or client IPs to bypass per-user and per-client ceilings.",
+      "concrete": true
+     }
+    },
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "status": "kept",
+    "verdict": {
+     "threatID": "C005",
+     "verdict": "keep",
+     "merge_into": null,
+     "reason": "FSxWindows has bounded capacity and a single-subnet deployment without configured client quotas or rate limits; exploitation requires a writable client with an allowed SMB path, which is not established for ExampleWorkspace.",
+     "evidence_ok": true,
+     "mitigating_control": null,
+     "stride_fix": null,
+     "confidence": "medium"
+    }
+   }
+  ],
+  "calls": [
+   {
+    "agent": "architect",
+    "round": 0,
+    "task": "build the typed system graph",
+    "prompt_chars": 23914,
+    "completion": {
+     "text": "{\n  \"nodes\": [\n    {\n      \"id\": \"vdi-vpc\",\n      \"name\": \"VdiVpc\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"CIDR 10.0.0.0/16\", \"Two Availability Zones\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ec2.Vpc(this, 'VdiVpc', { cidr: props.vpcCidr, maxAzs: 2 })\", \"cdk.json: vpcCidr = 10.0.0.0/16\"]\n    },\n    {\n      \"id\": \"public-subnet-1\",\n      \"name\": \"Public subnet, first Availability Zone\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Public subnet\", \"/24 CIDR mask\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: subnetConfiguration includes { name: 'Public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }; maxAzs: 2\"]\n    },\n    {\n      \"id\": \"public-subnet-2\",\n      \"name\": \"Public subnet, second Availability Zone\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Public subnet\", \"/24 CIDR mask\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: subnetConfiguration includes { name: 'Public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }; maxAzs: 2\"]\n    },\n    {\n      \"id\": \"workload-subnet-1\",\n      \"name\": \"PrivateWorkload subnet, first Availability Zone\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Private subnet with egress\", \"/24 CIDR mask\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: { name: 'PrivateWorkload', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 }; maxAzs: 2\"]\n    },\n    {\n      \"id\": \"workload-subnet-2\",\n      \"name\": \"PrivateWorkload subnet, second Availability Zone\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Private subnet with egress\", \"/24 CIDR mask\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: { name: 'PrivateWorkload', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 }; maxAzs: 2\"]\n    },\n    {\n      \"id\": \"directory-subnet-1\",\n      \"name\": \"PrivateDirectory subnet, first Availability Zone\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Isolated private subnet\", \"/28 CIDR mask\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: { name: 'PrivateDirectory', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 }; maxAzs: 2\"]\n    },\n    {\n      \"id\": \"directory-subnet-2\",\n      \"name\": \"PrivateDirectory subnet, second Availability Zone\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Isolated private subnet\", \"/28 CIDR mask\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: { name: 'PrivateDirectory', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 }; maxAzs: 2\"]\n    },\n    {\n      \"id\": \"internet-gateway\",\n      \"name\": \"VdiVpc Internet Gateway\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"Created by the VPC construct for public subnets\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: Public subnetType: ec2.SubnetType.PUBLIC; comment: 'Internet Gateway is created by default with PUBLIC subnets'\"]\n    },\n    {\n      \"id\": \"nat-gateway\",\n      \"name\": \"VdiVpc NAT Gateway\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon VPC\",\n      \"handles_data\": [],\n      \"security_config\": [\"One NAT gateway for private-subnet outbound egress\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS\"]\n    },\n    {\n      \"id\": \"vdi-workload-sg\",\n      \"name\": \"VdiWorkloadSg\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon EC2 Security Groups\",\n      \"handles_data\": [],\n      \"security_config\": [\"All outbound traffic allowed\", \"All TCP ingress allowed from DirectoryServiceSg\", \"No other ingress rule configured on this group\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ec2.SecurityGroup(this, 'VdiWorkloadSg', { allowAllOutbound: true })\", \"cdk.ts: vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)\"]\n    },\n    {\n      \"id\": \"directory-service-sg\",\n      \"name\": \"DirectoryServiceSg\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon EC2 Security Groups\",\n      \"handles_data\": [],\n      \"security_config\": [\"All outbound traffic allowed\", \"Ingress from VdiWorkloadSg on TCP/UDP 53, TCP/UDP 88, TCP/UDP 389, and TCP 445\", \"Not attached to ManagedAD in the shown configuration\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ec2.SecurityGroup(this, 'DirectoryServiceSg', { allowAllOutbound: true })\", \"cdk.ts: directoryServiceSg.addIngressRule(vdiWorkloadSg, ...) for ports 53, 88, 389, 445\", \"cdk.ts: ManagedAD vpcSettings specifies vpcId and subnetIds, not a security group\"]\n    },\n    {\n      \"id\": \"fsx-security-group\",\n      \"name\": \"FsxSecurityGroup\",\n      \"type\": \"network\",\n      \"aws_service\": \"Amazon EC2 Security Groups\",\n      \"handles_data\": [],\n      \"security_config\": [\"All outbound traffic allowed\", \"TCP 445 ingress allowed from VdiWorkloadSg\", \"Attached to FSxWindows\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: new ec2.SecurityGroup(this, 'FsxSecurityGroup', { allowAllOutbound: true })\", \"cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...)\", \"cdk.ts: FSxWindows securityGroupIds: [fsxSg.securityGroupId]\"]\n    },\n    {\n      \"id\": \"directory-admin-password\",\n      \"name\": \"VdiDirectoryAdminPassword\",\n      \"type\": \"secret\",\n      \"aws_service\": \"AWS Secrets Manager\",\n      \"handles_data\": [\"Managed Microsoft AD administrator password\"],\n      \"security_config\": [\"Existing secret imported by name; its access policy and encryption settings are not specified\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.json: directoryServiceAdminPasswordSecretName = VdiDirectoryAdminPassword\", \"cdk.ts: secretsmanager.Secret.fromSecretNameV2(this, 'DirSvcAdminPassword', props.directoryServiceAdminPasswordSecretName).secretValue\"]\n    },\n    {\n      \"id\": \"managed-ad\",\n      \"name\": \"ManagedAD\",\n      \"type\": \"identity\",\n      \"aws_service\": \"AWS Directory Service for Microsoft Active Directory\",\n      \"handles_data\": [\"Directory identities and authentication data\", \"Administrator password supplied during provisioning\"],\n      \"security_config\": [\"Standard edition\", \"Directory name corp.example.com and short name CORP\", \"Deployed in the two PrivateDirectory subnets\", \"Administrator password references a Secrets Manager secret\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.ts: new directoryservice.CfnMicrosoftAD(this, 'ManagedAD', { name: props.directoryServiceName, password: adAdminPassword.toString(), vpcSettings: { vpcId: vpc.vpcId, subnetIds: directorySubnets.subnetIds }, edition: 'Standard', shortName: props.directoryServiceShortName })\"]\n    },\n    {\n      \"id\": \"referenced-workspaces-directory\",\n      \"name\": \"WorkSpaces directory d-xxxxxxxxxx\",\n      \"type\": \"identity\",\n      \"aws_service\": \"AWS Directory Service\",\n      \"handles_data\": [\"Directory identity used for the WorkSpace user\"],\n      \"security_config\": [\"Existing directory ID supplied through context; its configuration is not shown\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.json: workspacesDirectoryId = d-xxxxxxxxxx\", \"cdk.ts: const effectiveWorkspacesDirectoryId = props.workspacesDirectoryId || directoryId\"]\n    },\n    {\n      \"id\": \"example-workspace\",\n      \"name\": \"ExampleWorkspace\",\n      \"type\": \"compute\",\n      \"aws_service\": \"Amazon WorkSpaces\",\n      \"handles_data\": [\"Virtual desktop session and user data for testuser\"],\n      \"security_config\": [\"Assigned to userName testuser\", \"Uses the supplied bundle ID and effective WorkSpaces directory ID\", \"No WorkSpace network placement, volume-encryption setting, or security-group attachment specified\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.ts: new workspaces.CfnWorkspace(this, 'ExampleWorkspace', { bundleId: props.workspacesBundleId, directoryId: effectiveWorkspacesDirectoryId, userName: 'testuser' })\", \"cdk.json: deployWorkspaces = true\"]\n    },\n    {\n      \"id\": \"testuser\",\n      \"name\": \"testuser\",\n      \"type\": \"client\",\n      \"aws_service\": null,\n      \"handles_data\": [\"Virtual desktop session and user data\"],\n      \"security_config\": [\"Named as the ExampleWorkspace user; client authentication details are not configured in this code\"],\n      \"asset_value\": \"medium\",\n      \"evidence\": [\"cdk.ts: ExampleWorkspace userName: 'testuser'\"]\n    },\n    {\n      \"id\": \"fsx-windows\",\n      \"name\": \"FSxWindows\",\n      \"type\": \"storage\",\n      \"aws_service\": \"Amazon FSx for Windows File Server\",\n      \"handles_data\": [\"Windows file-share data\"],\n      \"security_config\": [\"WINDOWS file system with 300 GiB storage\", \"Uses the first PrivateWorkload subnet and FsxSecurityGroup\", \"Configured with ManagedAD directory ID\", \"Throughput capacity 32 MBps\", \"No explicit encryption or backup configuration shown\"],\n      \"asset_value\": \"high\",\n      \"evidence\": [\"cdk.json: enableFsx = true; fsxThroughputCapacity = 32\", \"cdk.ts: new fsx.CfnFileSystem(this, 'FSxWindows', { fileSystemType: 'WINDOWS', storageCapacity: 300, subnetIds: ...slice(0,1), securityGroupIds: [fsxSg.securityGroupId], windowsConfiguration: { activeDirectoryId: directoryId, throughputCapacity: props.fsxThroughputCapacity } })\"]\n    },\n    {\n      \"id\": \"internet\",\n      \"name\": \"Internet\",\n      \"type\": \"external\",\n      \"aws_service\": null,\n      \"handles_data\": [],\n      \"security_config\": [],\n      \"asset_value\": \"low\",\n      \"evidence\": [\"cdk.ts: comment on natGateways: 'For outbound internet access from private subnets if needed'\"]\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"e1\",\n      \"source\": \"managed-ad\",\n      \"target\": \"directory-admin-password\",\n      \"type\": \"reads_secret\",\n      \"protocol\": \"other\",\n      \"data\": \"Administrator password supplied to the ManagedAD CloudFormation resource through a secret reference\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: adAdminPassword = Secret.fromSecretNameV2(...).secretValue; ManagedAD password: adAdminPassword.toString()\"]\n    },\n    {\n      \"id\": \"e2\",\n      \"source\": \"example-workspace\",\n      \"target\": \"referenced-workspaces-directory\",\n      \"type\": \"retrieves_from\",\n      \"protocol\": \"other\",\n      \"data\": \"Directory identity for WorkSpace user testuser\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: directoryId: props.workspacesDirectoryId || directoryId; ExampleWorkspace directoryId: effectiveWorkspacesDirectoryId\", \"cdk.json: workspacesDirectoryId = d-xxxxxxxxxx\"]\n    },\n    {\n      \"id\": \"e3\",\n      \"source\": \"testuser\",\n      \"target\": \"example-workspace\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"User virtual desktop session; connection protocol and authentication settings are not specified\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: ExampleWorkspace userName: 'testuser'\"]\n    },\n    {\n      \"id\": \"e4\",\n      \"source\": \"fsx-windows\",\n      \"target\": \"managed-ad\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"Configured Active Directory integration for the Windows file system\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: FSxWindows windowsConfiguration.activeDirectoryId: directoryId; directoryId = adConnector.ref\"]\n    },\n    {\n      \"id\": \"e5\",\n      \"source\": \"vdi-workload-sg\",\n      \"target\": \"directory-service-sg\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"Configured security-group permission for TCP/UDP 53, 88, 389 and TCP 445; no attachment of either group to a matching directory/workload resource is shown\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: directoryServiceSg.addIngressRule(vdiWorkloadSg, ...) for DNS, Kerberos, LDAP and SMB ports\"]\n    },\n    {\n      \"id\": \"e6\",\n      \"source\": \"directory-service-sg\",\n      \"target\": \"vdi-workload-sg\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"Configured security-group permission for all TCP ingress to VdiWorkloadSg\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)\"]\n    },\n    {\n      \"id\": \"e7\",\n      \"source\": \"vdi-workload-sg\",\n      \"target\": \"fsx-security-group\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"Configured permission for TCP 445 ingress to FSx from members of VdiWorkloadSg; the WorkSpace is not explicitly a member\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), 'Allow SMB from VDI Workloads')\"]\n    },\n    {\n      \"id\": \"e8\",\n      \"source\": \"workload-subnet-1\",\n      \"target\": \"nat-gateway\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"PrivateWorkload outbound internet route\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS\"]\n    },\n    {\n      \"id\": \"e9\",\n      \"source\": \"workload-subnet-2\",\n      \"target\": \"nat-gateway\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"PrivateWorkload outbound internet route\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: natGateways: 1; PrivateWorkload subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS\"]\n    },\n    {\n      \"id\": \"e10\",\n      \"source\": \"nat-gateway\",\n      \"target\": \"internet-gateway\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"Outbound traffic from private subnets\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: VPC has natGateways: 1 and PUBLIC subnets; comment describes outbound internet access\"]\n    },\n    {\n      \"id\": \"e11\",\n      \"source\": \"internet-gateway\",\n      \"target\": \"internet\",\n      \"type\": \"data_flow\",\n      \"protocol\": \"other\",\n      \"data\": \"Potential VPC internet egress; no application-specific destination is configured\",\n      \"authenticated\": false,\n      \"encrypted_in_transit\": false,\n      \"evidence\": [\"cdk.ts: comment: 'Internet Gateway is created by default with PUBLIC subnets'; NAT gateway comment describes outbound internet access\"]\n    }\n  ],\n  \"trust_boundaries\": [\n    {\n      \"name\": \"Internet\",\n      \"nodes\": [\"internet\"],\n      \"exposure\": \"internet\"\n    },\n    {\n      \"name\": \"VPC public networking\",\n      \"nodes\": [\"internet-gateway\", \"nat-gateway\", \"public-subnet-1\", \"public-subnet-2\"],\n      \"exposure\": \"internet\"\n    },\n    {\n      \"name\": \"VPC private workloads\",\n      \"nodes\": [\"workload-subnet-1\", \"workload-subnet-2\", \"vdi-workload-sg\", \"fsx-security-group\", \"fsx-windows\"],\n      \"exposure\": \"vpc\"\n    },\n    {\n      \"name\": \"VPC isolated directory subnets\",\n      \"nodes\": [\"directory-subnet-1\", \"directory-subnet-2\", \"managed-ad\", \"directory-service-sg\"],\n      \"exposure\": \"vpc\"\n    },\n    {\n      \"name\": \"Account-level resources without specified VPC placement\",\n      \"nodes\": [\"vdi-vpc\", \"directory-admin-password\", \"referenced-workspaces-directory\", \"example-workspace\"],\n      \"exposure\": \"account\"\n    }\n  ],\n  \"entry_points\": [\"example-workspace\"],\n  \"existing_controls\": [\n    {\n      \"control\": \"ManagedAD is configured in two isolated PrivateDirectory subnets.\",\n      \"nodes\": [\"managed-ad\", \"directory-subnet-1\", \"directory-subnet-2\"],\n      \"evidence\": [\"cdk.ts: PrivateDirectory subnetType: PRIVATE_ISOLATED; ManagedAD vpcSettings.subnetIds: directorySubnets.subnetIds\"]\n    },\n    {\n      \"control\": \"ManagedAD administrator password is referenced from Secrets Manager rather than supplied as a literal in the CDK source.\",\n      \"nodes\": [\"managed-ad\", \"directory-admin-password\"],\n      \"evidence\": [\"cdk.ts: Secret.fromSecretNameV2(...).secretValue; ManagedAD password: adAdminPassword.toString()\"]\n    },\n    {\n      \"control\": \"FSx uses a private workload subnet and a security group allowing SMB ingress from VdiWorkloadSg.\",\n      \"nodes\": [\"fsx-windows\", \"fsx-security-group\", \"workload-subnet-1\"],\n      \"evidence\": [\"cdk.ts: FSxWindows subnetIds: ...PrivateWorkload...slice(0,1), securityGroupIds: [fsxSg.securityGroupId]; fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), ...)\"]\n    },\n    {\n      \"control\": \"Security-group rules specify DirectoryServiceSg ingress from VdiWorkloadSg on listed directory-service ports and reverse all-TCP ingress to VdiWorkloadSg.\",\n      \"nodes\": [\"directory-service-sg\", \"vdi-workload-sg\"],\n      \"evidence\": [\"cdk.ts: directoryServiceSg.addIngressRule(...) for ports 53, 88, 389 and 445; vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), ...)\"]\n    }\n  ],\n  \"assumptions\": [\n    \"The graph reflects cdk.json feature flags: WorkSpaces and FSx are enabled; AppStream and EFS resources are not created. Commented-out SSM and Backup examples are not deployed.\",\n    \"The supplied workspacesDirectoryId overrides the newly created ManagedAD ID for ExampleWorkspace. The code does not establish that those directory IDs refer to the same directory or that the supplied directory is registered for WorkSpaces.\",\n    \"VdiWorkloadSg is not explicitly attached to ExampleWorkspace, and DirectoryServiceSg is not explicitly attached to ManagedAD. Security-group rule edges describe configured permissions, not proven traffic between those resources.\",\n    \"No WorkSpace-to-FSx mount or file-access configuration is shown. The FSx mount-name and drive-letter context values are checked but not applied to a resource.\",\n    \"For edge fields requiring booleans, false means authentication or transit encryption is not established by the supplied code; it does not assert that AWS service defaults leave traffic unauthenticated or unencrypted.\",\n    \"The VPC construct implies one subnet of each configured type per Availability Zone, one NAT gateway, and an internet gateway. Exact Availability Zone names and the NAT gateway's public-subnet placement are not specified.\"\n  ]\n}",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 5924,
+     "output_tokens": 6131,
+     "cache_read_input_tokens": 0,
+     "latency_s": 33.81414246559143,
+     "request_id": "chatcmpl-Ep0ZWaVzAcDISst7DJkDUPat8MOjJ",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 6,
+    "offtask": {
+     "agent": "architect",
+     "task": "build the typed system graph",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "analyst[spoofing,elevation of privilege]",
+    "round": 0,
+    "task": "initial pass over spoofing, elevation of privilege",
+    "prompt_chars": 51733,
+    "completion": {
+     "text": "[\n  {\n    \"threatName\": \"WorkSpace authenticates testuser against an independently supplied directory\",\n    \"affectedComponents\": [\"ExampleWorkspace\", \"WorkSpaces directory d-xxxxxxxxxx\", \"ManagedAD\", \"testuser\"],\n    \"frameworks\": {\n      \"stride\": [\"spoofing\"],\n      \"owaspTop10\": [\"A07:2021-Identification and Authentication Failures\"],\n      \"mitreATT&CK\": [\"T1078.002 - Domain Accounts\"]\n    },\n    \"cwe\": \"CWE-287\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"The configured WorkSpaces directory ID takes precedence over the ID of the newly created ManagedAD. Consequently, ExampleWorkspace authenticates its hard-coded user, testuser, against the supplied directory rather than necessarily against ManagedAD. The code does not verify that the directories are the same.\",\n      \"exploitationScenario\": \"If the supplied ID identifies a different, registered directory, an attacker who controls an account named testuser in that directory can sign in to the WorkSpace while appearing to be the intended testuser from ManagedAD. This does not bypass authentication by the supplied directory.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"High\",\n      \"integrity\": \"Medium\",\n      \"availability\": \"Low\"\n    },\n    \"likelihood\": \"Low\",\n    \"evidence\": [\n      \"cdk.json: workspacesDirectoryId = d-xxxxxxxxxx; featureFlags.deployWorkspaces = true\",\n      \"cdk.ts: const effectiveWorkspacesDirectoryId = props.workspacesDirectoryId || directoryId\",\n      \"cdk.ts: ExampleWorkspace is created with directoryId: effectiveWorkspacesDirectoryId and userName: 'testuser'\",\n      \"cdk.ts: ManagedAD's ID is separately assigned with const directoryId = adConnector.ref\"\n    ],\n    \"knowledgeRefs\": [\"AWS-WS-01\", \"AWS-DS-01\", \"CWE-287\", \"T1078.002\"]\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 13369,
+     "output_tokens": 1066,
+     "cache_read_input_tokens": 0,
+     "latency_s": 8.891772985458374,
+     "request_id": "chatcmpl-Ep0a4eW4PvfuzxA3TMIIbX2qH5XVx",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": {
+     "agent": "analyst[spoofing,elevation of privilege]",
+     "task": "initial pass over spoofing, elevation of privilege",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "analyst[tampering,repudiation]",
+    "round": 0,
+    "task": "initial pass over tampering, repudiation",
+    "prompt_chars": 52287,
+    "completion": {
+     "text": "[\n  {\n    \"threatName\": \"FSx file changes lack configured file-access auditing\",\n    \"affectedComponents\": [\"FSxWindows\", \"FsxSecurityGroup\", \"ManagedAD\"],\n    \"frameworks\": {\n      \"stride\": [\"tampering\", \"repudiation\"],\n      \"owaspTop10\": [\"A09:2021-Security Logging and Monitoring Failures\"],\n      \"mitreATT&CK\": [\"T1565.001 - Stored Data Manipulation\"]\n    },\n    \"cwe\": \"CWE-778\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"FSxWindows is configured as a Windows file server, but its Windows configuration does not enable file-access audit logging. A user who can reach the file share and has write permission could alter or delete files without file-level audit records configured by this stack to attribute the changes.\",\n      \"exploitationScenario\": \"An attacker with a writable ManagedAD account and network access permitted to FSx over SMB changes shared files, then disputes making the changes.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Low\",\n      \"integrity\": \"High\",\n      \"availability\": \"Medium\"\n    },\n    \"likelihood\": \"Low\",\n    \"evidence\": [\n      \"cdk.ts: FSxWindows is created with fileSystemType: 'WINDOWS' and windowsConfiguration.activeDirectoryId: directoryId, but no auditLogConfiguration.\",\n      \"cdk.ts: fsxSg.addIngressRule(vdiWorkloadSg, ec2.Port.tcp(445), 'Allow SMB from VDI Workloads'). The code does not show a WorkSpace attached to VdiWorkloadSg or grant any user share-write permission.\"\n    ],\n    \"knowledgeRefs\": [\"CWE-778\"]\n  },\n  {\n    \"threatName\": \"Managed AD privilege changes lack configured central audit forwarding\",\n    \"affectedComponents\": [\"ManagedAD\"],\n    \"frameworks\": {\n      \"stride\": [\"repudiation\"],\n      \"owaspTop10\": [\"A09:2021-Security Logging and Monitoring Failures\"],\n      \"mitreATT&CK\": [\"T1098.007 - Additional Local or Domain Groups\"]\n    },\n    \"cwe\": \"CWE-778\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"The stack provisions ManagedAD without configuring directory security-log forwarding or monitoring of privileged group changes. Although this does not establish that the directory has no internal logs or account-level monitoring, the stack provides no centrally retained record for attributing such changes.\",\n      \"exploitationScenario\": \"An attacker who obtains an account authorized to edit directory groups adds another account to a privileged group and later denies making the change. Investigators cannot rely on a directory audit stream configured by this stack to establish who did it.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Low\",\n      \"integrity\": \"High\",\n      \"availability\": \"Low\"\n    },\n    \"likelihood\": \"Low\",\n    \"evidence\": [\n      \"cdk.ts: ManagedAD is created with name, password, vpcSettings, edition and shortName; no directory log subscription or privileged-group monitoring is configured.\",\n      \"The deployed-resource code contains no directory security-log forwarding configuration.\"\n    ],\n    \"knowledgeRefs\": [\"AWS-DS-01\", \"CWE-778\"]\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 13492,
+     "output_tokens": 2489,
+     "cache_read_input_tokens": 0,
+     "latency_s": 19.66095995903015,
+     "request_id": "chatcmpl-Ep0aD9jbHojKjzR3fSt4fgOg8g6r0",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 2,
+    "offtask": {
+     "agent": "analyst[tampering,repudiation]",
+     "task": "initial pass over tampering, repudiation",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "analyst[information disclosure,denial of service]",
+    "round": 0,
+    "task": "initial pass over information disclosure, denial of service",
+    "prompt_chars": 53327,
+    "completion": {
+     "text": "[\n  {\n    \"threatName\": \"WorkSpace user volumes are created without configured encryption\",\n    \"affectedComponents\": [\"ExampleWorkspace\", \"testuser\"],\n    \"frameworks\": {\n      \"stride\": [\"information disclosure\"],\n      \"owaspTop10\": [\"A02:2021-Cryptographic Failures\"],\n      \"mitreATT&CK\": [\"T1530 - Data from Cloud Storage\"]\n    },\n    \"cwe\": \"CWE-311\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"The WorkSpace definition omits both root- and user-volume encryption settings. Those settings default to disabled, leaving testuser's desktop data without WorkSpaces volume encryption.\",\n      \"exploitationScenario\": \"An attacker who obtains access to a WorkSpace volume or its snapshot through separate storage-level permissions could read user data without needing a volume-encryption key.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"High\",\n      \"integrity\": \"Low\",\n      \"availability\": \"Low\"\n    },\n    \"likelihood\": \"Low\",\n    \"evidence\": [\n      \"cdk.ts: ExampleWorkspace specifies bundleId, directoryId and userName but neither rootVolumeEncryptionEnabled nor userVolumeEncryptionEnabled.\",\n      \"cdk.json: featureFlags.deployWorkspaces = true.\"\n    ],\n    \"knowledgeRefs\": [\"AWS-WS-01\", \"CWE-311\"]\n  },\n  {\n    \"threatName\": \"An authorized SMB client can exhaust the single-AZ FSx file system\",\n    \"affectedComponents\": [\"FSxWindows\", \"FsxSecurityGroup\", \"PrivateWorkload subnet, first Availability Zone\"],\n    \"frameworks\": {\n      \"stride\": [\"denial of service\"],\n      \"owaspTop10\": [\"A04:2021-Insecure Design\"],\n      \"mitreATT&CK\": [\"T1499.002 - Service Exhaustion Flood\"]\n    },\n    \"cwe\": \"CWE-400\",\n    \"vulnerabilityDetails\": {\n      \"howItWorks\": \"FSxWindows has 300 GiB of storage and 32 MBps of throughput in one subnet. The stack configures no per-client storage quota or rate limit. A client with write permission and an allowed SMB network path could fill the file system or saturate its throughput, denying service to other clients. Single-AZ placement provides no second-AZ file server in this configuration.\",\n      \"exploitationScenario\": \"An attacker with write access to the share from a host admitted by FsxSecurityGroup repeatedly writes large files or generates sustained SMB traffic, preventing legitimate users from writing files or obtaining timely responses. The stack does not establish that ExampleWorkspace itself has the required SMB path.\"\n    },\n    \"impact\": {\n      \"confidentiality\": \"Low\",\n      \"integrity\": \"Low\",\n      \"availability\": \"High\"\n    },\n    \"likelihood\": \"Low\",\n    \"evidence\": [\n      \"cdk.ts: FSxWindows sets storageCapacity: 300 and throughputCapacity: props.fsxThroughputCapacity; cdk.json sets fsxThroughputCapacity: 32.\",\n      \"cdk.ts: FSxWindows selects PrivateWorkload subnetIds.slice(0,1).\",\n      \"cdk.ts: FsxSecurityGroup permits TCP 445 ingress from VdiWorkloadSg; no client quota or rate limit is configured.\"\n    ],\n    \"knowledgeRefs\": [\"AWS-FSX-01\"]\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 13716,
+     "output_tokens": 2792,
+     "cache_read_input_tokens": 0,
+     "latency_s": 24.977280616760254,
+     "request_id": "chatcmpl-Ep0aXpvZ6ntDSiY6IVIOHgnOOoSzh",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 2,
+    "offtask": {
+     "agent": "analyst[information disclosure,denial of service]",
+     "task": "initial pass over information disclosure, denial of service",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "attack_path_analyst",
+    "round": 0,
+    "task": "judge 1 candidate paths, compose multi-step attack chains",
+    "prompt_chars": 24356,
+    "completion": {
+     "text": "[]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 6817,
+     "output_tokens": 66,
+     "cache_read_input_tokens": 0,
+     "latency_s": 2.25543212890625,
+     "request_id": "chatcmpl-Ep0awnmDLoI3mwcklaLTQCEzat0ho",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 0,
+    "offtask": {
+     "agent": "attack_path_analyst",
+     "task": "judge 1 candidate paths, compose multi-step attack chains",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "critic",
+    "round": 0,
+    "task": "verify grounding, drop mitigated or ungrounded threats, merge duplicates",
+    "prompt_chars": 50066,
+    "completion": {
+     "text": "[\n  {\n    \"threatID\": \"C001\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"The supplied directory ID overrides ManagedAD for ExampleWorkspace, creating an identity mismatch if the IDs differ; signing in would still require authentication to the supplied directory.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\",\n    \"weak_components\": [\"WorkSpaces directory d-xxxxxxxxxx\"]\n  },\n  {\n    \"threatID\": \"C002\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"FSxWindows has no configured file-access audit logging; the SMB security-group restriction limits potential clients but does not provide audit records, and no writable client is established.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"medium\"\n  },\n  {\n    \"threatID\": \"C003\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"ManagedAD is provisioned without central security-log forwarding or privileged-group monitoring; its isolated subnets do not mitigate the audit gap.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\"\n  },\n  {\n    \"threatID\": \"C004\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"The deployed ExampleWorkspace omits both volume-encryption settings, and no listed control addresses WorkSpaces volume encryption.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"high\"\n  },\n  {\n    \"threatID\": \"C005\",\n    \"verdict\": \"keep\",\n    \"merge_into\": null,\n    \"reason\": \"FSxWindows has bounded capacity and a single-subnet deployment without configured client quotas or rate limits; exploitation requires a writable client with an allowed SMB path, which is not established for ExampleWorkspace.\",\n    \"evidence_ok\": true,\n    \"mitigating_control\": null,\n    \"stride_fix\": null,\n    \"confidence\": \"medium\"\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 13262,
+     "output_tokens": 696,
+     "cache_read_input_tokens": 0,
+     "latency_s": 5.309780597686768,
+     "request_id": "chatcmpl-Ep0ay4FInjTYpOfOoNHa023CipgAq",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 5,
+    "offtask": {
+     "agent": "critic",
+     "task": "verify grounding, drop mitigated or ungrounded threats, merge duplicates",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "mitigator",
+    "round": 0,
+    "task": "propose mitigations for every kept threat",
+    "prompt_chars": 29409,
+    "completion": {
+     "text": "[\n  {\n    \"threatID\": \"C001\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C001-A\",\n        \"description\": \"Make ExampleWorkspace use the ManagedAD created by this stack, rather than an independently supplied directory ID.\",\n        \"implementationDetails\": \"Remove the workspacesDirectoryId override and set ExampleWorkspace.directoryId to the ManagedAD resource's ref. Register that same directory for WorkSpaces before creating ExampleWorkspace, and make the WorkSpace depend on the registration. Provision or verify testuser in that directory before creating the WorkSpace.\",\n        \"awsServiceContext\": [\"Amazon WorkSpaces\", \"AWS Directory Service\", \"AWS CloudFormation\"],\n        \"addresses\": \"precondition\",\n        \"effort\": \"medium\"\n      }\n    ],\n    \"residualRisk\": \"A person who legitimately controls testuser in ManagedAD could still sign in.\",\n    \"awsSpecificConsiderations\": \"A WorkSpaces directory must be registered before a WorkSpace can use it. Changing an existing WorkSpace's directory requires a migration or replacement plan.\"\n  },\n  {\n    \"threatID\": \"C002\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C002-A\",\n        \"description\": \"Enable centrally retained FSx file-access and share-access audit logs.\",\n        \"implementationDetails\": \"Add windowsConfiguration.auditLogConfiguration to FSxWindows with fileAccessAuditLogLevel and fileShareAccessAuditLogLevel set to SUCCESS_AND_FAILURE and auditLogDestination set to a dedicated CloudWatch Logs log group ARN. Configure that log group's retention and delivery permissions.\",\n        \"awsServiceContext\": [\"Amazon FSx for Windows File Server\", \"Amazon CloudWatch Logs\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      },\n      {\n        \"recommendationID\": \"REC-C002-B\",\n        \"description\": \"Audit the actual writable files and folders so file changes produce attributable events.\",\n        \"implementationDetails\": \"On each writable FSxWindows share, apply inheritable Windows SACLs to the relevant folders for the ManagedAD users or groups with write access. Audit successful and failed writes, appends, deletes, and permission changes; verify that a test file modification records the user's identity in the configured CloudWatch log group.\",\n        \"awsServiceContext\": [\"Amazon FSx for Windows File Server\", \"AWS Directory Service\", \"Amazon CloudWatch Logs\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      }\n    ],\n    \"residualRisk\": \"Audit records attribute an AD identity, not necessarily the individual using a compromised account.\",\n    \"awsSpecificConsiderations\": \"Enabling FSx audit-log delivery alone does not ensure that file changes are logged: Windows file and folder SACLs determine which file-access events are generated.\"\n  },\n  {\n    \"threatID\": \"C003\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C003-A\",\n        \"description\": \"Forward ManagedAD security logs to a retained central log group.\",\n        \"implementationDetails\": \"Create a dedicated CloudWatch Logs log group with retention and a resource policy permitting AWS Directory Service log delivery. Add a directoryservice.CfnLogSubscription whose directoryId is ManagedAD.ref and whose logGroupName is that log group's name.\",\n        \"awsServiceContext\": [\"AWS Directory Service\", \"Amazon CloudWatch Logs\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      },\n      {\n        \"recommendationID\": \"REC-C003-B\",\n        \"description\": \"Generate and alert on privileged-group membership changes.\",\n        \"implementationDetails\": \"Configure a permitted domain-controller Group Policy for ManagedAD to audit Security Group Management successes and failures. On the forwarded security-log group, create CloudWatch metric filters and alarms for privileged-group membership addition events, including Windows event IDs 4728, 4732, and 4756, and validate them with an authorized test change.\",\n        \"awsServiceContext\": [\"AWS Directory Service\", \"Amazon CloudWatch Logs\", \"Amazon CloudWatch\"],\n        \"addresses\": \"detection\",\n        \"effort\": \"medium\"\n      }\n    ],\n    \"residualRisk\": \"The logs identify the account that made a change but cannot, by themselves, prove who operated a compromised account.\",\n    \"awsSpecificConsiderations\": \"Directory Service log subscriptions forward security events to CloudWatch Logs; the directory's audit policy must also generate the relevant group-management events.\"\n  },\n  {\n    \"threatID\": \"C004\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C004-A\",\n        \"description\": \"Encrypt both ExampleWorkspace volumes at provisioning.\",\n        \"implementationDetails\": \"Set rootVolumeEncryptionEnabled: true and userVolumeEncryptionEnabled: true on workspaces.CfnWorkspace('ExampleWorkspace'). Set volumeEncryptionKey to an AWS KMS key authorized for WorkSpaces volume encryption. Replace or migrate any already-created unencrypted WorkSpace rather than assuming a property update encrypts its existing volumes.\",\n        \"awsServiceContext\": [\"Amazon WorkSpaces\", \"AWS Key Management Service\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      }\n    ],\n    \"residualRisk\": \"Users and principals legitimately authorized to access the running WorkSpace or decrypted data can still read it.\",\n    \"awsSpecificConsiderations\": \"WorkSpaces volume encryption is chosen when the WorkSpace is created; plan for replacement or migration of an existing unencrypted desktop.\"\n  },\n  {\n    \"threatID\": \"C005\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C005-A\",\n        \"description\": \"Prevent one writable identity from consuming all FSxWindows storage.\",\n        \"implementationDetails\": \"Configure hard per-user storage quotas on FSxWindows for ManagedAD accounts allowed to write to its shares. Set each quota below the 300 GiB file-system capacity, reserve capacity for other users and operations, and grant share and NTFS write access only to groups that require it.\",\n        \"awsServiceContext\": [\"Amazon FSx for Windows File Server\", \"AWS Directory Service\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      },\n      {\n        \"recommendationID\": \"REC-C005-B\",\n        \"description\": \"Bound SMB traffic from every client allowed through FsxSecurityGroup.\",\n        \"implementationDetails\": \"Limit membership of VdiWorkloadSg to administered SMB client hosts. On every such host, enforce an administrator-controlled outbound TCP 445 bandwidth limit using a domain Group Policy policy-based QoS rule, sized so one host cannot consume the full 32 MBps FSxWindows throughput. Do not admit unmanaged hosts to VdiWorkloadSg; verify the limit from each admitted client type before granting FSx share access.\",\n        \"awsServiceContext\": [\"Amazon EC2 Security Groups\", \"Amazon FSx for Windows File Server\", \"AWS Directory Service\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"high\"\n      },\n      {\n        \"recommendationID\": \"REC-C005-C\",\n        \"description\": \"Remove the separate single-Availability-Zone availability dependency.\",\n        \"implementationDetails\": \"Provision FSxWindows as a supported MULTI_AZ FSx for Windows deployment, supplying PrivateWorkload subnets in both Availability Zones and the required preferred subnet configuration. Migrate the shares if the existing single-AZ file system cannot be converted in place.\",\n        \"awsServiceContext\": [\"Amazon FSx for Windows File Server\", \"Amazon VPC\"],\n        \"addresses\": \"impact\",\n        \"effort\": \"high\"\n      }\n    ],\n    \"residualRisk\": \"Several authorized clients acting together, or an administrator able to disable client-side QoS, could still saturate FSx throughput. Multi-AZ does not prevent capacity or throughput exhaustion.\",\n    \"awsSpecificConsiderations\": \"FsxSecurityGroup already permits SMB from VdiWorkloadSg, but the graph does not show ExampleWorkspace attached to that group. FSx Multi-AZ improves availability during an Availability Zone failure; quotas and enforced client traffic limits address the described exhaustion mechanism.\"\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 8160,
+     "output_tokens": 3249,
+     "cache_read_input_tokens": 0,
+     "latency_s": 25.2840735912323,
+     "request_id": "chatcmpl-Ep0b8HBJwdvPSRdj1sYKw2QDjnDwd",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 5,
+    "offtask": {
+     "agent": "mitigator",
+     "task": "propose mitigations for every kept threat",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C001",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 652,
+     "output_tokens": 234,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C002",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 762,
+     "output_tokens": 193,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C003",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 740,
+     "output_tokens": 209,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C004",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 578,
+     "output_tokens": 142,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C005",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 968,
+     "output_tokens": 513,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "mitigator",
+    "round": 0,
+    "task": "revise mitigations of 1 threats after adequacy feedback",
+    "prompt_chars": 27234,
+    "completion": {
+     "text": "[\n  {\n    \"threatID\": \"C005\",\n    \"recommendations\": [\n      {\n        \"recommendationID\": \"REC-C005-A\",\n        \"description\": \"Prevent one writable identity from filling FSxWindows.\",\n        \"implementationDetails\": \"Configure hard per-user storage quotas on FSxWindows for ManagedAD accounts permitted to write to its shares. Set quotas below the 300 GiB file-system capacity, reserve space for other users and operations, and limit share and NTFS write permissions to groups that require them.\",\n        \"awsServiceContext\": [\"Amazon FSx for Windows File Server\", \"AWS Directory Service\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"medium\"\n      },\n      {\n        \"recommendationID\": \"REC-C005-B\",\n        \"description\": \"Enforce per-client limits on both SMB reads and writes before traffic reaches FSxWindows.\",\n        \"implementationDetails\": \"Place administrator-managed EC2 Linux SMB forwarding gateways between admitted clients and FSxWindows. Replace the FsxSecurityGroup TCP 445 ingress rule from VdiWorkloadSg with ingress from a dedicated gateway security group; do not permit a direct client path to FSxWindows. Have clients connect through a gateway using the FSx SMB hostname so SMB authentication continues to target FSxWindows, and forward TCP 445 with source NAT so return traffic also traverses that gateway. On each gateway, use Linux tc: classify client-to-FSx traffic by client source IP on ingress using an IFB device, and FSx-to-client traffic by client destination IP on egress. Apply separate enforced ceilings of, for example, 4 MB/s in each direction per client, below the 32 MBps FSxWindows throughput capacity. Admit a client through VdiWorkloadSg only after its gateway route and both traffic limits are verified; apply the same requirement to ExampleWorkspace if it is subsequently given SMB access.\",\n        \"awsServiceContext\": [\"Amazon EC2\", \"Amazon EC2 Security Groups\", \"Amazon VPC\", \"Amazon FSx for Windows File Server\"],\n        \"addresses\": \"weakness\",\n        \"effort\": \"high\"\n      },\n      {\n        \"recommendationID\": \"REC-C005-C\",\n        \"description\": \"Remove the separate single-Availability-Zone file-server dependency.\",\n        \"implementationDetails\": \"Provision FSxWindows as a supported MULTI_AZ FSx for Windows deployment using PrivateWorkload subnets in both Availability Zones and a preferred subnet. Migrate the shares if the existing single-AZ file system cannot be converted in place.\",\n        \"awsServiceContext\": [\"Amazon FSx for Windows File Server\", \"Amazon VPC\"],\n        \"addresses\": \"impact\",\n        \"effort\": \"high\"\n      }\n    ],\n    \"residualRisk\": \"Multiple authorized clients acting together can still exhaust shared throughput or storage. A gateway failure can interrupt access; Multi-AZ FSx does not protect against capacity exhaustion.\",\n    \"awsSpecificConsiderations\": \"Security-group rules cannot rate-limit SMB, and outbound-only client QoS would not cap SMB reads. The graph permits TCP 445 from VdiWorkloadSg but does not establish that ExampleWorkspace belongs to that group or has an SMB path.\"\n  }\n]",
+     "model": "gpt-6-sol-2026-09-22",
+     "stop_reason": "stop",
+     "stop_details": {
+      "sampling_params_rejected_by_model": [
+       "seed",
+       "temperature"
+      ],
+      "effective_temperature": "model default"
+     },
+     "input_tokens": 7484,
+     "output_tokens": 1708,
+     "cache_read_input_tokens": 0,
+     "latency_s": 15.664194345474243,
+     "request_id": "chatcmpl-Ep0bmSibIZ1WAasdEgjsMAyjqNc3N",
+     "error": null
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": {
+     "agent": "mitigator",
+     "task": "revise mitigations of 1 threats after adequacy feedback",
+     "on_task": true,
+     "flags": [],
+     "details": {}
+    }
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C001",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 652,
+     "output_tokens": 234,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": true
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C002",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 762,
+     "output_tokens": 193,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": true
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C003",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 740,
+     "output_tokens": 209,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": true
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C004",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 578,
+     "output_tokens": 142,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": true
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   },
+   {
+    "agent": "adequacy_checker",
+    "round": 0,
+    "task": "judge adequacy of recommendations for C005",
+    "prompt_chars": 0,
+    "completion": {
+     "text": "",
+     "error": null,
+     "input_tokens": 1091,
+     "output_tokens": 511,
+     "model": "gpt-6-sol-2026-09-22",
+     "latency_s": 0.0,
+     "cached": false
+    },
+    "parse_error": null,
+    "n_items": 1,
+    "offtask": null
+   }
+  ]
+ },
+ "n_calls": 18,
+ "errors": [],
+ "parse_errors": [],
+ "completion": {
+  "error": null,
+  "input_tokens": 89747,
+  "output_tokens": 20777
+ },
+ "n_generated": 5,
+ "n_reference": 8,
+ "n_candidates": 5,
+ "n_dropped": 0,
+ "n_merged": 0,
+ "rounds_run": 0,
+ "verification": {
+  "dedup": {
+   "config": {
+    "version": "dedup-v1",
+    "method": "judge",
+    "prefilter_min_similarity": 0.3,
+    "lexical_threshold": 0.8,
+    "partial_counts_as_match": false,
+    "judge_model": "Kimi-K2.6",
+    "judge_provider": "azure-openai",
+    "judge_version": "judge-v1-draft-kimi-k2.6",
+    "judge_max_tokens": 8000,
+    "max_pairs": 60
+   },
+   "pairs_checked": 1,
+   "merged": 0,
+   "judge_requests": 1,
+   "judge_errors": 0
+  },
+  "risk": {
+   "scorer": "risk-v1 (deterministic: impact x likelihood, asset value lift)",
+   "levels": {
+    "critical": 0,
+    "high": 0,
+    "medium": 5,
+    "low": 0
+   }
+  },
+  "adequacy": {
+   "first_pass": {
+    "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+    "n_threats": 5,
+    "n_judged": 5,
+    "counts": {
+     "adequate": 4,
+     "partial": 1
+    },
+    "tra": 0.8,
+    "tra_half": 0.9,
+    "errors": 0
+   },
+   "after_retry": {
+    "definition": "DRAFT: TRA = adequate / judged threats (partial counts 0); TRA_half counts partial as 0.5",
+    "n_threats": 5,
+    "n_judged": 5,
+    "counts": {
+     "adequate": 4,
+     "partial": 1
+    },
+    "tra": 0.8,
+    "tra_half": 0.9,
+    "errors": 0
+   },
+   "retried": 1
+  }
+ },
+ "tar": {
+  "definition": "DRAFT: TAR = on-task agent calls / agent calls; compliance, discipline and leakage flags make a call off-task",
+  "n_calls": 8,
+  "on_task": 8,
+  "tar": 1.0,
+  "flags": {}
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.0,
+  "affected_components_recall": 0.5333333333333333,
+  "cwe_recall": 0.42857142857142855,
+  "mitre_recall": 0.1,
+  "owasp_recall": 0.6
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 5,
+  "n_reference": 8,
+  "tp": 0,
+  "fp": 5,
+  "fn": 8,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007",
+   "THREAT-008"
+  ],
+  "unmatched_generated": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005"
+  ]
+ },
+ "graph_summary": {
+  "nodes": 19,
+  "edges": 11,
+  "trust_boundaries": 5,
+  "entry_points": 1,
+  "agentic_nodes": 0,
+  "issues": 0
+ }
+}

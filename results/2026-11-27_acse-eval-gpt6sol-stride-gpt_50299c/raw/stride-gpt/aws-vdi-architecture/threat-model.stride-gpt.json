@@ -1,0 +1,267 @@
+{
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:41:26.586331+00:00",
+  "target": "aws-vdi-architecture",
+  "overview": "",
+  "subsystems": [
+    {
+      "name": "Application",
+      "threats": [
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "An attacker who obtains a directory user's credentials signs in as that user to a provisioned WorkSpace. The stack creates a WorkSpace for `userName: 'testuser'`, but does not describe WorkSpaces sign-in controls or MFA.",
+          "Potential Impact": "The attacker could access that user's desktop and any resources the account is permitted to use.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            },
+            {
+              "id": "T1133",
+              "name": "External Remote Services"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "Someone able to change deployment context substitutes `workspacesDirectoryId`: the code uses `props.workspacesDirectoryId || directoryId`. The WorkSpace could then be provisioned against a different directory whose `testuser` is not the intended corporate user.",
+          "Potential Impact": "A different identity could receive the provisioned desktop, or the intended user could lose access.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1602",
+              "name": "Data from Configuration Repository"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "An attacker with permission to retrieve the named Secrets Manager secret obtains the password used by `CfnMicrosoftAD` and attempts to authenticate as the directory administrator. The description does not specify who can read `VdiDirectoryAdminPassword`.",
+          "Potential Impact": "Directory administration could be impersonated, affecting desktop users and domain-joined resources.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1555",
+              "name": "Credentials from Password Stores"
+            },
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "A compromised VDI workload with legitimate write permission to a shared FSx location alters files over SMB. The FSx security group explicitly allows `tcp(445)` from `vdiWorkloadSg`; file-level permissions and integrity controls are not described.",
+          "Potential Impact": "Other users could consume altered files or lose trusted shared data.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            },
+            {
+              "id": "T1080",
+              "name": "Taint Shared Content"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "An actor with write access to deployment inputs changes `cdk.json` feature flags, bundle ID, or directory ID before `app.synth()` and deployment. Those values directly determine which desktop and storage resources are created.",
+          "Potential Impact": "Production resources could be replaced, redirected, or omitted without the intended configuration being deployed.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1602",
+              "name": "Data from Configuration Repository"
+            },
+            {
+              "id": "T1578",
+              "name": "Modify Cloud Compute Infrastructure"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "An attacker with permission to update the Secrets Manager secret changes the admin password value that the stack retrieves with `Secret.fromSecretNameV2(...).secretValue` before deployment or an update.",
+          "Potential Impact": "Directory creation or updates could fail, or the directory could be configured with an attacker-chosen password.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1098",
+              "name": "Account Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "A principal with access to the separately managed FSx service changes or removes shared files outside the CDK deployment. The stack creates `fsx.CfnFileSystem`, but does not define file-integrity monitoring.",
+          "Potential Impact": "VDI users could receive corrupted or missing shared files even if the infrastructure template remains unchanged.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "A user alters or deletes a file on the shared FSx file system and later denies doing so. The stack defines SMB connectivity but does not describe file-access auditing or retention of per-user events.",
+          "Potential Impact": "Investigators may be unable to attribute a disputed file change.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "An operator changes `workspacesDirectoryId` or the `deployWorkspaces` feature flag and denies making the production change. The supplied deployment definition does not describe approval records or audit-log retention for CDK deployments.",
+          "Potential Impact": "It may be difficult to establish who caused a provisioning or access change.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "A directory administrator changes an account or group affecting WorkSpaces or FSx access and denies the action. Although `CfnMicrosoftAD` creates a managed directory, directory-event collection and review are not described.",
+          "Potential Impact": "Unauthorized access changes may not be attributable to an administrator.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1098",
+              "name": "Account Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "A compromised VDI workload that has read permission to shared FSx files copies them and sends them outside the VPC. The FSx group permits SMB from VDI workloads, while `vdiWorkloadSg` has `allowAllOutbound: true` and private workloads have NAT egress.",
+          "Potential Impact": "Files available to that workload could be exfiltrated.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1039",
+              "name": "Data from Network Shared Drive"
+            },
+            {
+              "id": "T1567",
+              "name": "Exfiltration Over Web Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "A principal granted Secrets Manager read access retrieves the secret named `VdiDirectoryAdminPassword`. The stack names and consumes the secret but does not specify a resource policy or who may retrieve it.",
+          "Potential Impact": "The directory administrator password could be disclosed.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1555",
+              "name": "Credentials from Password Stores"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "Data placed in the provisioned WorkSpace or FSx crosses into AWS-managed services outside the stack's direct control. The description does not state data-handling, encryption-key, or provider-access requirements for those services.",
+          "Potential Impact": "A provider-side access or disclosure incident could expose desktop or shared-file data independently of the VPC security groups.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "Malware on a VDI workload with FSx write access encrypts or deletes shared files. The AWS Backup plan is under `AWS Backup (Conceptual)` and commented out.",
+          "Potential Impact": "Shared data could become unusable, with recovery dependent on backup arrangements not established by this stack.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1486",
+              "name": "Data Encrypted for Impact"
+            },
+            {
+              "id": "T1490",
+              "name": "Inhibit System Recovery"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "An actor who can modify deployment context sets `deployWorkspaces` to false or supplies an unusable bundle ID. WorkSpaces creation is conditional, and a missing bundle ID produces a warning rather than a deployment error.",
+          "Potential Impact": "An update could leave expected desktops unprovisioned.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1578",
+              "name": "Modify Cloud Compute Infrastructure"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "An outage or withheld response from AWS Directory Service prevents directory authentication or dependent domain operations. `ManagedAD` is a managed service on which the WorkSpace and FSx configuration depend.",
+          "Potential Impact": "Users could lose access to desktops or directory-dependent shared storage despite the application's VPC remaining available.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "Failure or saturation of the single NAT gateway disrupts outbound access for resources in `PRIVATE_WITH_EGRESS` subnets. The VPC specifies `natGateways: 1` across a two-AZ design.",
+          "Potential Impact": "Private workloads could lose internet-dependent functionality or updates.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "An attacker who gains control of the CDK deployment principal uses it to change infrastructure access rather than remaining within an ordinary desktop user's permissions. The stack creates security groups and directory-dependent resources, but the deployment principal's IAM scope is not described.",
+          "Potential Impact": "The attacker could gain broader infrastructure or directory-adjacent access if that principal has permissive deployment rights.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            },
+            {
+              "id": "T1651",
+              "name": "Cloud Administration Command"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "A compromised workload associated with `vdiWorkloadSg` probes the managed directory on allowed DNS, Kerberos, LDAP, and SMB ports and attempts to obtain a more privileged directory identity. The rules permit those connections; they do not themselves grant directory privileges.",
+          "Potential Impact": "If directory credentials or services can be compromised, the attacker could move beyond the original desktop account.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1046",
+              "name": "Network Service Discovery"
+            },
+            {
+              "id": "T1210",
+              "name": "Exploitation of Remote Services"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "A compromised VDI user attempts to use permissions on a shared FSx folder to replace content consumed by a more privileged user. The stack permits workload-to-FSx SMB traffic but does not define share ACLs or how privileged users handle shared files.",
+          "Potential Impact": "If shared-folder permissions and usage allow it, attacker-controlled content could execute or be acted on with higher privilege.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1080",
+              "name": "Taint Shared Content"
+            }
+          ]
+        }
+      ],
+      "improvement_suggestions": [
+        "Specify WorkSpaces sign-in methods, MFA, account lifecycle, and how `testuser` is created and authorized.",
+        "Provide IAM policies for CDK deployers, Secrets Manager readers and writers, and operators of the AWS-managed services.",
+        "Clarify whether WorkSpaces receives `vdiWorkloadSg`: the code creates the group but does not attach it to `CfnWorkspace`. Also clarify how directory security-group rules apply to the managed directory.",
+        "Describe FSx share ACLs, user data classification, encryption requirements, backups, and recovery objectives.",
+        "Describe CloudTrail, directory-event, WorkSpaces sign-in, and FSx file-access logging and retention.",
+        "Confirm whether the named bundle and directory IDs are pre-existing, who controls them, and how deployment-context changes are reviewed.",
+        "Document availability requirements and provider-side access and data-handling expectations for AWS Directory Service, WorkSpaces, FSx, and Secrets Manager."
+      ],
+      "files_analyzed": [],
+      "outcome": "completed",
+      "error_class": null
+    }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+    "kind": "quick",
+    "worker_model": "azure/gpt-6-sol",
+    "worker_provider": "OpenAI API",
+    "architect_model": null,
+    "architect_provider": null,
+    "llm_calls": 3,
+    "tool_calls": 2,
+    "tools_used": {
+      "list_references": 1,
+      "load_reference": 1
+    }
+  }
+}

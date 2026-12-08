@@ -1,0 +1,125 @@
+{
+ "n_scenarios": 10,
+ "technique": "chain_of_thought",
+ "errors": 0,
+ "threat_level": {
+  "precision": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "recall": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "f1": {
+   "mean": 0.0,
+   "stdev": 0.0
+  },
+  "redundancy": {
+   "mean": 0.0,
+   "stdev": 0.0
+  }
+ },
+ "authors_set_metrics": {
+  "stride_fraction_identified": {
+   "mean": 1.0,
+   "stdev": 0.0
+  },
+  "stride_false_positive": {
+   "mean": 0.08333333333333333,
+   "stdev": 0.11180339887498948
+  },
+  "affected_components_recall": {
+   "mean": 0.4431700244200244,
+   "stdev": 0.27314264526044835
+  },
+  "cwe_recall": {
+   "mean": 0.5175,
+   "stdev": 0.16737947062949093
+  },
+  "mitre_recall": {
+   "mean": 0.3703968253968254,
+   "stdev": 0.19630501164354383
+  },
+  "owasp_recall": {
+   "mean": 0.929047619047619,
+   "stdev": 0.08822898470172144
+  }
+ },
+ "tokens": {
+  "input": 77497,
+  "output": 123304
+ },
+ "per_scenario": {
+  "aws-vdi-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 24,
+   "n_reference": 8
+  },
+  "contact-center-platform": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 30,
+   "n_reference": 5
+  },
+  "containerized-microservices": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 24,
+   "n_reference": 7
+  },
+  "crm-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 26,
+   "n_reference": 8
+  },
+  "eks-outposts": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 26,
+   "n_reference": 6
+  },
+  "ev-charging-system": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 24,
+   "n_reference": 7
+  },
+  "gaming-screenshot-processor": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 30,
+   "n_reference": 7
+  },
+  "serverless-event-driven-architecture": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 35,
+   "n_reference": 5
+  },
+  "social-media-backend": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 26,
+   "n_reference": 6
+  },
+  "unreal-engine-streaming": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "n_generated": 32,
+   "n_reference": 5
+  }
+ }
+}

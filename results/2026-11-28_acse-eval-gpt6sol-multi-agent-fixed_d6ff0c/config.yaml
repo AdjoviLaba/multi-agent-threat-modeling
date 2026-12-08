@@ -1,0 +1,107 @@
+experiment: acse-eval-gpt6sol-multi-agent-fixed
+condition: multi_agent_fixed
+provider: azure-openai
+model: gpt-6-sol
+sampling:
+  temperature: 0.0
+  seed: 42
+  thinking_level: null
+  max_tokens: 32000
+multi_agent:
+  version: ma-v1-t3
+  adaptive: false
+  max_refinement_rounds: 2
+  max_gap_cells_per_round: 8
+  min_new_kept_per_round: 1
+  analyst_partition:
+  - - spoofing
+    - elevation of privilege
+  - - tampering
+    - repudiation
+  - - information disclosure
+    - denial of service
+  use_chain_analyst: true
+  use_agentic_analyst: true
+  max_candidate_paths: 12
+  max_path_hops: 4
+  use_critic: true
+  use_mitigator: true
+  use_knowledge: true
+  dedup:
+    version: dedup-v1
+    method: judge
+    prefilter_min_similarity: 0.3
+    lexical_threshold: 0.8
+    partial_counts_as_match: false
+    judge_model: Kimi-K2.6
+    judge_provider: azure-openai
+    judge_version: judge-v1-draft-kimi-k2.6
+    judge_max_tokens: 8000
+    max_pairs: 60
+  use_risk_scorer: true
+  adequacy_check: true
+  mitigation_retry: true
+  provenance_tags: false
+  offtask_detector: true
+  prompts:
+    architect: prompts/agents/architect_v2.md
+    analyst: prompts/agents/analyst_v2.md
+    chain: prompts/agents/attack_path_v1.md
+    agentic: prompts/agents/agentic_v1.md
+    critic: prompts/agents/critic_v2.md
+    mitigator: prompts/agents/mitigator_v2.md
+    architect_update: prompts/agents/architect_update_v1.md
+input: cdk_only
+dataset:
+  name: ACSE-Eval
+  source: https://huggingface.co/datasets/ACSE-Eval/ACSE-Eval
+  license: CC-BY-SA-4.0
+  local_path: datasets/raw/acse-eval
+  hf_last_modified: '2025-09-10T17:22:57Z'
+  selection:
+    method: random.Random(seed).sample over sorted names
+    seed: 42
+    n: 10
+  scenarios:
+  - aws-vdi-architecture
+  - contact-center-platform
+  - containerized-microservices
+  - crm-system
+  - eks-outposts
+  - ev-charging-system
+  - gaming-screenshot-processor
+  - serverless-event-driven-architecture
+  - social-media-backend
+  - unreal-engine-streaming
+scenarios:
+- aws-vdi-architecture
+- contact-center-platform
+- containerized-microservices
+- crm-system
+- eks-outposts
+- ev-charging-system
+- gaming-screenshot-processor
+- serverless-event-driven-architecture
+- social-media-backend
+- unreal-engine-streaming
+matcher:
+  version: match-v0-draft
+  require_stride_overlap: true
+  min_component_jaccard: 0.0
+  min_text_similarity: 0.35
+  min_total_score: 0.45
+  w_text: 0.5
+  w_component: 0.3
+  w_stride: 0.2
+  redundancy_similarity: 0.8
+run_id: 2026-11-28_acse-eval-gpt6sol-multi-agent-fixed_d6ff0c
+created_utc: '2026-11-28T00:27:13+00:00'
+code_git_sha: d6ed124
+prompt_sha256_12:
+  architect: 5299be2046bd
+  analyst: 101e8a724500
+  chain: aaee26e6da5e
+  agentic: '460712712363'
+  critic: 79b01d371227
+  mitigator: 9728ab447294
+  architect_update: d05367704a3a

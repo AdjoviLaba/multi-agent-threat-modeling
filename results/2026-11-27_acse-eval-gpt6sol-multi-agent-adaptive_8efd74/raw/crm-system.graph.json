@@ -1,0 +1,1449 @@
+{
+ "version": "3082516f7343",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "web-mobile-client",
+   "name": "web/mobile clients",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "sign-in credentials",
+    "Cognito tokens",
+    "API requests"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: UserPoolClient generateSecret: false // For web/mobile clients"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AGENT-PI-02",
+    "AGENT-DEPUTY-01",
+    "AGENT-DOS-01",
+    "AWS-COGNITO-01",
+    "CWE-77",
+    "CWE-20",
+    "CWE-441",
+    "CWE-269",
+    "CWE-400",
+    "CWE-770"
+   ]
+  },
+  {
+   "id": "vpc",
+   "name": "CrmSystemVpc",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "CIDR 10.0.0.0/16",
+    "PublicSubnet, PrivateSubnet with egress, and IsolatedSubnet across at most two Availability Zones",
+    "one NAT gateway"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.Vpc(this, `${envConfig.appName}Vpc`, ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-SG-02",
+    "AWS-RDS-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "lambda-sg",
+   "name": "LambdaSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon EC2",
+   "handles_data": [],
+   "security_config": [
+    "allowAllOutbound: true"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'LambdaSecurityGroup', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-EC2-01",
+    "AWS-LAMBDA-01",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "ecs-sg",
+   "name": "EcsSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon EC2",
+   "handles_data": [],
+   "security_config": [
+    "allowAllOutbound: true"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'EcsSecurityGroup', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-EC2-01",
+    "AWS-EKS-01",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "rds-sg",
+   "name": "RdsSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon EC2",
+   "handles_data": [],
+   "security_config": [
+    "TCP 5432 ingress from LambdaSecurityGroup and EcsSecurityGroup"
+   ],
+   "evidence": [
+    "cdk.ts: rdsSG.addIngressRule(lambdaSG, ec2.Port.tcp(5432), ...); rdsSG.addIngressRule(ecsSG, ec2.Port.tcp(5432), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-EC2-01",
+    "AWS-RDS-01",
+    "AWS-RDS-02",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "CWE-918"
+   ]
+  },
+  {
+   "id": "opensearch-sg",
+   "name": "OpenSearchSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon EC2",
+   "handles_data": [],
+   "security_config": [
+    "TCP 443 ingress from LambdaSecurityGroup and EcsSecurityGroup"
+   ],
+   "evidence": [
+    "cdk.ts: openSearchSG.addIngressRule(lambdaSG, ec2.Port.tcp(443), ...); openSearchSG.addIngressRule(ecsSG, ec2.Port.tcp(443), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AGENT-DATA-01",
+    "AWS-EC2-01",
+    "AWS-EKS-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "user-pool",
+   "name": "CrmSystemUserPool",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "user accounts",
+    "email addresses",
+    "authentication credentials"
+   ],
+   "security_config": [
+    "self-sign-up enabled",
+    "email and username sign-in",
+    "email auto-verification",
+    "minimum eight-character password requiring lowercase, uppercase, digits, and symbols",
+    "email-only account recovery",
+    "DESTROY removal policy"
+   ],
+   "evidence": [
+    "cdk.ts: new cognito.UserPool(this, `${envConfig.appName}UserPool`, ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-COGNITO-01",
+    "AWS-IAM-03",
+    "AGENT-DEPUTY-01",
+    "AWS-GEN-01",
+    "CWE-287",
+    "CWE-521",
+    "T1078",
+    "T1110",
+    "CWE-308",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "user-pool-client",
+   "name": "CrmSystemUserPoolClient",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "client ID",
+    "authentication tokens"
+   ],
+   "security_config": [
+    "generateSecret: false"
+   ],
+   "evidence": [
+    "cdk.ts: new cognito.UserPoolClient(this, `${envConfig.appName}UserPoolClient`, ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-COGNITO-01",
+    "AWS-IAM-03",
+    "AGENT-DOS-01",
+    "AWS-LAMBDA-01",
+    "CWE-287",
+    "CWE-521",
+    "T1078",
+    "T1110",
+    "CWE-308",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "cognito-authorizer",
+   "name": "CrmSystemCognitoAuthorizer",
+   "type": "identity",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "Cognito tokens"
+   ],
+   "security_config": [
+    "uses CrmSystemUserPool for the defined GET /items and ANY /ecs-service/{proxy+} methods"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.CognitoUserPoolsAuthorizer(... { cognitoUserPools: [userPool] }); itemsResource.addMethod(... authorizationType: COGNITO); ecsProxyResource.addMethod(... authorizationType: COGNITO)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-COGNITO-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-521",
+    "T1110"
+   ]
+  },
+  {
+   "id": "lambda-role",
+   "name": "LambdaExecutionRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to access application data"
+   ],
+   "security_config": [
+    "trusts lambda.amazonaws.com",
+    "AWSLambdaBasicExecutionRole and AWSLambdaVPCAccessExecutionRole managed policies",
+    "RDS connect, DynamoDB read/write, and Kinesis read/write grants",
+    "named principal in OpenSearch es:ESHttp* access policy"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'LambdaExecutionRole', ...); rdsInstance.grantConnect(lambdaExecutionRole); dynamoTable.grantReadWriteData(lambdaExecutionRole); dataStream.grantReadWrite(lambdaExecutionRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "ecs-role",
+   "name": "EcsTaskRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permissions to access application data"
+   ],
+   "security_config": [
+    "trusts ecs-tasks.amazonaws.com",
+    "RDS connect, DynamoDB read/write, and Kinesis read/write grants",
+    "named principal in OpenSearch es:ESHttp* access policy"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'EcsTaskRole', ...); rdsInstance.grantConnect(ecsTaskRole); dynamoTable.grantReadWriteData(ecsTaskRole); dataStream.grantReadWrite(ecsTaskRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "static-bucket",
+   "name": "CrmSystemStaticContentBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "static website content",
+    "configured Glue script location"
+   ],
+   "security_config": [
+    "publicReadAccess: false",
+    "blockPublicAccess: BLOCK_ALL",
+    "S3-managed encryption",
+    "versioning enabled",
+    "CloudFront OAI granted read",
+    "DESTROY removal policy and dev auto-delete"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, `${envConfig.appName}StaticContentBucket`, ...); staticContentBucket.grantRead(originAccessIdentity); scriptLocation: `s3://${staticContentBucket.bucketName}/glue-scripts/etl_script.py`"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-284",
+    "T1530",
+    "CWE-311",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "oai",
+   "name": "CrmSystemOAI",
+   "type": "identity",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "authorization to read static content"
+   ],
+   "security_config": [
+    "granted read on CrmSystemStaticContentBucket"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.OriginAccessIdentity(this, `${envConfig.appName}OAI`); staticContentBucket.grantRead(originAccessIdentity)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-APIGW-01",
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-306",
+    "CWE-287"
+   ]
+  },
+  {
+   "id": "cloudfront",
+   "name": "CrmSystemCloudFrontDistribution",
+   "type": "api",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "static website content",
+    "viewer requests"
+   ],
+   "security_config": [
+    "HTTP viewers redirected to HTTPS",
+    "GET, HEAD, and OPTIONS allowed",
+    "S3 origin uses OAI",
+    "access logging enabled to dedicated bucket"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.Distribution(this, `${envConfig.appName}CloudFrontDistribution`, ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "AWS-APIGW-03",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-778",
+    "T1485"
+   ]
+  },
+  {
+   "id": "cloudfront-logs-bucket",
+   "name": "CrmSystemCloudFrontLogsBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "CloudFront access logs"
+   ],
+   "security_config": [
+    "blockPublicAccess: BLOCK_ALL",
+    "DESTROY removal policy and dev auto-delete"
+   ],
+   "evidence": [
+    "cdk.ts: logBucket: new s3.Bucket(this, `${envConfig.appName}CloudFrontLogsBucket`, ...); logFilePrefix: 'cloudfront-logs/'"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-04",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "CWE-284",
+    "T1530",
+    "CWE-319",
+    "T1557",
+    "CWE-311",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "api",
+   "name": "CrmSystemApiGateway",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "authenticated API requests",
+    "request data in execution logs"
+   ],
+   "security_config": [
+    "regional REST API with dev stage",
+    "INFO method logging, data tracing, and metrics enabled",
+    "CloudWatch role enabled",
+    "CORS permits all origins and methods",
+    "defined application methods use Cognito authorizer"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.RestApi(this, `${envConfig.appName}ApiGateway`, ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-CW-01",
+    "CWE-778",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078"
+   ]
+  },
+  {
+   "id": "lambda",
+   "name": "CrmSystemExampleLambda",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "API events logged by inline handler",
+    "Cognito user-pool ID and client ID in environment"
+   ],
+   "security_config": [
+    "private-with-egress subnet",
+    "LambdaSecurityGroup",
+    "LambdaExecutionRole",
+    "30-day log retention",
+    "inline example handler returns a greeting"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, `${envConfig.appName}ExampleLambda`, ...); code: lambda.Code.fromInline('exports.handler = async (event) => { console.log(\"event:\", event); ... }')"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-COGNITO-01",
+    "AWS-LAMBDA-03",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "ecs-cluster",
+   "name": "CrmSystemEcsCluster",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [],
+   "security_config": [
+    "associated with CrmSystemVpc"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs.Cluster(this, `${envConfig.appName}EcsCluster`, { vpc, ... })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "ecs-service",
+   "name": "CrmSystemEcsService",
+   "type": "compute",
+   "aws_service": "Amazon ECS on AWS Fargate",
+   "handles_data": [
+    "HTTP requests",
+    "container logs"
+   ],
+   "security_config": [
+    "one desired task",
+    "private-with-egress task subnets",
+    "EcsSecurityGroup",
+    "EcsTaskRole",
+    "CloudWatch Logs driver with 30-day retention",
+    "sample registry image"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs_patterns.ApplicationLoadBalancedFargateService(this, `${envConfig.appName}EcsService`, ...); image: ecs.ContainerImage.fromRegistry('amazon/amazon-ecs-sample')"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-CW-01",
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "ecs-alb",
+   "name": "CrmSystemEcsService loadBalancer",
+   "type": "network",
+   "aws_service": "Elastic Load Balancing",
+   "handles_data": [
+    "proxied HTTP requests"
+   ],
+   "security_config": [
+    "publicLoadBalancer: false",
+    "listenerPort: 80"
+   ],
+   "evidence": [
+    "cdk.ts: ApplicationLoadBalancedFargateService(... { publicLoadBalancer: false, listenerPort: 80 }); fargateService.loadBalancer"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-S3-02",
+    "AWS-SG-01",
+    "AWS-IAM-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-311"
+   ]
+  },
+  {
+   "id": "vpc-link",
+   "name": "ApiGatewayVpcLink",
+   "type": "network",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "proxied API requests"
+   ],
+   "security_config": [
+    "configured with ECS service load balancer as target"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.VpcLink(this, 'ApiGatewayVpcLink', { targets: [fargateService.loadBalancer], ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "AWS-VPC-01",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-770",
+    "CWE-400"
+   ]
+  },
+  {
+   "id": "rds",
+   "name": "CrmSystemRdsInstance",
+   "type": "database",
+   "aws_service": "Amazon RDS for PostgreSQL",
+   "handles_data": [
+    "CRM relational data"
+   ],
+   "security_config": [
+    "PostgreSQL 15",
+    "isolated subnet",
+    "RdsSecurityGroup",
+    "not publicly accessible",
+    "storage encryption",
+    "IAM database authentication enabled",
+    "generated Secrets Manager credentials",
+    "seven-day backup retention",
+    "single-AZ in dev"
+   ],
+   "evidence": [
+    "cdk.ts: new rds.DatabaseInstance(this, `${envConfig.appName}RdsInstance`, ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-01",
+    "AWS-RDS-03",
+    "AWS-RDS-02",
+    "AWS-S3-02",
+    "CWE-284",
+    "CWE-668",
+    "T1190",
+    "T1213",
+    "CWE-693",
+    "T1485"
+   ]
+  },
+  {
+   "id": "rds-credentials",
+   "name": "CrmSystemRdsCredentials",
+   "type": "secret",
+   "aws_service": "AWS Secrets Manager",
+   "handles_data": [
+    "generated RDS database credentials"
+   ],
+   "security_config": [
+    "generated through RDS Credentials.fromGeneratedSecret"
+   ],
+   "evidence": [
+    "cdk.ts: credentials: rds.Credentials.fromGeneratedSecret(`${envConfig.appName}RdsCredentials`)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-02",
+    "AWS-SECRETS-01",
+    "AWS-RDS-01",
+    "AWS-RDS-03",
+    "CWE-311",
+    "CWE-798",
+    "T1552",
+    "T1078",
+    "CWE-522",
+    "T1552.001"
+   ]
+  },
+  {
+   "id": "dynamodb",
+   "name": "CrmSystemDynamoDbTable",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB",
+   "handles_data": [
+    "CRM table records keyed by id"
+   ],
+   "security_config": [
+    "AWS-managed encryption",
+    "LambdaExecutionRole and EcsTaskRole granted read/write",
+    "point-in-time recovery disabled in dev",
+    "DESTROY removal policy in dev"
+   ],
+   "evidence": [
+    "cdk.ts: new dynamodb.Table(this, `${envConfig.appName}DynamoDbTable`, ...); dynamoTable.grantReadWriteData(lambdaExecutionRole); dynamoTable.grantReadWriteData(ecsTaskRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-01",
+    "AWS-DDB-02",
+    "AWS-LAMBDA-02",
+    "AWS-GEN-01",
+    "CWE-693",
+    "T1485",
+    "CWE-311",
+    "T1530",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "opensearch",
+   "name": "CrmSystemOpenSearchDomain",
+   "type": "database",
+   "aws_service": "Amazon OpenSearch Service",
+   "handles_data": [
+    "CRM search indexes",
+    "search and audit logs"
+   ],
+   "security_config": [
+    "isolated subnet and OpenSearchSecurityGroup",
+    "HTTPS enforced",
+    "node-to-node and at-rest encryption",
+    "fine-grained access control configured with admin username but no explicit password",
+    "es:ESHttp* access policy names LambdaExecutionRole and EcsTaskRole",
+    "slow-search, slow-index, and application logging enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new opensearch.Domain(this, `${envConfig.appName}OpenSearchDomain`, ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-02",
+    "AGENT-DATA-01",
+    "AWS-CT-01",
+    "AWS-IAM-01",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-20",
+    "CWE-345",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "data-stream",
+   "name": "CrmSystemDataStream",
+   "type": "queue",
+   "aws_service": "Amazon Kinesis Data Streams",
+   "handles_data": [
+    "CRM analytics events"
+   ],
+   "security_config": [
+    "KMS encryption",
+    "24-hour retention",
+    "LambdaExecutionRole and EcsTaskRole granted read/write",
+    "GlueJobRole granted read"
+   ],
+   "evidence": [
+    "cdk.ts: new kinesis.Stream(this, `${envConfig.appName}DataStream`, ...); dataStream.grantReadWrite(lambdaExecutionRole); dataStream.grantReadWrite(ecsTaskRole); dataStream.grantRead(glueJobRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-02",
+    "AWS-LAMBDA-02",
+    "AWS-S3-02",
+    "AWS-SQS-01",
+    "CWE-311",
+    "T1530",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-284"
+   ]
+  },
+  {
+   "id": "glue-database",
+   "name": "CrmSystemGlueDatabase",
+   "type": "database",
+   "aws_service": "AWS Glue Data Catalog",
+   "handles_data": [
+    "CRM analytics metadata"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: new glue.CfnDatabase(this, `${envConfig.appName}GlueDatabase`, ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-RDS-01",
+    "AWS-RDS-02",
+    "AWS-RDS-03",
+    "AWS-EC2-01",
+    "CWE-284",
+    "CWE-668",
+    "T1190",
+    "T1213",
+    "CWE-311",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "glue-role",
+   "name": "GlueJobRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "Kinesis read permission",
+    "Glue service permissions"
+   ],
+   "security_config": [
+    "trusts glue.amazonaws.com",
+    "AWSGlueServiceRole managed policy",
+    "Kinesis stream read grant",
+    "specified as Redshift namespace IAM role"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'GlueJobRole', ...); dataStream.grantRead(glueJobRole); iamRoles: [glueJobRole.roleArn]"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "glue-job",
+   "name": "CrmSystemGlueEtlJob",
+   "type": "compute",
+   "aws_service": "AWS Glue",
+   "handles_data": [
+    "intended CRM analytics stream data"
+   ],
+   "security_config": [
+    "uses GlueJobRole",
+    "Glue 4.0",
+    "scriptLocation points to CrmSystemStaticContentBucket"
+   ],
+   "evidence": [
+    "cdk.ts: new glue.CfnJob(this, `${envConfig.appName}GlueEtlJob`, { role: glueJobRole.roleArn, command: { scriptLocation: ... } })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-02",
+    "CWE-269",
+    "CWE-250",
+    "T1078.004",
+    "T1098",
+    "CWE-441",
+    "CWE-287"
+   ]
+  },
+  {
+   "id": "redshift-namespace",
+   "name": "CrmSystemRedshiftNamespace",
+   "type": "database",
+   "aws_service": "Amazon Redshift Serverless",
+   "handles_data": [
+    "intended CRM analytics data",
+    "database administrator account"
+   ],
+   "security_config": [
+    "admin username admin; no explicit admin password",
+    "GlueJobRole ARN listed in iamRoles"
+   ],
+   "evidence": [
+    "cdk.ts: new redshift.CfnNamespace(this, `${envConfig.appName}RedshiftNamespace`, ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-03",
+    "AWS-RDS-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-308",
+    "CWE-798",
+    "T1078.004",
+    "T1552.001",
+    "CWE-311",
+    "T1552"
+   ]
+  },
+  {
+   "id": "redshift-workgroup",
+   "name": "CrmSystemRedshiftWorkgroup",
+   "type": "database",
+   "aws_service": "Amazon Redshift Serverless",
+   "handles_data": [
+    "intended CRM analytics queries and data"
+   ],
+   "security_config": [
+    "not publicly accessible",
+    "isolated subnets",
+    "reuses RdsSecurityGroup"
+   ],
+   "evidence": [
+    "cdk.ts: new redshift.CfnWorkgroup(this, `${envConfig.appName}RedshiftWorkgroup`, ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-01",
+    "AWS-RDS-02",
+    "AWS-RDS-03",
+    "AWS-VPC-01",
+    "CWE-284",
+    "CWE-668",
+    "T1190",
+    "T1213",
+    "CWE-311",
+    "CWE-798"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "web-mobile-client",
+   "target": "cloudfront",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "static-content requests and responses",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: CloudFront viewerProtocolPolicy: REDIRECT_TO_HTTPS"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "cloudfront",
+   "target": "oai",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "origin access identity used for the S3 origin",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new origins.S3Origin(staticContentBucket, { originAccessIdentity })"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "oai",
+   "target": "static-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "read static content",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: staticContentBucket.grantRead(originAccessIdentity)"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "cloudfront",
+   "target": "cloudfront-logs-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "CloudFront access logs",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: enableLogging: true; logBucket: new s3.Bucket(...CloudFrontLogsBucket...)"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "web-mobile-client",
+   "target": "user-pool-client",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "client authentication requests and tokens",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: UserPoolClient configured for userPool; comment: 'For web/mobile clients'"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "user-pool-client",
+   "target": "user-pool",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "client belongs to the user pool",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new cognito.UserPoolClient(... { userPool, ... })"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "web-mobile-client",
+   "target": "api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "API requests carrying Cognito authorization",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: regional RestApi; GET /items and ANY /ecs-service/{proxy+} use COGNITO authorization"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "api",
+   "target": "cognito-authorizer",
+   "type": "invokes",
+   "protocol": "other",
+   "data": "authorization checks for the two defined application methods",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: both addMethod calls specify authorizer: cognitoAuthorizer"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "cognito-authorizer",
+   "target": "user-pool",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Cognito user-pool token validation configuration",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: cognitoUserPools: [userPool]"
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "api",
+   "target": "lambda",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "GET /items request event",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: itemsResource.addMethod('GET', new apigateway.LambdaIntegration(exampleLambda), { authorizer: cognitoAuthorizer, ... })"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "api",
+   "target": "vpc-link",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "intended ANY /ecs-service/{proxy+} proxy requests; integration URI is a listener ARN placeholder",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ecsIntegration options: { connectionType: VPC_LINK, vpcLink }; uri: fargateService.listener.listenerArn"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "vpc-link",
+   "target": "ecs-alb",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "configured private integration target; working request routing is not established by the supplied URI",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: VpcLink targets: [fargateService.loadBalancer]; comment calls integration URI incorrect"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "ecs-alb",
+   "target": "ecs-service",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "HTTP traffic to container port 80",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ApplicationLoadBalancedFargateService listenerPort: 80; taskImageOptions.containerPort: 80"
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "lambda",
+   "target": "lambda-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: Lambda role: lambdaExecutionRole; role assumedBy lambda.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "ecs-service",
+   "target": "ecs-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "task permissions",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: taskImageOptions.taskRole: ecsTaskRole; role assumedBy ecs-tasks.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "lambda",
+   "target": "rds",
+   "type": "data_flow",
+   "protocol": "SQL",
+   "data": "permitted PostgreSQL connection and IAM DB connect grant; application query behavior unspecified",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: rdsSG ingress from lambdaSG on TCP 5432; rdsInstance.grantConnect(lambdaExecutionRole)"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "ecs-service",
+   "target": "rds",
+   "type": "data_flow",
+   "protocol": "SQL",
+   "data": "permitted PostgreSQL connection and IAM DB connect grant; application query behavior unspecified",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: rdsSG ingress from ecsSG on TCP 5432; rdsInstance.grantConnect(ecsTaskRole)"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "rds-credentials",
+   "target": "rds",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "generated database administrator credentials used to configure the instance",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: credentials: rds.Credentials.fromGeneratedSecret(`${envConfig.appName}RdsCredentials`)"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "lambda",
+   "target": "dynamodb",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "granted table read/write; handler does not implement it",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: dynamoTable.grantReadWriteData(lambdaExecutionRole)"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "ecs-service",
+   "target": "dynamodb",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "granted table read/write; sample container use is unspecified",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: dynamoTable.grantReadWriteData(ecsTaskRole)"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "lambda",
+   "target": "opensearch",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "permitted es:ESHttp* requests; handler does not implement them",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: OpenSearch policy names lambdaExecutionRole; ingress from lambdaSG on TCP 443; enforceHttps: true"
+   ]
+  },
+  {
+   "id": "e22",
+   "source": "ecs-service",
+   "target": "opensearch",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "permitted es:ESHttp* requests; sample container use is unspecified",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: OpenSearch policy names ecsTaskRole; ingress from ecsSG on TCP 443; enforceHttps: true"
+   ]
+  },
+  {
+   "id": "e23",
+   "source": "lambda",
+   "target": "data-stream",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "granted stream read/write; handler does not implement it",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: dataStream.grantReadWrite(lambdaExecutionRole)"
+   ]
+  },
+  {
+   "id": "e24",
+   "source": "ecs-service",
+   "target": "data-stream",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "granted stream read/write; sample container use is unspecified",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: dataStream.grantReadWrite(ecsTaskRole)"
+   ]
+  },
+  {
+   "id": "e25",
+   "source": "glue-job",
+   "target": "glue-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Glue job execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: glueJob role: glueJobRole.roleArn; role assumedBy glue.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e26",
+   "source": "glue-job",
+   "target": "data-stream",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "stream read permitted to its role; ETL implementation not supplied",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: dataStream.grantRead(glueJobRole); comment assumes Glue job processes stream data"
+   ]
+  },
+  {
+   "id": "e27",
+   "source": "glue-job",
+   "target": "static-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "configured ETL script location; no explicit bucket read grant to GlueJobRole",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: Glue command.scriptLocation references staticContentBucket; staticContentBucket.grantReadWrite(glueJobRole) is commented out"
+   ]
+  },
+  {
+   "id": "e28",
+   "source": "redshift-namespace",
+   "target": "glue-role",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "role ARN associated with Redshift namespace",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: redshift.CfnNamespace(... { iamRoles: [glueJobRole.roleArn] })"
+   ]
+  },
+  {
+   "id": "e29",
+   "source": "redshift-workgroup",
+   "target": "redshift-namespace",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "workgroup configured to use the namespace",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: CfnWorkgroup namespaceName: redshiftNamespace.namespaceName"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "internet-facing endpoints",
+   "nodes": [
+    "web-mobile-client",
+    "cloudfront",
+    "api",
+    "user-pool-client",
+    "user-pool"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "CRM VPC",
+   "nodes": [
+    "vpc",
+    "lambda-sg",
+    "ecs-sg",
+    "rds-sg",
+    "opensearch-sg",
+    "lambda",
+    "ecs-cluster",
+    "ecs-service",
+    "ecs-alb",
+    "rds",
+    "opensearch",
+    "redshift-workgroup"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "account-managed services and permissions",
+   "nodes": [
+    "cognito-authorizer",
+    "lambda-role",
+    "ecs-role",
+    "static-bucket",
+    "oai",
+    "cloudfront-logs-bucket",
+    "vpc-link",
+    "rds-credentials",
+    "dynamodb",
+    "data-stream",
+    "glue-database",
+    "glue-role",
+    "glue-job",
+    "redshift-namespace"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "cloudfront",
+  "api",
+  "user-pool-client",
+  "user-pool"
+ ],
+ "existing_controls": [
+  {
+   "control": "Cognito authorization on the two defined API application methods",
+   "nodes": [
+    "api",
+    "cognito-authorizer",
+    "user-pool"
+   ],
+   "evidence": [
+    "cdk.ts: both addMethod calls specify authorizer: cognitoAuthorizer and authorizationType: COGNITO"
+   ]
+  },
+  {
+   "control": "CloudFront redirects viewer HTTP requests to HTTPS and uses an OAI to read a public-access-blocked S3 bucket",
+   "nodes": [
+    "cloudfront",
+    "oai",
+    "static-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: viewerProtocolPolicy: REDIRECT_TO_HTTPS; staticContentBucket.grantRead(originAccessIdentity); blockPublicAccess: BLOCK_ALL"
+   ]
+  },
+  {
+   "control": "RDS is private, storage-encrypted, and restricts TCP 5432 ingress to Lambda and ECS security groups",
+   "nodes": [
+    "rds",
+    "rds-sg",
+    "lambda-sg",
+    "ecs-sg"
+   ],
+   "evidence": [
+    "cdk.ts: publiclyAccessible: false; storageEncrypted: true; rdsSG.addIngressRule(...)"
+   ]
+  },
+  {
+   "control": "OpenSearch enforces HTTPS, encrypts nodes and data at rest, and restricts network ingress and domain-policy principals",
+   "nodes": [
+    "opensearch",
+    "opensearch-sg",
+    "lambda-role",
+    "ecs-role"
+   ],
+   "evidence": [
+    "cdk.ts: enforceHttps: true; nodeToNodeEncryption: true; encryptionAtRest.enabled: true; openSearchSG.addIngressRule(...); accessPolicies principals"
+   ]
+  },
+  {
+   "control": "Kinesis stream uses KMS encryption",
+   "nodes": [
+    "data-stream"
+   ],
+   "evidence": [
+    "cdk.ts: encryption: kinesis.StreamEncryption.KMS"
+   ]
+  },
+  {
+   "control": "API execution logging and CloudFront access logging enabled",
+   "nodes": [
+    "api",
+    "cloudfront",
+    "cloudfront-logs-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: deployOptions.loggingLevel: INFO; dataTraceEnabled: true; distribution.enableLogging: true"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The supplied cdk.json has featureFlags at its top level, whereas the application reads them using tryGetContext('featureFlags'). If those flags are not supplied as CDK context separately, the code defaults to deployAnalyticsPipeline: true and enableEnhancedMonitoring: false. Conditional analytics nodes are included on that basis.",
+  "An edge based only on a grant, network rule, or placeholder configuration denotes permitted or intended access, not observed application behavior. The inline Lambda handler and sample ECS image do not implement the depicted database, search, or analytics operations.",
+  "The ECS HTTP_PROXY integration uses a listener ARN as its URI, which the code itself calls incorrect. Successful API-to-ECS routing is not assumed.",
+  "No Lambda or ECS secret-read grant is configured for the generated RDS credentials. IAM database authentication is enabled and connect grants exist, but the code does not establish which authentication method an application would use.",
+  "The Glue script is only referenced by S3 URI; neither its upload nor an explicit bucket-read grant for GlueJobRole is shown. No Glue-to-Redshift data load or Glue Database association is configured.",
+  "The OpenSearch master password and Redshift administrator password are not explicitly supplied. No separate secret is modeled for either.",
+  "For edges without an explicit transport-security setting, encrypted_in_transit is false to mean 'not established by this code,' not a claim that AWS necessarily sends plaintext. The same conservative interpretation applies to unspecified application-level authentication."
+ ],
+ "issues": [
+  "node ecs-cluster has no edge",
+  "node glue-database has no edge"
+ ]
+}

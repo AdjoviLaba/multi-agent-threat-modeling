@@ -1,0 +1,1962 @@
+{
+ "scenario": "gaming-screenshot-processor",
+ "threats": [
+  {
+   "threatID": "THREAT-001",
+   "threatName": "TOKEN authorizer does not authenticate requests and denies normal API calls",
+   "affectedComponents": [
+    "API Gateway TOKEN authorizer",
+    "CustomAuthorizerLambda",
+    "POST /upload",
+    "GET /retrieve/{imageId}"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service",
+     "Spoofing"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service",
+     "T1078 - Valid Accounts"
+    ]
+   },
+   "cwe": "CWE-287",
+   "vulnerabilityDetails": {
+    "howItWorks": "The handler never validates a Cognito token. Its only Allow branch checks event.headers.authorization, whereas the configured API Gateway TOKEN authorizer supplies the token as event.authorizationToken. Consequently, ordinary requests are denied. The hard-coded test token is also a latent authentication bypass if this handler is later adapted to receive headers without removing that branch; it is not an effective bypass of the currently configured TOKEN authorizer.",
+    "exploitationScenario": "A legitimate user presents a valid Cognito token but cannot use either protected API method. If a future integration supplies headers to this unchanged handler, anyone knowing the embedded test token could receive an Allow policy."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-001-A",
+     "description": "Replace the placeholder with a verified Cognito authentication mechanism.",
+     "implementationDetails": "Prefer an API Gateway Cognito user-pool authorizer. If retaining a TOKEN Lambda authorizer, read event.authorizationToken and verify JWT signature against the pool JWKS, issuer, client/audience, token use, and expiry; derive principalId from verified claims and reject malformed tokens.",
+     "awsServiceContext": [
+      "Amazon API Gateway",
+      "Amazon Cognito",
+      "AWS Lambda"
+     ]
+    },
+    {
+     "recommendationID": "REC-001-B",
+     "description": "Remove the test-token branch and test the actual event contract.",
+     "implementationDetails": "Add positive and negative integration tests for valid, expired, forged, and missing tokens using the deployed TOKEN-authorizer event shape.",
+     "awsServiceContext": [
+      "Amazon API Gateway",
+      "AWS Lambda"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:271-275 configures a TOKEN authorizer sourcing Authorization",
+    "cdk.ts:280-295 attaches it to both methods",
+    "lambda-handler/custom-authorizer.ts:4-15 contains no token validation and checks event.headers instead",
+    "lambda-handler/custom-authorizer.ts:17-28 returns the resulting policy"
+   ]
+  },
+  {
+   "threatID": "THREAT-002",
+   "threatName": "Authorization tokens and request data can be disclosed through Lambda logs",
+   "affectedComponents": [
+    "CustomAuthorizerLambda",
+    "UploadProcessorLambda",
+    "ImageRetrievalLambda",
+    "CloudWatch Logs"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures",
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage",
+     "T1552 - Unsecured Credentials"
+    ]
+   },
+   "cwe": "CWE-532",
+   "vulnerabilityDetails": {
+    "howItWorks": "The authorizer logs its entire event, which includes the supplied authorization token. Both API handlers also log complete events, potentially including headers, bodies, identifiers, and user data. Anyone with access to these log groups can recover logged credentials or sensitive request content.",
+    "exploitationScenario": "An operator or compromised principal with CloudWatch Logs read access retrieves an unexpired bearer token from an authorizer invocation and reuses it against an endpoint once token authentication works."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-002-A",
+     "description": "Stop logging raw events and redact sensitive fields.",
+     "implementationDetails": "Log request IDs, outcomes, and non-sensitive error codes; never emit Authorization, cookies, request bodies, or image data. Restrict log-group readers, set appropriate retention, and investigate previously exposed tokens.",
+     "awsServiceContext": [
+      "AWS Lambda",
+      "Amazon CloudWatch Logs",
+      "Amazon API Gateway"
+     ]
+    }
+   ],
+   "evidence": [
+    "lambda-handler/custom-authorizer.ts:3 logs the complete authorizer event",
+    "lambda-handler/upload-processor.ts:3 logs the complete upload event",
+    "lambda-handler/image-retrieval.ts:3 logs the complete retrieval event",
+    "cdk.ts:114,153,188 sets Lambda log retention"
+   ]
+  },
+  {
+   "threatID": "THREAT-003",
+   "threatName": "Cached authorizer policy is scoped to one method ARN",
+   "affectedComponents": [
+    "API Gateway authorizer cache",
+    "POST /upload",
+    "GET /retrieve/{imageId}"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-863",
+   "vulnerabilityDetails": {
+    "howItWorks": "The TOKEN authorizer caches results by its configured identity for five minutes but returns a policy scoped only to the triggering event.methodArn. After authentication is correctly implemented, an Allow cached from one method or image-specific path may not authorize another method or path for the same token.",
+    "exploitationScenario": "A user successfully calls /upload, then calls /retrieve/{imageId} with the same token and receives an authorization failure because API Gateway reuses a policy covering only /upload."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-003-A",
+     "description": "Align authorizer policy scope with cache behavior.",
+     "implementationDetails": "Return a policy covering the appropriate API methods and resources for the verified principal, with resource-level restrictions where required; alternatively disable caching when authorization depends on a specific method or path. Test calls across methods and distinct image IDs.",
+     "awsServiceContext": [
+      "Amazon API Gateway",
+      "AWS Lambda"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:271-275 sets TOKEN-authorizer caching to five minutes",
+    "cdk.ts:280-295 defines separate protected methods and an imageId path",
+    "lambda-handler/custom-authorizer.ts:17-23 scopes the policy to event.methodArn"
+   ]
+  },
+  {
+   "threatID": "THREAT-004",
+   "threatName": "Processed images are publicly retrievable through CloudFront without viewer authorization",
+   "affectedComponents": [
+    "ImageCdn",
+    "ProcessedImagesBucket",
+    "image owners"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage"
+    ]
+   },
+   "cwe": "CWE-862",
+   "vulnerabilityDetails": {
+    "howItWorks": "Although direct S3 public access is blocked, the distribution grants its origin access identity bucket-read permission and exposes a default GET behavior without signed URLs, signed cookies, or viewer authentication. Once processed images are stored, anyone who obtains or guesses an object path can fetch them through CloudFront without passing the API authorizer.",
+    "exploitationScenario": "An attacker discovers an image URL shared by one user, then retrieves that user's screenshot directly from the CDN. Predictable image IDs would increase the scope of enumeration; their predictability is not established by the current placeholder handlers."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-004-A",
+     "description": "Enforce image-owner access at the CDN boundary.",
+     "implementationDetails": "For private images, issue short-lived CloudFront signed URLs or cookies only after an ownership check; use unguessable object keys and avoid disclosing private paths. Keep the origin private and verify behavior with another user's URL.",
+     "awsServiceContext": [
+      "Amazon CloudFront",
+      "Amazon S3",
+      "Amazon API Gateway",
+      "Amazon DynamoDB"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:60-67 configures a non-public processed-image bucket",
+    "cdk.ts:361-377 grants the origin access identity read permission and defines an unrestricted GET behavior",
+    "cdk.ts:271-295 applies authorization to API methods, not CDN viewers"
+   ]
+  },
+  {
+   "threatID": "THREAT-005",
+   "threatName": "Upload endpoint reports success without validating or persisting an upload",
+   "affectedComponents": [
+    "POST /upload",
+    "UploadProcessorLambda",
+    "RawImagesBucket",
+    "ImageMetadataTable"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Repudiation",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1565 - Data Manipulation",
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-20",
+   "vulnerabilityDetails": {
+    "howItWorks": "The handler takes an unvalidated query-string imageId, substitutes a fixed default if absent, and returns HTTP 200. Its S3 storage, metadata, moderation, and processor invocation steps are TODOs. The API method also has no configured request validator. This creates misleading success responses and allows arbitrary identifiers in responses, rather than a working upload pipeline.",
+    "exploitationScenario": "A caller submits an image ID and receives 'Upload processed' although no image was stored. Downstream clients may treat that response as proof that an image exists or was moderated."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-005-A",
+     "description": "Implement an authenticated, validated upload workflow.",
+     "implementationDetails": "Validate request shape, image type and size, identifier format, and authenticated owner; write the image and metadata before returning success. Generate server-side IDs, reject invalid inputs, and return a failure when processing or storage fails. Add API Gateway request validation and integration tests.",
+     "awsServiceContext": [
+      "Amazon API Gateway",
+      "AWS Lambda",
+      "Amazon S3",
+      "Amazon DynamoDB"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:280-286 defines POST /upload and notes the missing request validator",
+    "lambda-handler/upload-processor.ts:4-10 contains TODOs, uses a caller-controlled imageId, and returns 200",
+    "cdk.ts:191-208 defines resources and permissions but does not implement their use"
+   ]
+  },
+  {
+   "threatID": "THREAT-006",
+   "threatName": "Retrieval endpoint returns fabricated data and has no image ownership check",
+   "affectedComponents": [
+    "GET /retrieve/{imageId}",
+    "ImageRetrievalLambda",
+    "ImageMetadataTable"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Tampering",
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control",
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage",
+     "T1565 - Data Manipulation"
+    ]
+   },
+   "cwe": "CWE-639",
+   "vulnerabilityDetails": {
+    "howItWorks": "The deployed handler does not query DynamoDB, read the configured path parameter, or compare an image owner to an authenticated principal. It returns a fixed example-domain URL and an image ID from a query parameter or fallback. Thus it currently gives false retrieval success, not an actual cross-user data leak; a future real data lookup without an ownership check would create an IDOR.",
+    "exploitationScenario": "A client requests /retrieve/one-image and receives fabricated metadata unrelated to that path. If a later implementation simply fetches records by caller-supplied imageId, one signed-in user could request another user's record."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-006-A",
+     "description": "Implement owner-scoped retrieval before returning image metadata or URLs.",
+     "implementationDetails": "Read imageId from pathParameters, validate it, load the record, and compare its owner to a principal derived from a verified token. Return 404 or 403 when appropriate; issue short-lived authorized CDN URLs rather than a fabricated or permanent public URL.",
+     "awsServiceContext": [
+      "AWS Lambda",
+      "Amazon DynamoDB",
+      "Amazon API Gateway",
+      "Amazon CloudFront"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:288-295 defines a {imageId} path with no path-parameter validator",
+    "cdk.ts:208 grants the retrieval role DynamoDB read access",
+    "lambda-handler/image-retrieval.ts:3-13 logs the event, leaves the query as a TODO, reads queryStringParameters, and returns an example URL",
+    "lambda-handler/custom-authorizer.ts:5 hard-codes principalId"
+   ]
+  },
+  {
+   "threatID": "THREAT-007",
+   "threatName": "Content-moderation controls are configured but never executed",
+   "affectedComponents": [
+    "UploadProcessorLambda",
+    "ImageProcessorLambda",
+    "Amazon Rekognition",
+    "ModerationNotificationTopic",
+    "ProcessedImagesBucket"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1565 - Data Manipulation"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "The enabled feature flag grants Rekognition and SNS permissions, but neither handler calls Rekognition or publishes a moderation result. The image processor likewise does not transform an image, write to the processed bucket, or update metadata. The code therefore provides no implemented moderation gate; this is a control gap, not evidence that the placeholders currently publish unmoderated images.",
+    "exploitationScenario": "An operator assumes enabling content moderation makes submitted screenshots subject to review. A later partial upload implementation stores or publishes images while retaining these TODO handlers, allowing prohibited content to escape the intended gate."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "High",
+    "availability": "Low"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-007-A",
+     "description": "Make moderation an enforced processing step.",
+     "implementationDetails": "Call Rekognition, evaluate labels against explicit thresholds, record decisions, and publish notifications where required. Do not expose processed objects until the decision succeeds; fail closed on moderation errors and test allowed, rejected, and service-failure cases.",
+     "awsServiceContext": [
+      "Amazon Rekognition",
+      "AWS Lambda",
+      "Amazon S3",
+      "Amazon SNS",
+      "Amazon DynamoDB"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:43-46 enables content moderation in the supplied context",
+    "cdk.ts:193-201 and 308-317 grant moderation permissions but describe its implementation as future work",
+    "lambda-handler/upload-processor.ts:4-5 leaves moderation and storage as TODOs",
+    "lambda-handler/image-processor.ts:4-5 leaves image processing and storage as TODOs"
+   ]
+  },
+  {
+   "threatID": "THREAT-008",
+   "threatName": "Processor invoke grant is reversed and upload role lacks metadata permissions",
+   "affectedComponents": [
+    "UploadProcessorLambdaRole",
+    "ImageProcessorLambdaRole",
+    "UploadProcessorLambda",
+    "ImageProcessorLambda",
+    "ImageMetadataTable"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-732",
+   "vulnerabilityDetails": {
+    "howItWorks": "The code invokes grantInvoke on the image processor's IAM role with the upload role as grantee. That grants an ability concerning the role rather than granting the upload role lambda:InvokeFunction on the image-processor function. The upload handler's intended metadata operation also lacks a table grant. These defects will block the advertised workflow when its TODOs are implemented.",
+    "exploitationScenario": "After implementing the upload handler's invoke or metadata-write calls, those calls fail with AccessDenied. Uploads cannot advance to processing or cannot record their metadata despite a success-oriented API design."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-008-A",
+     "description": "Grant permissions on the actual target resources to the calling function.",
+     "implementationDetails": "Use imageProcessorLambda.grantInvoke(uploadProcessorLambdaRole). Grant only the DynamoDB actions the upload function actually needs, if any, against the table or index. Test the deployed call path and IAM decisions before enabling uploads.",
+     "awsServiceContext": [
+      "AWS IAM",
+      "AWS Lambda",
+      "Amazon DynamoDB"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:172-173 supplies the image-processor function name to the upload function",
+    "cdk.ts:191-208 calls imageProcessorLambdaRole.grantInvoke(uploadProcessorLambdaRole) and grants table access to other roles only",
+    "lambda-handler/upload-processor.ts:4-5 describes intended metadata and invocation work"
+   ]
+  },
+  {
+   "threatID": "THREAT-009",
+   "threatName": "API Gateway execution data tracing can record sensitive request and response content",
+   "affectedComponents": [
+    "GamingApi stage",
+    "CloudWatch Logs",
+    "API users"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage"
+    ]
+   },
+   "cwe": "CWE-532",
+   "vulnerabilityDetails": {
+    "howItWorks": "The API stage enables INFO execution logging and data tracing. Data tracing can place request and response details in execution logs; this is inappropriate for an image-upload API that may receive sensitive content. This exposure is separate from the handlers' explicit full-event logging.",
+    "exploitationScenario": "A principal with access to API Gateway execution logs views sensitive upload metadata or response content that would not otherwise be available to that principal."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-009-A",
+     "description": "Disable production API data tracing and retain sanitized audit records.",
+     "implementationDetails": "Set dataTraceEnabled to false; configure structured access logs with request ID, route, status, and latency but no credentials or bodies. Restrict and review CloudWatch log access and retention.",
+     "awsServiceContext": [
+      "Amazon API Gateway",
+      "Amazon CloudWatch Logs"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:252-269 enables INFO execution logging and dataTraceEnabled",
+    "cdk.ts:280-295 exposes upload and retrieval methods"
+   ]
+  },
+  {
+   "threatID": "THREAT-010",
+   "threatName": "Public API lacks explicit abuse and resource-consumption controls",
+   "affectedComponents": [
+    "GamingApi",
+    "CustomAuthorizerLambda",
+    "UploadProcessorLambda",
+    "ImageRetrievalLambda",
+    "downstream services"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service",
+     "T1498 - Network Denial of Service"
+    ]
+   },
+   "cwe": "CWE-770",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack specifies neither stage or method throttling, AWS WAF, request-size validation, nor reserved Lambda concurrency. Public callers can repeatedly trigger the authorizer, including with invalid tokens; authenticated callers could also exhaust capacity after authentication is fixed. AWS service defaults still apply, so this is a lack of application-specific limits rather than unlimited AWS capacity.",
+    "exploitationScenario": "An attacker sends sustained requests to the public API, consuming authorizer concurrency and log volume and delaying legitimate traffic. A working upload implementation could add storage and moderation charges."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-010-A",
+     "description": "Add layered request and cost controls.",
+     "implementationDetails": "Configure API Gateway method or stage throttles and quotas appropriate to authenticated users, attach AWS WAF rate-based rules, validate bodies, and reserve Lambda concurrency based on downstream capacity. Alarm on request rates, errors, and spending.",
+     "awsServiceContext": [
+      "Amazon API Gateway",
+      "AWS WAF",
+      "AWS Lambda",
+      "Amazon CloudWatch"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:252-269 defines the API stage without application-specific throttling or WAF",
+    "cdk.ts:101-188 defines functions without reserved concurrency",
+    "cdk.ts:280-295 notes absent request validation for both methods"
+   ]
+  },
+  {
+   "threatID": "THREAT-011",
+   "threatName": "Self-service Cognito accounts lack an explicit MFA requirement",
+   "affectedComponents": [
+    "GamingUserPool",
+    "AppClient",
+    "API identities"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1078 - Valid Accounts",
+     "T1110 - Brute Force"
+    ]
+   },
+   "cwe": "CWE-308",
+   "vulnerabilityDetails": {
+    "howItWorks": "The user pool allows self-sign-up and defines a password policy but does not require MFA. The client also enables admin-initiated password authentication. Once the API actually validates Cognito tokens, a compromised password could give an attacker the victim's API identity; self-sign-up may enable account-based workload abuse.",
+    "exploitationScenario": "An attacker obtains a user's password and authenticates without a second factor, or creates many accounts to distribute upload activity once uploads work."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-011-A",
+     "description": "Harden account authentication and registration against abuse.",
+     "implementationDetails": "Require MFA where the user experience permits, monitor risky sign-ins and sign-up volume, and enable only client authentication flows that are needed. Apply per-account API quotas once identity validation is implemented.",
+     "awsServiceContext": [
+      "Amazon Cognito",
+      "Amazon API Gateway"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:216-245 enables self-sign-up, sets password rules, and enables adminUserPassword without configuring MFA",
+    "cdk.ts:247-250 passes the pool ID to a custom authorizer whose validation remains TODO"
+   ]
+  },
+  {
+   "threatID": "THREAT-012",
+   "threatName": "Enabled DAX configuration lacks the VPC connectivity required for the intended cache path",
+   "affectedComponents": [
+    "DaxCluster",
+    "ImageRetrievalLambda",
+    "DaxServiceRole"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The supplied context enables DAX, but the cluster specifies no explicit subnet group or security groups, and its intended retrieval Lambda is not placed in a VPC. DAX requires suitable VPC networking, so deployment may fail or the Lambda may be unable to reach the cache. The retrieval handler currently does not use DAX, making this an intended-path and deployment risk rather than a demonstrated data leak.",
+    "exploitationScenario": "After replacing the account placeholder, deployment of the enabled cache path fails for missing networking prerequisites, or a future DAX-enabled retrieval call cannot reach the cluster."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-012-A",
+     "description": "Deploy DAX and its client in an explicitly constrained VPC.",
+     "implementationDetails": "Create a DAX subnet group in appropriate private subnets, restrict its security group to the retrieval Lambda's security group and DAX port, configure VPC-enabled Lambda networking, and test cluster creation and connectivity. Disable the feature flag until this path is supported.",
+     "awsServiceContext": [
+      "Amazon DynamoDB Accelerator (DAX)",
+      "Amazon VPC",
+      "AWS Lambda"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:43-45 enables DAX",
+    "cdk.ts:319-354 omits explicit DAX subnet and security-group configuration and notes that the Lambda is not in a VPC",
+    "cdk.ts:176-189 defines the retrieval Lambda without VPC settings"
+   ]
+  },
+  {
+   "threatID": "THREAT-013",
+   "threatName": "Single-node DAX cluster is a single point of failure",
+   "affectedComponents": [
+    "DaxCluster",
+    "future cached image-retrieval path"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-400",
+   "vulnerabilityDetails": {
+    "howItWorks": "The conditional DAX cluster has replicationFactor 1. If the cache is deployed and retrieval is later made dependent on it, a node or availability-zone outage removes the cache endpoint without a replica. The current retrieval placeholder does not connect to DAX.",
+    "exploitationScenario": "The only DAX node becomes unavailable; an implementation without a tested DynamoDB fallback fails user retrieval requests until the node recovers."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-013-A",
+     "description": "Make the cache path resilient or optional.",
+     "implementationDetails": "Use a multi-node DAX cluster across availability zones for production, monitor health, and implement and test DynamoDB fallback when DAX is unavailable.",
+     "awsServiceContext": [
+      "Amazon DynamoDB Accelerator (DAX)",
+      "Amazon DynamoDB",
+      "Amazon CloudWatch"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:332-341 sets replicationFactor to 1",
+    "cdk.ts:345-354 supplies a DAX endpoint for the retrieval Lambda",
+    "lambda-handler/image-retrieval.ts:4 leaves actual retrieval implementation as a TODO"
+   ]
+  },
+  {
+   "threatID": "THREAT-014",
+   "threatName": "Moderation notification topic has no explicit customer-managed encryption or delivery failure handling",
+   "affectedComponents": [
+    "ModerationNotificationTopic",
+    "future moderation subscribers"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures",
+     "A04:2021-Insecure Design"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage",
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-311",
+   "vulnerabilityDetails": {
+    "howItWorks": "The topic is created without an explicit KMS key or a defined subscription delivery policy or dead-letter path. If future moderation messages include sensitive image or user details, encryption and subscriber delivery requirements need explicit design. No handler currently publishes such messages, so this is a future-path risk, not evidence of a present notification leak.",
+    "exploitationScenario": "A later moderation implementation publishes sensitive identifiers to the topic and assumes stronger encryption or guaranteed subscriber processing than the stack explicitly establishes."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Low",
+    "availability": "Medium"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-014-A",
+     "description": "Define notification confidentiality and failure requirements before enabling publication.",
+     "implementationDetails": "Avoid personal data in message bodies, configure a suitable KMS key when required, restrict subscribers, and configure and monitor dead-letter handling on subscriptions that support it.",
+     "awsServiceContext": [
+      "Amazon SNS",
+      "AWS KMS",
+      "Amazon CloudWatch"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:302-317 creates the SNS topic with no explicit encryption configuration, grants conditional publish, and states publishing is not implemented",
+    "lambda-handler/upload-processor.ts:4-5 contains only TODOs for moderation"
+   ]
+  },
+  {
+   "threatID": "THREAT-015",
+   "threatName": "S3 object-level access auditing is not explicitly configured",
+   "affectedComponents": [
+    "RawImagesBucket",
+    "ProcessedImagesBucket",
+    "CloudFront origin access"
+   ],
+   "frameworks": {
+    "stride": [
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The buckets enable private access controls and server-side encryption, but the stack does not configure S3 server-access logs or CloudTrail S3 data events. CloudFront logging is enabled, but that does not by itself audit every direct, privileged S3 object operation. Investigation of an unauthorized read, overwrite, or deletion could therefore lack object-level evidence unless auditing is supplied elsewhere.",
+    "exploitationScenario": "A compromised Lambda role reads or modifies images directly through S3; investigators cannot reliably attribute individual object operations from this stack's configured logs."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-015-A",
+     "description": "Audit sensitive object operations and alert on unusual access.",
+     "implementationDetails": "Enable CloudTrail data events for both buckets or an appropriate S3 access-logging strategy; secure and retain the destination logs and alert on unexpected reads, deletions, and role activity.",
+     "awsServiceContext": [
+      "Amazon S3",
+      "AWS CloudTrail",
+      "Amazon CloudWatch"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:34-67 defines both buckets without object-access logging configuration",
+    "cdk.ts:191-208 grants Lambda roles bucket access",
+    "cdk.ts:380-381 enables CDN logging, which is distinct from direct S3 object auditing"
+   ]
+  },
+  {
+   "threatID": "THREAT-016",
+   "threatName": "All functions use an end-of-support Node.js runtime",
+   "affectedComponents": [
+    "CustomAuthorizerLambda",
+    "UploadProcessorLambda",
+    "ImageProcessorLambda",
+    "ImageRetrievalLambda"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A06:2021-Vulnerable and Outdated Components"
+    ],
+    "mitreATT&CK": [
+     "T1190 - Exploit Public-Facing Application"
+    ]
+   },
+   "cwe": "CWE-1104",
+   "vulnerabilityDetails": {
+    "howItWorks": "Every function specifies NODEJS_18_X. As of the stated current date, Node.js 18 is past its maintenance lifetime, increasing patching, deployment, and compatibility risk. This configuration alone does not establish an exploitable runtime vulnerability.",
+    "exploitationScenario": "A newly discovered issue affecting an unsupported runtime or its dependencies cannot be handled through normal runtime maintenance, leaving an API-facing Lambda exposed until the application is migrated."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-016-A",
+     "description": "Migrate all functions to a supported Lambda runtime.",
+     "implementationDetails": "Select a currently supported Node.js Lambda runtime, rebuild and test the packaged handlers and dependencies, deploy gradually, and track future runtime deprecation notices.",
+     "awsServiceContext": [
+      "AWS Lambda"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:101-106 sets the authorizer runtime to NODEJS_18_X",
+    "cdk.ts:138-142 sets the upload runtime to NODEJS_18_X",
+    "cdk.ts:156-160 sets the processor runtime to NODEJS_18_X",
+    "cdk.ts:176-180 sets the retrieval runtime to NODEJS_18_X"
+   ]
+  },
+  {
+   "threatID": "THREAT-017",
+   "threatName": "Default deployment context contains an account placeholder and blocks synthesis",
+   "affectedComponents": [
+    "CDK application",
+    "deployment pipeline",
+    "all stack resources"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-16",
+   "vulnerabilityDetails": {
+    "howItWorks": "The supplied context uses YOUR_ACCOUNT_ID, and the CDK entry point explicitly exits when that placeholder is present. The configuration as provided therefore cannot synthesize or deploy without an account override. This is a deployment-readiness finding; it is not an attacker-triggerable production outage by itself.",
+    "exploitationScenario": "A deployment job uses the repository's default context and fails before producing a stack, delaying a first deployment or an urgent security update."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "Medium"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-017-A",
+     "description": "Provide and validate deployment account context through the pipeline.",
+     "implementationDetails": "Set accountId from a controlled deployment environment, retain the placeholder check, and run synthesis and deployment checks for each supported feature-flag combination before release.",
+     "awsServiceContext": [
+      "AWS Cloud Development Kit",
+      "AWS CloudFormation"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:34-45 supplies a placeholder account and enables both optional features",
+    "cdk.ts:403-415 reads the context and exits for the placeholder"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "step": 1,
+   "action": "list_files",
+   "input": {},
+   "parse_error": null,
+   "output_tokens": 107,
+   "input_tokens": 646,
+   "observation_chars": 333
+  },
+  {
+   "step": 2,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 1,
+    "end": 150
+   },
+   "parse_error": null,
+   "output_tokens": 124,
+   "input_tokens": 784,
+   "observation_chars": 7644
+  },
+  {
+   "step": 3,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 151,
+    "end": 300
+   },
+   "parse_error": null,
+   "output_tokens": 89,
+   "input_tokens": 2964,
+   "observation_chars": 7720
+  },
+  {
+   "step": 4,
+   "action": null,
+   "input": null,
+   "parse_error": "no Action / Action Input found",
+   "output_tokens": 32000,
+   "input_tokens": 5039,
+   "observation_chars": 56
+  },
+  {
+   "step": 5,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 151,
+    "end": 250
+   },
+   "parse_error": null,
+   "output_tokens": 101,
+   "input_tokens": 5053,
+   "observation_chars": 5003
+  },
+  {
+   "step": 6,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 251,
+    "end": 430
+   },
+   "parse_error": null,
+   "output_tokens": 66,
+   "input_tokens": 6423,
+   "observation_chars": 10480
+  },
+  {
+   "step": 7,
+   "action": "read_file",
+   "input": {
+    "path": "lambda-handler/custom-authorizer.ts",
+    "start": 1,
+    "end": 36
+   },
+   "parse_error": null,
+   "output_tokens": 95,
+   "input_tokens": 9239,
+   "observation_chars": 1362
+  },
+  {
+   "step": 8,
+   "action": "read_file",
+   "input": {
+    "path": "lambda-handler/upload-processor.ts",
+    "start": 1,
+    "end": 11
+   },
+   "parse_error": null,
+   "output_tokens": 121,
+   "input_tokens": 9744,
+   "observation_chars": 608
+  },
+  {
+   "step": 9,
+   "action": "read_file",
+   "input": {
+    "path": "lambda-handler/image-retrieval.ts",
+    "start": 1,
+    "end": 15
+   },
+   "parse_error": null,
+   "output_tokens": 151,
+   "input_tokens": 9983,
+   "observation_chars": 680
+  },
+  {
+   "step": 10,
+   "action": "read_file",
+   "input": {
+    "path": "lambda-handler/image-processor.ts",
+    "start": 1,
+    "end": 11
+   },
+   "parse_error": null,
+   "output_tokens": 2381,
+   "input_tokens": 10258,
+   "observation_chars": 580
+  },
+  {
+   "step": 11,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.json",
+    "start": 1,
+    "end": 48
+   },
+   "parse_error": null,
+   "output_tokens": 588,
+   "input_tokens": 10498,
+   "observation_chars": 1607
+  },
+  {
+   "step": 12,
+   "action": "lookup_knowledge",
+   "input": {
+    "query": "API Gateway Lambda TOKEN authorizer event.authorizationToken versus event.headers; cached policy methodArn cross-resource denial; Cognito JWT validation issuer audience signature; CWE authentication bypass MITRE"
+   },
+   "parse_error": null,
+   "output_tokens": 195,
+   "input_tokens": 11151,
+   "observation_chars": 1581
+  },
+  {
+   "step": 13,
+   "action": "finish",
+   "input": {
+    "threats": [
+     {
+      "threatID": "THREAT-001",
+      "threatName": "TOKEN authorizer does not authenticate requests and denies normal API calls",
+      "affectedComponents": [
+       "API Gateway TOKEN authorizer",
+       "CustomAuthorizerLambda",
+       "POST /upload",
+       "GET /retrieve/{imageId}"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service",
+        "Spoofing"
+       ],
+       "owaspTop10": [
+        "A07:2021-Identification and Authentication Failures",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service",
+        "T1078 - Valid Accounts"
+       ]
+      },
+      "cwe": "CWE-287",
+      "vulnerabilityDetails": {
+       "howItWorks": "The handler never validates a Cognito token. Its only Allow branch checks event.headers.authorization, whereas the configured API Gateway TOKEN authorizer supplies the token as event.authorizationToken. Consequently, ordinary requests are denied. The hard-coded test token is also a latent authentication bypass if this handler is later adapted to receive headers without removing that branch; it is not an effective bypass of the currently configured TOKEN authorizer.",
+       "exploitationScenario": "A legitimate user presents a valid Cognito token but cannot use either protected API method. If a future integration supplies headers to this unchanged handler, anyone knowing the embedded test token could receive an Allow policy."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-001-A",
+        "description": "Replace the placeholder with a verified Cognito authentication mechanism.",
+        "implementationDetails": "Prefer an API Gateway Cognito user-pool authorizer. If retaining a TOKEN Lambda authorizer, read event.authorizationToken and verify JWT signature against the pool JWKS, issuer, client/audience, token use, and expiry; derive principalId from verified claims and reject malformed tokens.",
+        "awsServiceContext": [
+         "Amazon API Gateway",
+         "Amazon Cognito",
+         "AWS Lambda"
+        ]
+       },
+       {
+        "recommendationID": "REC-001-B",
+        "description": "Remove the test-token branch and test the actual event contract.",
+        "implementationDetails": "Add positive and negative integration tests for valid, expired, forged, and missing tokens using the deployed TOKEN-authorizer event shape.",
+        "awsServiceContext": [
+         "Amazon API Gateway",
+         "AWS Lambda"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:271-275 configures a TOKEN authorizer sourcing Authorization",
+       "cdk.ts:280-295 attaches it to both methods",
+       "lambda-handler/custom-authorizer.ts:4-15 contains no token validation and checks event.headers instead",
+       "lambda-handler/custom-authorizer.ts:17-28 returns the resulting policy"
+      ]
+     },
+     {
+      "threatID": "THREAT-002",
+      "threatName": "Authorization tokens and request data can be disclosed through Lambda logs",
+      "affectedComponents": [
+       "CustomAuthorizerLambda",
+       "UploadProcessorLambda",
+       "ImageRetrievalLambda",
+       "CloudWatch Logs"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures",
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage",
+        "T1552 - Unsecured Credentials"
+       ]
+      },
+      "cwe": "CWE-532",
+      "vulnerabilityDetails": {
+       "howItWorks": "The authorizer logs its entire event, which includes the supplied authorization token. Both API handlers also log complete events, potentially including headers, bodies, identifiers, and user data. Anyone with access to these log groups can recover logged credentials or sensitive request content.",
+       "exploitationScenario": "An operator or compromised principal with CloudWatch Logs read access retrieves an unexpired bearer token from an authorizer invocation and reuses it against an endpoint once token authentication works."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-002-A",
+        "description": "Stop logging raw events and redact sensitive fields.",
+        "implementationDetails": "Log request IDs, outcomes, and non-sensitive error codes; never emit Authorization, cookies, request bodies, or image data. Restrict log-group readers, set appropriate retention, and investigate previously exposed tokens.",
+        "awsServiceContext": [
+         "AWS Lambda",
+         "Amazon CloudWatch Logs",
+         "Amazon API Gateway"
+        ]
+       }
+      ],
+      "evidence": [
+       "lambda-handler/custom-authorizer.ts:3 logs the complete authorizer event",
+       "lambda-handler/upload-processor.ts:3 logs the complete upload event",
+       "lambda-handler/image-retrieval.ts:3 logs the complete retrieval event",
+       "cdk.ts:114,153,188 sets Lambda log retention"
+      ]
+     },
+     {
+      "threatID": "THREAT-003",
+      "threatName": "Cached authorizer policy is scoped to one method ARN",
+      "affectedComponents": [
+       "API Gateway authorizer cache",
+       "POST /upload",
+       "GET /retrieve/{imageId}"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-863",
+      "vulnerabilityDetails": {
+       "howItWorks": "The TOKEN authorizer caches results by its configured identity for five minutes but returns a policy scoped only to the triggering event.methodArn. After authentication is correctly implemented, an Allow cached from one method or image-specific path may not authorize another method or path for the same token.",
+       "exploitationScenario": "A user successfully calls /upload, then calls /retrieve/{imageId} with the same token and receives an authorization failure because API Gateway reuses a policy covering only /upload."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-003-A",
+        "description": "Align authorizer policy scope with cache behavior.",
+        "implementationDetails": "Return a policy covering the appropriate API methods and resources for the verified principal, with resource-level restrictions where required; alternatively disable caching when authorization depends on a specific method or path. Test calls across methods and distinct image IDs.",
+        "awsServiceContext": [
+         "Amazon API Gateway",
+         "AWS Lambda"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:271-275 sets TOKEN-authorizer caching to five minutes",
+       "cdk.ts:280-295 defines separate protected methods and an imageId path",
+       "lambda-handler/custom-authorizer.ts:17-23 scopes the policy to event.methodArn"
+      ]
+     },
+     {
+      "threatID": "THREAT-004",
+      "threatName": "Processed images are publicly retrievable through CloudFront without viewer authorization",
+      "affectedComponents": [
+       "ImageCdn",
+       "ProcessedImagesBucket",
+       "image owners"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage"
+       ]
+      },
+      "cwe": "CWE-862",
+      "vulnerabilityDetails": {
+       "howItWorks": "Although direct S3 public access is blocked, the distribution grants its origin access identity bucket-read permission and exposes a default GET behavior without signed URLs, signed cookies, or viewer authentication. Once processed images are stored, anyone who obtains or guesses an object path can fetch them through CloudFront without passing the API authorizer.",
+       "exploitationScenario": "An attacker discovers an image URL shared by one user, then retrieves that user's screenshot directly from the CDN. Predictable image IDs would increase the scope of enumeration; their predictability is not established by the current placeholder handlers."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Low",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-004-A",
+        "description": "Enforce image-owner access at the CDN boundary.",
+        "implementationDetails": "For private images, issue short-lived CloudFront signed URLs or cookies only after an ownership check; use unguessable object keys and avoid disclosing private paths. Keep the origin private and verify behavior with another user's URL.",
+        "awsServiceContext": [
+         "Amazon CloudFront",
+         "Amazon S3",
+         "Amazon API Gateway",
+         "Amazon DynamoDB"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:60-67 configures a non-public processed-image bucket",
+       "cdk.ts:361-377 grants the origin access identity read permission and defines an unrestricted GET behavior",
+       "cdk.ts:271-295 applies authorization to API methods, not CDN viewers"
+      ]
+     },
+     {
+      "threatID": "THREAT-005",
+      "threatName": "Upload endpoint reports success without validating or persisting an upload",
+      "affectedComponents": [
+       "POST /upload",
+       "UploadProcessorLambda",
+       "RawImagesBucket",
+       "ImageMetadataTable"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Repudiation",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1565 - Data Manipulation",
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-20",
+      "vulnerabilityDetails": {
+       "howItWorks": "The handler takes an unvalidated query-string imageId, substitutes a fixed default if absent, and returns HTTP 200. Its S3 storage, metadata, moderation, and processor invocation steps are TODOs. The API method also has no configured request validator. This creates misleading success responses and allows arbitrary identifiers in responses, rather than a working upload pipeline.",
+       "exploitationScenario": "A caller submits an image ID and receives 'Upload processed' although no image was stored. Downstream clients may treat that response as proof that an image exists or was moderated."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-005-A",
+        "description": "Implement an authenticated, validated upload workflow.",
+        "implementationDetails": "Validate request shape, image type and size, identifier format, and authenticated owner; write the image and metadata before returning success. Generate server-side IDs, reject invalid inputs, and return a failure when processing or storage fails. Add API Gateway request validation and integration tests.",
+        "awsServiceContext": [
+         "Amazon API Gateway",
+         "AWS Lambda",
+         "Amazon S3",
+         "Amazon DynamoDB"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:280-286 defines POST /upload and notes the missing request validator",
+       "lambda-handler/upload-processor.ts:4-10 contains TODOs, uses a caller-controlled imageId, and returns 200",
+       "cdk.ts:191-208 defines resources and permissions but does not implement their use"
+      ]
+     },
+     {
+      "threatID": "THREAT-006",
+      "threatName": "Retrieval endpoint returns fabricated data and has no image ownership check",
+      "affectedComponents": [
+       "GET /retrieve/{imageId}",
+       "ImageRetrievalLambda",
+       "ImageMetadataTable"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Tampering",
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control",
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage",
+        "T1565 - Data Manipulation"
+       ]
+      },
+      "cwe": "CWE-639",
+      "vulnerabilityDetails": {
+       "howItWorks": "The deployed handler does not query DynamoDB, read the configured path parameter, or compare an image owner to an authenticated principal. It returns a fixed example-domain URL and an image ID from a query parameter or fallback. Thus it currently gives false retrieval success, not an actual cross-user data leak; a future real data lookup without an ownership check would create an IDOR.",
+       "exploitationScenario": "A client requests /retrieve/one-image and receives fabricated metadata unrelated to that path. If a later implementation simply fetches records by caller-supplied imageId, one signed-in user could request another user's record."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-006-A",
+        "description": "Implement owner-scoped retrieval before returning image metadata or URLs.",
+        "implementationDetails": "Read imageId from pathParameters, validate it, load the record, and compare its owner to a principal derived from a verified token. Return 404 or 403 when appropriate; issue short-lived authorized CDN URLs rather than a fabricated or permanent public URL.",
+        "awsServiceContext": [
+         "AWS Lambda",
+         "Amazon DynamoDB",
+         "Amazon API Gateway",
+         "Amazon CloudFront"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:288-295 defines a {imageId} path with no path-parameter validator",
+       "cdk.ts:208 grants the retrieval role DynamoDB read access",
+       "lambda-handler/image-retrieval.ts:3-13 logs the event, leaves the query as a TODO, reads queryStringParameters, and returns an example URL",
+       "lambda-handler/custom-authorizer.ts:5 hard-codes principalId"
+      ]
+     },
+     {
+      "threatID": "THREAT-007",
+      "threatName": "Content-moderation controls are configured but never executed",
+      "affectedComponents": [
+       "UploadProcessorLambda",
+       "ImageProcessorLambda",
+       "Amazon Rekognition",
+       "ModerationNotificationTopic",
+       "ProcessedImagesBucket"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1565 - Data Manipulation"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "The enabled feature flag grants Rekognition and SNS permissions, but neither handler calls Rekognition or publishes a moderation result. The image processor likewise does not transform an image, write to the processed bucket, or update metadata. The code therefore provides no implemented moderation gate; this is a control gap, not evidence that the placeholders currently publish unmoderated images.",
+       "exploitationScenario": "An operator assumes enabling content moderation makes submitted screenshots subject to review. A later partial upload implementation stores or publishes images while retaining these TODO handlers, allowing prohibited content to escape the intended gate."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "High",
+       "availability": "Low"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-007-A",
+        "description": "Make moderation an enforced processing step.",
+        "implementationDetails": "Call Rekognition, evaluate labels against explicit thresholds, record decisions, and publish notifications where required. Do not expose processed objects until the decision succeeds; fail closed on moderation errors and test allowed, rejected, and service-failure cases.",
+        "awsServiceContext": [
+         "Amazon Rekognition",
+         "AWS Lambda",
+         "Amazon S3",
+         "Amazon SNS",
+         "Amazon DynamoDB"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:43-46 enables content moderation in the supplied context",
+       "cdk.ts:193-201 and 308-317 grant moderation permissions but describe its implementation as future work",
+       "lambda-handler/upload-processor.ts:4-5 leaves moderation and storage as TODOs",
+       "lambda-handler/image-processor.ts:4-5 leaves image processing and storage as TODOs"
+      ]
+     },
+     {
+      "threatID": "THREAT-008",
+      "threatName": "Processor invoke grant is reversed and upload role lacks metadata permissions",
+      "affectedComponents": [
+       "UploadProcessorLambdaRole",
+       "ImageProcessorLambdaRole",
+       "UploadProcessorLambda",
+       "ImageProcessorLambda",
+       "ImageMetadataTable"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-732",
+      "vulnerabilityDetails": {
+       "howItWorks": "The code invokes grantInvoke on the image processor's IAM role with the upload role as grantee. That grants an ability concerning the role rather than granting the upload role lambda:InvokeFunction on the image-processor function. The upload handler's intended metadata operation also lacks a table grant. These defects will block the advertised workflow when its TODOs are implemented.",
+       "exploitationScenario": "After implementing the upload handler's invoke or metadata-write calls, those calls fail with AccessDenied. Uploads cannot advance to processing or cannot record their metadata despite a success-oriented API design."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-008-A",
+        "description": "Grant permissions on the actual target resources to the calling function.",
+        "implementationDetails": "Use imageProcessorLambda.grantInvoke(uploadProcessorLambdaRole). Grant only the DynamoDB actions the upload function actually needs, if any, against the table or index. Test the deployed call path and IAM decisions before enabling uploads.",
+        "awsServiceContext": [
+         "AWS IAM",
+         "AWS Lambda",
+         "Amazon DynamoDB"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:172-173 supplies the image-processor function name to the upload function",
+       "cdk.ts:191-208 calls imageProcessorLambdaRole.grantInvoke(uploadProcessorLambdaRole) and grants table access to other roles only",
+       "lambda-handler/upload-processor.ts:4-5 describes intended metadata and invocation work"
+      ]
+     },
+     {
+      "threatID": "THREAT-009",
+      "threatName": "API Gateway execution data tracing can record sensitive request and response content",
+      "affectedComponents": [
+       "GamingApi stage",
+       "CloudWatch Logs",
+       "API users"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage"
+       ]
+      },
+      "cwe": "CWE-532",
+      "vulnerabilityDetails": {
+       "howItWorks": "The API stage enables INFO execution logging and data tracing. Data tracing can place request and response details in execution logs; this is inappropriate for an image-upload API that may receive sensitive content. This exposure is separate from the handlers' explicit full-event logging.",
+       "exploitationScenario": "A principal with access to API Gateway execution logs views sensitive upload metadata or response content that would not otherwise be available to that principal."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Low",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-009-A",
+        "description": "Disable production API data tracing and retain sanitized audit records.",
+        "implementationDetails": "Set dataTraceEnabled to false; configure structured access logs with request ID, route, status, and latency but no credentials or bodies. Restrict and review CloudWatch log access and retention.",
+        "awsServiceContext": [
+         "Amazon API Gateway",
+         "Amazon CloudWatch Logs"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:252-269 enables INFO execution logging and dataTraceEnabled",
+       "cdk.ts:280-295 exposes upload and retrieval methods"
+      ]
+     },
+     {
+      "threatID": "THREAT-010",
+      "threatName": "Public API lacks explicit abuse and resource-consumption controls",
+      "affectedComponents": [
+       "GamingApi",
+       "CustomAuthorizerLambda",
+       "UploadProcessorLambda",
+       "ImageRetrievalLambda",
+       "downstream services"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service",
+        "T1498 - Network Denial of Service"
+       ]
+      },
+      "cwe": "CWE-770",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack specifies neither stage or method throttling, AWS WAF, request-size validation, nor reserved Lambda concurrency. Public callers can repeatedly trigger the authorizer, including with invalid tokens; authenticated callers could also exhaust capacity after authentication is fixed. AWS service defaults still apply, so this is a lack of application-specific limits rather than unlimited AWS capacity.",
+       "exploitationScenario": "An attacker sends sustained requests to the public API, consuming authorizer concurrency and log volume and delaying legitimate traffic. A working upload implementation could add storage and moderation charges."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-010-A",
+        "description": "Add layered request and cost controls.",
+        "implementationDetails": "Configure API Gateway method or stage throttles and quotas appropriate to authenticated users, attach AWS WAF rate-based rules, validate bodies, and reserve Lambda concurrency based on downstream capacity. Alarm on request rates, errors, and spending.",
+        "awsServiceContext": [
+         "Amazon API Gateway",
+         "AWS WAF",
+         "AWS Lambda",
+         "Amazon CloudWatch"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:252-269 defines the API stage without application-specific throttling or WAF",
+       "cdk.ts:101-188 defines functions without reserved concurrency",
+       "cdk.ts:280-295 notes absent request validation for both methods"
+      ]
+     },
+     {
+      "threatID": "THREAT-011",
+      "threatName": "Self-service Cognito accounts lack an explicit MFA requirement",
+      "affectedComponents": [
+       "GamingUserPool",
+       "AppClient",
+       "API identities"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1078 - Valid Accounts",
+        "T1110 - Brute Force"
+       ]
+      },
+      "cwe": "CWE-308",
+      "vulnerabilityDetails": {
+       "howItWorks": "The user pool allows self-sign-up and defines a password policy but does not require MFA. The client also enables admin-initiated password authentication. Once the API actually validates Cognito tokens, a compromised password could give an attacker the victim's API identity; self-sign-up may enable account-based workload abuse.",
+       "exploitationScenario": "An attacker obtains a user's password and authenticates without a second factor, or creates many accounts to distribute upload activity once uploads work."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-011-A",
+        "description": "Harden account authentication and registration against abuse.",
+        "implementationDetails": "Require MFA where the user experience permits, monitor risky sign-ins and sign-up volume, and enable only client authentication flows that are needed. Apply per-account API quotas once identity validation is implemented.",
+        "awsServiceContext": [
+         "Amazon Cognito",
+         "Amazon API Gateway"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:216-245 enables self-sign-up, sets password rules, and enables adminUserPassword without configuring MFA",
+       "cdk.ts:247-250 passes the pool ID to a custom authorizer whose validation remains TODO"
+      ]
+     },
+     {
+      "threatID": "THREAT-012",
+      "threatName": "Enabled DAX configuration lacks the VPC connectivity required for the intended cache path",
+      "affectedComponents": [
+       "DaxCluster",
+       "ImageRetrievalLambda",
+       "DaxServiceRole"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The supplied context enables DAX, but the cluster specifies no explicit subnet group or security groups, and its intended retrieval Lambda is not placed in a VPC. DAX requires suitable VPC networking, so deployment may fail or the Lambda may be unable to reach the cache. The retrieval handler currently does not use DAX, making this an intended-path and deployment risk rather than a demonstrated data leak.",
+       "exploitationScenario": "After replacing the account placeholder, deployment of the enabled cache path fails for missing networking prerequisites, or a future DAX-enabled retrieval call cannot reach the cluster."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-012-A",
+        "description": "Deploy DAX and its client in an explicitly constrained VPC.",
+        "implementationDetails": "Create a DAX subnet group in appropriate private subnets, restrict its security group to the retrieval Lambda's security group and DAX port, configure VPC-enabled Lambda networking, and test cluster creation and connectivity. Disable the feature flag until this path is supported.",
+        "awsServiceContext": [
+         "Amazon DynamoDB Accelerator (DAX)",
+         "Amazon VPC",
+         "AWS Lambda"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:43-45 enables DAX",
+       "cdk.ts:319-354 omits explicit DAX subnet and security-group configuration and notes that the Lambda is not in a VPC",
+       "cdk.ts:176-189 defines the retrieval Lambda without VPC settings"
+      ]
+     },
+     {
+      "threatID": "THREAT-013",
+      "threatName": "Single-node DAX cluster is a single point of failure",
+      "affectedComponents": [
+       "DaxCluster",
+       "future cached image-retrieval path"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-400",
+      "vulnerabilityDetails": {
+       "howItWorks": "The conditional DAX cluster has replicationFactor 1. If the cache is deployed and retrieval is later made dependent on it, a node or availability-zone outage removes the cache endpoint without a replica. The current retrieval placeholder does not connect to DAX.",
+       "exploitationScenario": "The only DAX node becomes unavailable; an implementation without a tested DynamoDB fallback fails user retrieval requests until the node recovers."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-013-A",
+        "description": "Make the cache path resilient or optional.",
+        "implementationDetails": "Use a multi-node DAX cluster across availability zones for production, monitor health, and implement and test DynamoDB fallback when DAX is unavailable.",
+        "awsServiceContext": [
+         "Amazon DynamoDB Accelerator (DAX)",
+         "Amazon DynamoDB",
+         "Amazon CloudWatch"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:332-341 sets replicationFactor to 1",
+       "cdk.ts:345-354 supplies a DAX endpoint for the retrieval Lambda",
+       "lambda-handler/image-retrieval.ts:4 leaves actual retrieval implementation as a TODO"
+      ]
+     },
+     {
+      "threatID": "THREAT-014",
+      "threatName": "Moderation notification topic has no explicit customer-managed encryption or delivery failure handling",
+      "affectedComponents": [
+       "ModerationNotificationTopic",
+       "future moderation subscribers"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures",
+        "A04:2021-Insecure Design"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage",
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-311",
+      "vulnerabilityDetails": {
+       "howItWorks": "The topic is created without an explicit KMS key or a defined subscription delivery policy or dead-letter path. If future moderation messages include sensitive image or user details, encryption and subscriber delivery requirements need explicit design. No handler currently publishes such messages, so this is a future-path risk, not evidence of a present notification leak.",
+       "exploitationScenario": "A later moderation implementation publishes sensitive identifiers to the topic and assumes stronger encryption or guaranteed subscriber processing than the stack explicitly establishes."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Low",
+       "availability": "Medium"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-014-A",
+        "description": "Define notification confidentiality and failure requirements before enabling publication.",
+        "implementationDetails": "Avoid personal data in message bodies, configure a suitable KMS key when required, restrict subscribers, and configure and monitor dead-letter handling on subscriptions that support it.",
+        "awsServiceContext": [
+         "Amazon SNS",
+         "AWS KMS",
+         "Amazon CloudWatch"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:302-317 creates the SNS topic with no explicit encryption configuration, grants conditional publish, and states publishing is not implemented",
+       "lambda-handler/upload-processor.ts:4-5 contains only TODOs for moderation"
+      ]
+     },
+     {
+      "threatID": "THREAT-015",
+      "threatName": "S3 object-level access auditing is not explicitly configured",
+      "affectedComponents": [
+       "RawImagesBucket",
+       "ProcessedImagesBucket",
+       "CloudFront origin access"
+      ],
+      "frameworks": {
+       "stride": [
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "The buckets enable private access controls and server-side encryption, but the stack does not configure S3 server-access logs or CloudTrail S3 data events. CloudFront logging is enabled, but that does not by itself audit every direct, privileged S3 object operation. Investigation of an unauthorized read, overwrite, or deletion could therefore lack object-level evidence unless auditing is supplied elsewhere.",
+       "exploitationScenario": "A compromised Lambda role reads or modifies images directly through S3; investigators cannot reliably attribute individual object operations from this stack's configured logs."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-015-A",
+        "description": "Audit sensitive object operations and alert on unusual access.",
+        "implementationDetails": "Enable CloudTrail data events for both buckets or an appropriate S3 access-logging strategy; secure and retain the destination logs and alert on unexpected reads, deletions, and role activity.",
+        "awsServiceContext": [
+         "Amazon S3",
+         "AWS CloudTrail",
+         "Amazon CloudWatch"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:34-67 defines both buckets without object-access logging configuration",
+       "cdk.ts:191-208 grants Lambda roles bucket access",
+       "cdk.ts:380-381 enables CDN logging, which is distinct from direct S3 object auditing"
+      ]
+     },
+     {
+      "threatID": "THREAT-016",
+      "threatName": "All functions use an end-of-support Node.js runtime",
+      "affectedComponents": [
+       "CustomAuthorizerLambda",
+       "UploadProcessorLambda",
+       "ImageProcessorLambda",
+       "ImageRetrievalLambda"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A06:2021-Vulnerable and Outdated Components"
+       ],
+       "mitreATT&CK": [
+        "T1190 - Exploit Public-Facing Application"
+       ]
+      },
+      "cwe": "CWE-1104",
+      "vulnerabilityDetails": {
+       "howItWorks": "Every function specifies NODEJS_18_X. As of the stated current date, Node.js 18 is past its maintenance lifetime, increasing patching, deployment, and compatibility risk. This configuration alone does not establish an exploitable runtime vulnerability.",
+       "exploitationScenario": "A newly discovered issue affecting an unsupported runtime or its dependencies cannot be handled through normal runtime maintenance, leaving an API-facing Lambda exposed until the application is migrated."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-016-A",
+        "description": "Migrate all functions to a supported Lambda runtime.",
+        "implementationDetails": "Select a currently supported Node.js Lambda runtime, rebuild and test the packaged handlers and dependencies, deploy gradually, and track future runtime deprecation notices.",
+        "awsServiceContext": [
+         "AWS Lambda"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:101-106 sets the authorizer runtime to NODEJS_18_X",
+       "cdk.ts:138-142 sets the upload runtime to NODEJS_18_X",
+       "cdk.ts:156-160 sets the processor runtime to NODEJS_18_X",
+       "cdk.ts:176-180 sets the retrieval runtime to NODEJS_18_X"
+      ]
+     },
+     {
+      "threatID": "THREAT-017",
+      "threatName": "Default deployment context contains an account placeholder and blocks synthesis",
+      "affectedComponents": [
+       "CDK application",
+       "deployment pipeline",
+       "all stack resources"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-16",
+      "vulnerabilityDetails": {
+       "howItWorks": "The supplied context uses YOUR_ACCOUNT_ID, and the CDK entry point explicitly exits when that placeholder is present. The configuration as provided therefore cannot synthesize or deploy without an account override. This is a deployment-readiness finding; it is not an attacker-triggerable production outage by itself.",
+       "exploitationScenario": "A deployment job uses the repository's default context and fails before producing a stack, delaying a first deployment or an urgent security update."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "Medium"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-017-A",
+        "description": "Provide and validate deployment account context through the pipeline.",
+        "implementationDetails": "Set accountId from a controlled deployment environment, retain the placeholder check, and run synthesis and deployment checks for each supported feature-flag combination before release.",
+        "awsServiceContext": [
+         "AWS Cloud Development Kit",
+         "AWS CloudFormation"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:34-45 supplies a placeholder account and enables both optional features",
+       "cdk.ts:403-415 reads the context and exits for the placeholder"
+      ]
+     }
+    ]
+   },
+   "parse_error": null,
+   "output_tokens": 9201,
+   "input_tokens": 11657,
+   "n_threats": 17
+  }
+ ],
+ "finished": true,
+ "stop_reason": "finish",
+ "n_steps": 13,
+ "tool_calls": {
+  "list_files": 1,
+  "read_file": 9,
+  "search_code": 0,
+  "lookup_knowledge": 1
+ },
+ "completion": {
+  "error": null,
+  "input_tokens": 93439,
+  "output_tokens": 45219
+ },
+ "parse_error": null,
+ "n_generated": 17,
+ "n_reference": 7,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.16666666666666666,
+  "affected_components_recall": 0.6428571428571429,
+  "cwe_recall": 0.5714285714285714,
+  "mitre_recall": 0.375,
+  "owasp_recall": 0.8
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 17,
+  "n_reference": 7,
+  "tp": 0,
+  "fp": 17,
+  "fn": 7,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007"
+  ],
+  "unmatched_generated": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007",
+   "THREAT-008",
+   "THREAT-009",
+   "THREAT-010",
+   "THREAT-011",
+   "THREAT-012",
+   "THREAT-013",
+   "THREAT-014",
+   "THREAT-015",
+   "THREAT-016",
+   "THREAT-017"
+  ]
+ }
+}

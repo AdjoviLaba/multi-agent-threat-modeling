@@ -1,0 +1,251 @@
+{
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:43:09.312468+00:00",
+  "target": "crm-system",
+  "overview": "",
+  "subsystems": [
+    {
+      "name": "Application",
+      "threats": [
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "The Cognito user pool has `selfSignUpEnabled: true`, and `/items` and `/ecs-service/{proxy+}` accept Cognito-authorized requests. Someone can create a genuine account and present its token as a CRM user. If those endpoints are intended only for approved staff, authentication alone does not distinguish the new account from an authorized employee.",
+          "Potential Impact": "Unauthorized use of CRM endpoints if the eventual handlers do not enforce enrollment and user-level authorization.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1585",
+              "name": "Establish Accounts"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "The user pool allows email and username sign-in and `accountRecovery: cognito.AccountRecovery.EMAIL_ONLY`. An attacker who takes control of a user's email account could use email recovery to assume that user's Cognito identity.",
+          "Potential Impact": "Account takeover and actions attributed to the legitimate CRM user.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Spoofing",
+          "Scenario": "The described API delegates token validation to a `CognitoUserPoolsAuthorizer`, an AWS-managed service outside the application boundary. If that service or its configuration returns an incorrect authorization decision, the application has no described independent identity check at the Lambda or ECS handler.",
+          "Potential Impact": "Requests could be handled under an identity they should not have been granted.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "Both the Lambda and ECS task roles receive `dynamoTable.grantReadWriteData`, while the table's only specified key is `id`. If a handler lets a caller select an arbitrary record ID without checking ownership, a valid account could overwrite another user's CRM record.",
+          "Potential Impact": "Corrupted or fraudulent CRM data.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "The OpenSearch domain policy permits `es:ESHttp*` to both application roles, and the code notes that fine-grained access control's `masterUserPassword` is not set. If a compromised workload can access the domain under one of those roles, the broad HTTP permission could allow it to alter or delete search indexes rather than only perform its intended queries.",
+          "Potential Impact": "Incorrect search results, damaged indexes, or loss of searchable CRM data.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "The Glue job's `scriptLocation` is `s3://${staticContentBucket.bucketName}/glue-scripts/etl_script.py`, a placeholder object in the static-content bucket. Someone able to replace that object could change the code used for analytics processing when the job runs.",
+          "Potential Impact": "Manipulated analytics output or execution of unintended ETL code.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1080",
+              "name": "Taint Shared Content"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Tampering",
+          "Scenario": "When `deployAnalyticsPipeline` is enabled, Lambda and ECS both have `dataStream.grantReadWrite`, and the Glue role reads the stream. A compromised application workload could insert fabricated CRM events into Kinesis for downstream processing.",
+          "Potential Impact": "Unreliable analytics and business decisions based on falsified events.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1565",
+              "name": "Data Manipulation"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "API Gateway uses `loggingLevel: INFO` and `dataTraceEnabled: true`, but no audit design ties a Cognito subject, operation, record ID, and result to each CRM change. A user who changes a record through a future handler could dispute responsibility if the available traces cannot establish that linkage.",
+          "Potential Impact": "Difficulty investigating or attributing unauthorized changes.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "The example Lambda logs the entire request with `console.log(\"event:\", event)` and returns a fixed response; the ECS image is explicitly a sample. Neither demonstrates a durable audit event for a database write. If these are replaced with CRM write handlers without adding such events, an operator or user could deny a specific write.",
+          "Potential Impact": "Weak accountability for changes to CRM records.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Repudiation",
+          "Scenario": "OpenSearch audit logging is controlled by `featureFlags.enableEnhancedMonitoring`, and the fallback value is `false`. In an environment using that fallback, an actor with domain access could dispute an index modification because OpenSearch audit logs would not be enabled by this configuration.",
+          "Potential Impact": "Reduced ability to reconstruct who changed search data.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1562",
+              "name": "Impair Defenses"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "API Gateway enables `dataTraceEnabled: true`, and the example Lambda logs the full `event`. If CRM endpoints receive personal data, tokens, or sensitive request fields, those values may be copied into CloudWatch logs accessible to log readers.",
+          "Potential Impact": "Exposure of customer information or authentication material through logs.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1213",
+              "name": "Data from Information Repositories"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "The same roles have read/write access to the DynamoDB table, and the OpenSearch policy grants `es:ESHttp*` across the domain. If a compromised Lambda or ECS task can use those permissions, it could read substantially more CRM data than its particular request requires.",
+          "Potential Impact": "Bulk disclosure of CRM records or indexed content.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1213",
+              "name": "Data from Information Repositories"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "The analytics path sends events to AWS-managed Kinesis and makes them available to a Glue job, crossing from application workloads to separate managed-service components. If events contain customer data, the stream and ETL service are additional places where that data can be accessed or disclosed; the description does not specify event minimization or analytics access controls beyond the shown role grants.",
+          "Potential Impact": "Disclosure of CRM data through the analytics pipeline.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1213",
+              "name": "Data from Information Repositories"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Information Disclosure",
+          "Scenario": "The S3 bucket serves files through CloudFront, and its `serverAccessLogsPrefix: 'access-logs/'` places S3 access logs under a prefix in that bucket. If the CloudFront origin serves an object under that prefix, a viewer could request it through the distribution because no path restriction is shown.",
+          "Potential Impact": "Disclosure of storage-access metadata.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1530",
+              "name": "Data from Cloud Storage"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The regional API defines a Cognito-authorized `ANY` proxy route and a Lambda with a 30-second timeout, but no API throttling or usage limits are shown. An attacker with a self-registered account could send sustained requests that consume integration capacity or drive up costs.",
+          "Potential Impact": "Slow or unavailable CRM API and increased operating expense.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The ECS service has `desiredCount: 1`. A flood of expensive requests through the intended ECS proxy, if it becomes operational, could exhaust that single task's CPU or memory before replacement or scaling occurs.",
+          "Potential Impact": "Loss of availability for the ECS-backed endpoint.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The ECS integration uses an ALB as a REST API `VpcLink` target and supplies `fargateService.listener.listenerArn` as an `HTTP_PROXY` URI; the code itself calls the URI incorrect and the private-ALB integration a placeholder. Requests to `/ecs-service/{proxy+}` may therefore fail even without an attacker, and an attacker can concentrate requests on an already fragile integration.",
+          "Potential Impact": "An unusable or intermittently unavailable ECS API path.",
+          "MITRE_ATTACK": []
+        },
+        {
+          "Threat Type": "Denial of Service",
+          "Scenario": "The analytics stream is configured with `shardCount: 1` and `retentionPeriod` of 24 hours. A compromised producer role with `grantReadWrite` could flood Kinesis, delaying legitimate events until they expire before the Glue consumer processes them.",
+          "Potential Impact": "Missing analytics events and an incomplete reporting history.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1499",
+              "name": "Endpoint Denial of Service"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The `/ecs-service/{proxy+}` route forwards `ANY` methods through an `HTTP_PROXY` integration after Cognito authorization. If the eventual ECS application exposes administrative paths and relies solely on that gateway check, any authenticated self-registered user could reach those paths.",
+          "Potential Impact": "Administrative actions performed by an ordinary CRM account.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The same ECS task role is granted DynamoDB read/write and RDS connect permissions, while its security group can reach both RDS and OpenSearch. If an attacker exploits the future ECS application, the task's permissions and network access offer a path beyond that application's intended user-level privileges; database credentials and SQL privileges are not specified.",
+          "Potential Impact": "Unauthorized access to multiple backend data stores.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application"
+            }
+          ]
+        },
+        {
+          "Threat Type": "Elevation of Privilege",
+          "Scenario": "The domain policy grants `es:ESHttp*` to both application roles rather than distinguishing query-only workloads from index administrators. A compromised role used for a limited CRM operation could exercise broader OpenSearch operations than that operation requires.",
+          "Potential Impact": "Unauthorized index administration or data modification.",
+          "MITRE_ATTACK": [
+            {
+              "id": "T1078",
+              "name": "Valid Accounts"
+            }
+          ]
+        }
+      ],
+      "improvement_suggestions": [
+        "Describe the real Lambda and ECS handlers, CRM operations, record-ownership rules, and intended user roles; the provided handlers and container are examples.",
+        "Clarify whether self-sign-up is intended for all CRM users, whether MFA or staff approval is required, and how Cognito identities map to authorization roles.",
+        "Specify the final private API Gateway-to-ECS integration and which paths can reach the ALB directly; the shown VPC Link and proxy URI are placeholders.",
+        "Document how workloads authenticate to RDS and OpenSearch, including database privileges and the planned OpenSearch master-password and fine-grained access-control configuration.",
+        "State what customer information enters DynamoDB, RDS, OpenSearch, Kinesis, Glue, Redshift, and logs, and who can read each store.",
+        "Describe audit-log identity fields, retention, access controls, and tamper resistance, as well as API throttling, scaling, and analytics back-pressure controls.",
+        "Clarify who can upload or replace the Glue script and static-site objects, and whether analytics services or QuickSight will be configured outside this stack."
+      ],
+      "files_analyzed": [],
+      "outcome": "completed",
+      "error_class": null
+    }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+    "kind": "quick",
+    "worker_model": "azure/gpt-6-sol",
+    "worker_provider": "OpenAI API",
+    "architect_model": null,
+    "architect_provider": null,
+    "llm_calls": 3,
+    "tool_calls": 2,
+    "tools_used": {
+      "list_references": 1,
+      "load_reference": 1
+    }
+  }
+}

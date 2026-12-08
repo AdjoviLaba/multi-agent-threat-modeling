@@ -1,0 +1,1326 @@
+{
+ "version": "e2815841df41",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "public-clients",
+   "name": "External contact center clients",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "API requests",
+    "contact center calls"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: API Gateway REGIONAL endpoint, public CloudFront distribution, public load balancer, and Connect inboundCalls: true"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-RDS-01",
+    "AWS-S3-01",
+    "AWS-IAM-02",
+    "CWE-284",
+    "CWE-668",
+    "T1190",
+    "T1213",
+    "T1530",
+    "CWE-441"
+   ]
+  },
+  {
+   "id": "default-vpc",
+   "name": "DefaultVPC",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "Existing default VPC is looked up rather than created by this stack"
+   ],
+   "evidence": [
+    "cdk.ts: ec2.Vpc.fromLookup(this, 'DefaultVPC', { isDefault: true })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-GEN-01",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "lambda-sg",
+   "name": "LambdaSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon EC2",
+   "handles_data": [],
+   "security_config": [
+    "allowAllOutbound: true"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'LambdaSecurityGroup', { vpc, allowAllOutbound: true })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-02",
+    "AWS-SG-01",
+    "AWS-EC2-01",
+    "AWS-LAMBDA-01",
+    "CWE-668",
+    "T1041",
+    "T1071",
+    "CWE-284",
+    "T1133",
+    "T1021"
+   ]
+  },
+  {
+   "id": "rds-sg",
+   "name": "RDSSecurityGroup",
+   "type": "network",
+   "aws_service": "Amazon EC2",
+   "handles_data": [],
+   "security_config": [
+    "Allows PostgreSQL port 5432 from LambdaSecurityGroup"
+   ],
+   "evidence": [
+    "cdk.ts: rdsSG.addIngressRule(lambdaSG, ec2.Port.tcp(5432), 'Allow Lambda to RDS')"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-RDS-01",
+    "AWS-EC2-01",
+    "AWS-RDS-02",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1213"
+   ]
+  },
+  {
+   "id": "opensearch-sg",
+   "name": "OpenSearchSG",
+   "type": "network",
+   "aws_service": "Amazon EC2",
+   "handles_data": [],
+   "security_config": [
+    "Allows port 443 from LambdaSecurityGroup",
+    "Allows all TCP ports from the VPC CIDR"
+   ],
+   "evidence": [
+    "cdk.ts: openSearchSG.addIngressRule(lambdaSG, ec2.Port.tcp(443), ...)",
+    "cdk.ts: openSearchSG.addIngressRule(ec2.Peer.ipv4(vpc.vpcCidrBlock), ec2.Port.allTcp(), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AGENT-DATA-01",
+    "AWS-EC2-01",
+    "AWS-VPC-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "lambda-role",
+   "name": "LambdaExecutionRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "AWSLambdaBasicExecutionRole and AWSLambdaVPCAccessExecutionRole managed policies",
+    "Granted read/write access to recordings, interactions, OpenSearch, and Kinesis; queue send/consume, SNS publish, and state-machine start permissions"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'LambdaExecutionRole', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'), managedPolicies: [...] })",
+    "cdk.ts: resource.grant...(lambdaExecutionRole) calls"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "hosted-zone",
+   "name": "ContactCenterHostedZone",
+   "type": "network",
+   "aws_service": "Amazon Route 53",
+   "handles_data": [
+    "Public DNS records"
+   ],
+   "security_config": [
+    "Public hosted zone for example.com"
+   ],
+   "evidence": [
+    "cdk.ts: new route53.PublicHostedZone(this, 'ContactCenterHostedZone', { zoneName: props.parameters.domainName })",
+    "cdk.json: domainName: 'example.com'"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-RDS-01",
+    "AWS-RDS-02",
+    "AWS-RDS-03",
+    "AWS-S3-01",
+    "CWE-284",
+    "CWE-668",
+    "T1190",
+    "T1213",
+    "CWE-311",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "api-dns-record",
+   "name": "ApiCloudFrontDnsRecord",
+   "type": "network",
+   "aws_service": "Amazon Route 53",
+   "handles_data": [
+    "api.example.com alias"
+   ],
+   "security_config": [
+    "Alias target is the CloudFront distribution"
+   ],
+   "evidence": [
+    "cdk.ts: new route53.ARecord(this, 'ApiCloudFrontDnsRecord', { recordName: 'api', target: route53.RecordTarget.fromAlias(new route53_targets.CloudFrontTarget(distribution)) })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498"
+   ]
+  },
+  {
+   "id": "recordings-bucket",
+   "name": "RecordingsBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "Contact center recordings"
+   ],
+   "security_config": [
+    "S3-managed encryption",
+    "BlockPublicAccess.BLOCK_ALL",
+    "Versioning enabled",
+    "Retained on stack deletion",
+    "Lifecycle transitions after 30 and 90 days and expiration after two years"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'RecordingsBucket', { versioned: true, encryption: BucketEncryption.S3_MANAGED, blockPublicAccess: BlockPublicAccess.BLOCK_ALL, removalPolicy: RemovalPolicy.RETAIN, lifecycleRules: [...] })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-03",
+    "AWS-S3-02",
+    "AWS-S3-04",
+    "CWE-284",
+    "T1530",
+    "CWE-778",
+    "T1485",
+    "CWE-311",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "interactions-table",
+   "name": "InteractionsTable",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB",
+   "handles_data": [
+    "Contact center interactions",
+    "Interaction IDs and timestamps",
+    "DynamoDB stream images"
+   ],
+   "security_config": [
+    "AWS-managed encryption",
+    "NEW_AND_OLD_IMAGES stream",
+    "ttl attribute",
+    "Retained on stack deletion"
+   ],
+   "evidence": [
+    "cdk.ts: new dynamodb.Table(this, 'InteractionsTable', { partitionKey: { name: 'interactionId', ... }, sortKey: { name: 'timestamp', ... }, encryption: dynamodb.TableEncryption.AWS_MANAGED, stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES, timeToLiveAttribute: 'ttl', removalPolicy: RemovalPolicy.RETAIN })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-02",
+    "AWS-DDB-01",
+    "AWS-GEN-01",
+    "AGENT-TOOL-01",
+    "CWE-311",
+    "T1530",
+    "CWE-693",
+    "T1485",
+    "CWE-250",
+    "CWE-20"
+   ]
+  },
+  {
+   "id": "contact-center-rds",
+   "name": "ContactCenterRDS",
+   "type": "database",
+   "aws_service": "Amazon RDS for PostgreSQL",
+   "handles_data": [
+    "Contact center database records"
+   ],
+   "security_config": [
+    "PostgreSQL 15 in PRIVATE_WITH_EGRESS subnets",
+    "RDSSecurityGroup attached",
+    "Storage encryption enabled",
+    "Generated dbadmin password",
+    "Seven-day backup retention",
+    "Retained on stack deletion"
+   ],
+   "evidence": [
+    "cdk.ts: new rds.DatabaseInstance(this, 'ContactCenterRDS', { engine: ...PostgresEngineVersion.VER_15, vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }, securityGroups: [rdsSG], storageEncrypted: true, credentials: rds.Credentials.fromGeneratedPassword('dbadmin'), backupRetention: Duration.days(7) })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-03",
+    "AWS-RDS-01",
+    "AWS-RDS-02",
+    "AWS-GEN-01",
+    "CWE-693",
+    "T1485",
+    "T1490",
+    "CWE-284",
+    "CWE-668",
+    "T1190"
+   ]
+  },
+  {
+   "id": "rds-credentials",
+   "name": "ContactCenterRDS generated credentials",
+   "type": "secret",
+   "aws_service": "AWS Secrets Manager",
+   "handles_data": [
+    "RDS master username and generated password"
+   ],
+   "security_config": [
+    "Password generated through RDS Credentials.fromGeneratedPassword('dbadmin')"
+   ],
+   "evidence": [
+    "cdk.ts: credentials: rds.Credentials.fromGeneratedPassword('dbadmin')"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-RDS-02",
+    "AWS-SECRETS-01",
+    "AWS-IAM-03",
+    "AGENT-DEPUTY-01",
+    "CWE-311",
+    "CWE-798",
+    "T1552",
+    "T1078",
+    "CWE-522",
+    "T1552.001"
+   ]
+  },
+  {
+   "id": "contact-center-opensearch",
+   "name": "ContactCenterOpenSearch",
+   "type": "database",
+   "aws_service": "Amazon OpenSearch Service",
+   "handles_data": [
+    "Search-index data"
+   ],
+   "security_config": [
+    "VPC deployment in PRIVATE_WITH_EGRESS subnets",
+    "OpenSearchSG attached",
+    "Encryption at rest and node-to-node encryption enabled",
+    "HTTPS enforced",
+    "Fine-grained access control configured with masterUserName 'adminuser'",
+    "Retained on stack deletion"
+   ],
+   "evidence": [
+    "cdk.ts: new opensearch.Domain(this, 'ContactCenterOpenSearch', { vpc, vpcSubnets: [...], securityGroups: [openSearchSG], nodeToNodeEncryption: true, encryptionAtRest: { enabled: true }, fineGrainedAccessControl: { masterUserName: 'adminuser' }, enforceHttps: true })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AGENT-DATA-01",
+    "AWS-GEN-01",
+    "AWS-VPC-01",
+    "AWS-DDB-02",
+    "CWE-20",
+    "CWE-345",
+    "CWE-693",
+    "T1485",
+    "CWE-668",
+    "CWE-778"
+   ]
+  },
+  {
+   "id": "connect-instance",
+   "name": "ConnectInstance",
+   "type": "api",
+   "aws_service": "Amazon Connect",
+   "handles_data": [
+    "Inbound and outbound contact center calls"
+   ],
+   "security_config": [
+    "CONNECT_MANAGED identity management",
+    "Inbound and outbound calls enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new connect.CfnInstance(this, 'ConnectInstance', { attributes: { inboundCalls: true, outboundCalls: true }, identityManagementType: 'CONNECT_MANAGED', instanceAlias: props.parameters.connectInstanceAlias })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EC2-01",
+    "AWS-SG-02",
+    "CWE-918",
+    "CWE-798",
+    "T1552.005",
+    "T1078.004",
+    "CWE-668",
+    "T1041"
+   ]
+  },
+  {
+   "id": "lex-role",
+   "name": "LexBotRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [],
+   "security_config": [
+    "Trusts lexv2.amazonaws.com",
+    "No additional policies specified"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'LexBotRole', { assumedBy: new iam.ServicePrincipal('lexv2.amazonaws.com') })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-03",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "lex-bot",
+   "name": "LexBot",
+   "type": "api",
+   "aws_service": "Amazon Lex V2",
+   "handles_data": [
+    "Bot conversations if configured for use"
+   ],
+   "security_config": [
+    "Uses LexBotRole",
+    "childDirected: false",
+    "Idle session TTL of 300 seconds",
+    "en_US locale configured"
+   ],
+   "evidence": [
+    "cdk.ts: new lex.CfnBot(this, 'LexBot', { dataPrivacy: { childDirected: false }, idleSessionTtlInSeconds: 300, roleArn: lexRole.roleArn, botLocales: [...] })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "AWS-IAM-02",
+    "AWS-LAMBDA-02",
+    "CWE-441",
+    "CWE-269",
+    "CWE-250",
+    "T1078.004",
+    "T1098",
+    "CWE-287"
+   ]
+  },
+  {
+   "id": "contact-center-api",
+   "name": "ContactCenterApi",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "GET and POST /items requests and responses"
+   ],
+   "security_config": [
+    "REGIONAL endpoint",
+    "prod stage",
+    "INFO method logging and data tracing enabled",
+    "No method authorization configured for GET or POST"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.RestApi(this, 'ContactCenterApi', { deployOptions: { stageName: 'prod', loggingLevel: apigateway.MethodLoggingLevel.INFO, dataTraceEnabled: true }, endpointConfiguration: { types: [apigateway.EndpointType.REGIONAL] } })",
+    "cdk.ts: apiResource.addMethod('GET', ...); apiResource.addMethod('POST', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-GEN-01",
+    "CWE-778",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078"
+   ]
+  },
+  {
+   "id": "example-lambda",
+   "name": "ExampleLambdaFunction",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "API requests",
+    "Potential contact center records accessed through configured resource permissions"
+   ],
+   "security_config": [
+    "Runs under LambdaExecutionRole",
+    "Deployed in PRIVATE_WITH_EGRESS subnets with LambdaSecurityGroup",
+    "30-second timeout",
+    "One-month log retention",
+    "Resource endpoints and names supplied as environment variables"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'ExampleLambdaFunction', { role: lambdaExecutionRole, vpc, vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }, securityGroups: [lambdaSG], environment: {...}, logRetention: cdk.aws_logs.RetentionDays.ONE_MONTH })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-IAM-02",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "api-cloudfront",
+   "name": "ApiCloudFrontDistribution",
+   "type": "api",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "API requests and responses"
+   ],
+   "security_config": [
+    "Redirects viewers to HTTPS",
+    "Minimum viewer TLS policy TLS_V1_2_2021",
+    "Caching disabled",
+    "Allows all HTTP methods",
+    "Uses an imported ACM certificate ARN containing a placeholder certificate ID"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.Distribution(this, 'ApiCloudFrontDistribution', { defaultBehavior: { origin: new origins.RestApiOrigin(api), viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS, allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL, cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED }, minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021, ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-S3-04",
+    "AWS-IAM-01",
+    "AWS-IAM-02",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "ecs-cluster",
+   "name": "EcsCluster",
+   "type": "compute",
+   "aws_service": "Amazon ECS",
+   "handles_data": [],
+   "security_config": [
+    "Associated with DefaultVPC"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs.Cluster(this, 'EcsCluster', { clusterName: props.parameters.ecsClusterName, vpc })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "fargate-service",
+   "name": "MyFargateService",
+   "type": "compute",
+   "aws_service": "Amazon ECS Fargate",
+   "handles_data": [
+    "Requests forwarded to its sample container"
+   ],
+   "security_config": [
+    "One desired task",
+    "Container port 80",
+    "Uses amazon/amazon-ecs-sample registry image",
+    "No application task-role permissions specified"
+   ],
+   "evidence": [
+    "cdk.ts: new ecs_patterns.ApplicationLoadBalancedFargateService(this, 'MyFargateService', { cluster: ecsCluster, desiredCount: 1, taskImageOptions: { image: ecs.ContainerImage.fromRegistry('amazon/amazon-ecs-sample'), containerPort: 80 }, ... })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-EKS-01",
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611",
+    "T1525",
+    "CWE-441"
+   ]
+  },
+  {
+   "id": "fargate-alb",
+   "name": "MyFargateService load balancer",
+   "type": "network",
+   "aws_service": "Elastic Load Balancing",
+   "handles_data": [
+    "HTTP requests to the Fargate service"
+   ],
+   "security_config": [
+    "Public load balancer",
+    "HTTP listener on port 80",
+    "No HTTPS certificate or redirect configured"
+   ],
+   "evidence": [
+    "cdk.ts: ApplicationLoadBalancedFargateService(... { publicLoadBalancer: true, listenerPort: 80, ... })",
+    "cdk.ts: ECSServiceUrl output uses 'http://' + ecsFargateService.loadBalancer.loadBalancerDnsName"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-SG-01",
+    "AWS-IAM-02",
+    "AWS-RDS-01",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-668",
+    "T1133"
+   ]
+  },
+  {
+   "id": "contact-center-stream",
+   "name": "ContactCenterStream",
+   "type": "queue",
+   "aws_service": "Amazon Kinesis Data Streams",
+   "handles_data": [
+    "Contact center events if producers send them"
+   ],
+   "security_config": [
+    "KMS stream encryption",
+    "24-hour retention",
+    "Read/write grants to LambdaExecutionRole and ConnectInstanceAccessRole"
+   ],
+   "evidence": [
+    "cdk.ts: new kinesis.Stream(this, 'ContactCenterStream', { retentionPeriod: Duration.hours(24), encryption: kinesis.StreamEncryption.KMS })",
+    "cdk.ts: kinesisStream.grantReadWrite(lambdaExecutionRole); kinesisStream.grantReadWrite(connectInstanceRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-02",
+    "AWS-LAMBDA-02",
+    "AWS-S3-02",
+    "AWS-SQS-01",
+    "CWE-311",
+    "T1530",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "CWE-284"
+   ]
+  },
+  {
+   "id": "processing-queue",
+   "name": "MySqsQueue",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "Processing messages",
+    "State-machine $.someInput values"
+   ],
+   "security_config": [
+    "FIFO queue",
+    "Content-based deduplication",
+    "KMS-managed encryption",
+    "Four-day retention",
+    "Five-minute visibility timeout"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'MySqsQueue', { fifo: true, contentBasedDeduplication: true, visibilityTimeout: Duration.minutes(5), retentionPeriod: Duration.days(4), encryption: sqs.QueueEncryption.KMS_MANAGED })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-DDB-02",
+    "AWS-S3-02",
+    "AWS-STEP-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "T1530",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "notifications-topic",
+   "name": "MySnsTopic",
+   "type": "queue",
+   "aws_service": "Amazon SNS",
+   "handles_data": [
+    "Notification messages if published"
+   ],
+   "security_config": [
+    "LambdaExecutionRole granted publish permission",
+    "No subscription configured"
+   ],
+   "evidence": [
+    "cdk.ts: new sns.Topic(this, 'MySnsTopic', { topicName: 'ContactCenterNotificationsTopic' })",
+    "cdk.ts: mySnsTopic.grantPublish(lambdaExecutionRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "state-machine",
+   "name": "ContactCenterStateMachine",
+   "type": "compute",
+   "aws_service": "AWS Step Functions",
+   "handles_data": [
+    "Workflow input",
+    "Lambda task payload",
+    "Queue message body"
+   ],
+   "security_config": [
+    "Five-minute timeout",
+    "X-Ray tracing enabled",
+    "LambdaExecutionRole granted StartExecution",
+    "CloudWatch execution logging not configured"
+   ],
+   "evidence": [
+    "cdk.ts: definition = startState.next(lambdaTask).next(sqsTask)",
+    "cdk.ts: new stepfunctions.StateMachine(this, 'ContactCenterStateMachine', { timeout: Duration.minutes(5), tracingEnabled: true, definitionBody: ... })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-STEP-01",
+    "AWS-APIGW-03",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-01",
+    "CWE-250",
+    "CWE-284",
+    "T1078.004",
+    "T1565",
+    "CWE-778",
+    "T1685.002"
+   ]
+  },
+  {
+   "id": "lambda-error-alarm",
+   "name": "HighLambdaErrorRate",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch",
+   "handles_data": [
+    "Lambda error metrics"
+   ],
+   "security_config": [
+    "Threshold 5 over two one-minute evaluation periods",
+    "Missing data treated as not breaching"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudwatch.Alarm(this, 'HighLambdaErrorRate', { metric: exampleLambda.metricErrors({ period: Duration.minutes(1) }), threshold: 5, evaluationPeriods: 2, treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING })"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "CWE-778",
+    "T1685",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "connect-access-role",
+   "name": "ConnectInstanceAccessRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [],
+   "security_config": [
+    "Trusts connect.amazonaws.com without the commented-out SourceArn restriction",
+    "Granted Kinesis read/write and Lex bot invoke permissions"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'ConnectInstanceAccessRole', { assumedBy: new iam.ServicePrincipal('connect.amazonaws.com') })",
+    "cdk.ts: kinesisStream.grantReadWrite(connectInstanceRole); lexBot.grantInvoke(connectInstanceRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-03",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "public-clients",
+   "target": "api-cloudfront",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Public API requests after any HTTP-to-HTTPS redirect",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: CloudFront viewerProtocolPolicy: REDIRECT_TO_HTTPS; no viewer authentication configured"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "public-clients",
+   "target": "contact-center-api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Requests to the separately exposed REGIONAL API Gateway endpoint",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: endpointConfiguration: { types: [apigateway.EndpointType.REGIONAL] }; GET and POST methods specify no authorization"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "api-dns-record",
+   "target": "api-cloudfront",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "DNS alias resolves api.example.com to the distribution",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: recordName: 'api', target: CloudFrontTarget(distribution)"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "hosted-zone",
+   "target": "api-dns-record",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Hosts the public API alias record",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ApiCloudFrontDnsRecord { zone: hostedZone, ... }"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "api-cloudfront",
+   "target": "contact-center-api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Origin API requests and responses",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: origin: new origins.RestApiOrigin(api); no origin authentication configured"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "contact-center-api",
+   "target": "example-lambda",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "GET and POST /items request events and Lambda responses",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: apiResource.addMethod('GET', new apigateway.LambdaIntegration(exampleLambda)); apiResource.addMethod('POST', new apigateway.LambdaIntegration(exampleLambda))"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "example-lambda",
+   "target": "lambda-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution-role permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ExampleLambdaFunction { role: lambdaExecutionRole }",
+    "cdk.ts: LambdaExecutionRole trusts lambda.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "example-lambda",
+   "target": "recordings-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Read/write permission for recordings; actual handler operations are not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: recordingsBucket.grantReadWrite(lambdaExecutionRole); Lambda environment supplies RECORDINGS_BUCKET_NAME"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "example-lambda",
+   "target": "interactions-table",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Read/write permission for interaction records; actual handler operations are not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: interactionsTable.grantReadWriteData(lambdaExecutionRole); Lambda environment supplies INTERACTIONS_TABLE_NAME"
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "example-lambda",
+   "target": "contact-center-rds",
+   "type": "data_flow",
+   "protocol": "SQL",
+   "data": "Configured network path to PostgreSQL; database authentication and handler query code are not shown",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: rdsInstance.connections.allowDefaultPortFrom(lambdaSG, 'Allow Lambda to access RDS'); Lambda environment supplies RDS_ENDPOINT_ADDRESS"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "rds-credentials",
+   "target": "contact-center-rds",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Generated dbadmin master credentials provisioned for the database",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ContactCenterRDS credentials: rds.Credentials.fromGeneratedPassword('dbadmin')"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "example-lambda",
+   "target": "contact-center-opensearch",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Granted read/write access to search data; actual handler requests are not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: openSearchDomain.grantReadWrite(lambdaExecutionRole); openSearchSG allows Lambda on port 443; domain enforceHttps: true"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "lex-bot",
+   "target": "lex-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lex bot service role",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: LexBot { roleArn: lexRole.roleArn }; LexBotRole trusts lexv2.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "public-clients",
+   "target": "connect-instance",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Inbound contact center calls",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ConnectInstance attributes: { inboundCalls: true, outboundCalls: true }; call transport and caller authentication are not specified"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "connect-instance",
+   "target": "connect-access-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Role trusted by the Connect service; assignment of this role to this instance is not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ConnectInstanceAccessRole assumedBy: new iam.ServicePrincipal('connect.amazonaws.com'); no instance-to-role association is configured"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "connect-access-role",
+   "target": "contact-center-stream",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Read/write permission granted to the Connect service role; no instance streaming association is configured",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: kinesisStream.grantReadWrite(connectInstanceRole)"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "connect-access-role",
+   "target": "lex-bot",
+   "type": "invokes",
+   "protocol": "SDK",
+   "data": "Bot invoke permission; no Connect contact-flow integration is configured",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: lexBot.grantInvoke(connectInstanceRole); comment says further Connect integration would be done via contact flows"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "public-clients",
+   "target": "fargate-alb",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Public HTTP requests on port 80",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: publicLoadBalancer: true, listenerPort: 80; ECSServiceUrl begins 'http://'"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "fargate-alb",
+   "target": "fargate-service",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Requests forwarded to container port 80",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ApplicationLoadBalancedFargateService taskImageOptions.containerPort: 80, listenerPort: 80"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "fargate-service",
+   "target": "ecs-cluster",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Service placement in the ECS cluster",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MyFargateService { cluster: ecsCluster, ... }"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "example-lambda",
+   "target": "contact-center-stream",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Read/write stream permission; actual handler use is not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: kinesisStream.grantReadWrite(lambdaExecutionRole); Lambda environment supplies KINENSIS_STREAM_NAME"
+   ]
+  },
+  {
+   "id": "e22",
+   "source": "example-lambda",
+   "target": "processing-queue",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Send and consume permissions; actual handler use is not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: mySqsQueue.grantSendMessages(lambdaExecutionRole); mySqsQueue.grantConsumeMessages(lambdaExecutionRole)"
+   ]
+  },
+  {
+   "id": "e23",
+   "source": "example-lambda",
+   "target": "notifications-topic",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Publish permission; actual handler use is not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: mySnsTopic.grantPublish(lambdaExecutionRole)"
+   ]
+  },
+  {
+   "id": "e24",
+   "source": "example-lambda",
+   "target": "state-machine",
+   "type": "invokes",
+   "protocol": "SDK",
+   "data": "StartExecution permission; actual handler invocation is not shown",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: stateMachine.grantStartExecution(lambdaExecutionRole)"
+   ]
+  },
+  {
+   "id": "e25",
+   "source": "state-machine",
+   "target": "example-lambda",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Workflow LambdaInvoke task payload",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new stepfunctions_tasks.LambdaInvoke(this, 'InvokeMyLambda', { lambdaFunction: exampleLambda, outputPath: '$.Payload' }); definition = startState.next(lambdaTask).next(sqsTask)"
+   ]
+  },
+  {
+   "id": "e26",
+   "source": "state-machine",
+   "target": "processing-queue",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "SqsSendMessage task sends $.someInput",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new stepfunctions_tasks.SqsSendMessage(this, 'SendToSQS', { queue: mySqsQueue, messageBody: stepfunctions.TaskInput.fromJsonPathAt('$.someInput') })"
+   ]
+  },
+  {
+   "id": "e27",
+   "source": "example-lambda",
+   "target": "lambda-error-alarm",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "Lambda error metric evaluated by CloudWatch",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: HighLambdaErrorRate metric: exampleLambda.metricErrors({ period: Duration.minutes(1) })"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "Public entry surfaces",
+   "nodes": [
+    "public-clients",
+    "hosted-zone",
+    "api-dns-record",
+    "api-cloudfront",
+    "contact-center-api",
+    "connect-instance",
+    "fargate-alb"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Default VPC application and database resources",
+   "nodes": [
+    "default-vpc",
+    "lambda-sg",
+    "rds-sg",
+    "opensearch-sg",
+    "example-lambda",
+    "contact-center-rds",
+    "contact-center-opensearch",
+    "ecs-cluster",
+    "fargate-service"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "Account-managed data and service resources",
+   "nodes": [
+    "lambda-role",
+    "recordings-bucket",
+    "interactions-table",
+    "rds-credentials",
+    "lex-role",
+    "lex-bot",
+    "contact-center-stream",
+    "processing-queue",
+    "notifications-topic",
+    "state-machine",
+    "lambda-error-alarm",
+    "connect-access-role"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "api-cloudfront",
+  "contact-center-api",
+  "connect-instance",
+  "fargate-alb"
+ ],
+ "existing_controls": [
+  {
+   "control": "S3 public-access blocking, S3-managed encryption, and versioning",
+   "nodes": [
+    "recordings-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: blockPublicAccess: BlockPublicAccess.BLOCK_ALL, encryption: BucketEncryption.S3_MANAGED, versioned: true"
+   ]
+  },
+  {
+   "control": "Database, stream, and queue encryption at rest",
+   "nodes": [
+    "interactions-table",
+    "contact-center-rds",
+    "contact-center-opensearch",
+    "contact-center-stream",
+    "processing-queue"
+   ],
+   "evidence": [
+    "cdk.ts: TableEncryption.AWS_MANAGED; storageEncrypted: true; encryptionAtRest: { enabled: true }; StreamEncryption.KMS; QueueEncryption.KMS_MANAGED"
+   ]
+  },
+  {
+   "control": "OpenSearch HTTPS enforcement and node-to-node encryption",
+   "nodes": [
+    "contact-center-opensearch"
+   ],
+   "evidence": [
+    "cdk.ts: enforceHttps: true, nodeToNodeEncryption: true"
+   ]
+  },
+  {
+   "control": "Private-with-egress placement and security-group ingress rules for Lambda and databases",
+   "nodes": [
+    "example-lambda",
+    "contact-center-rds",
+    "contact-center-opensearch",
+    "lambda-sg",
+    "rds-sg",
+    "opensearch-sg"
+   ],
+   "evidence": [
+    "cdk.ts: vpcSubnets use PRIVATE_WITH_EGRESS; RDS allows LambdaSecurityGroup on 5432; OpenSearch allows LambdaSecurityGroup on 443"
+   ]
+  },
+  {
+   "control": "CloudFront HTTPS redirect and TLS 1.2 minimum viewer policy",
+   "nodes": [
+    "api-cloudfront"
+   ],
+   "evidence": [
+    "cdk.ts: viewerProtocolPolicy: REDIRECT_TO_HTTPS; minimumProtocolVersion: TLS_V1_2_2021"
+   ]
+  },
+  {
+   "control": "API method logging and data tracing",
+   "nodes": [
+    "contact-center-api"
+   ],
+   "evidence": [
+    "cdk.ts: loggingLevel: apigateway.MethodLoggingLevel.INFO, dataTraceEnabled: true"
+   ]
+  },
+  {
+   "control": "Lambda log retention, error alarm, and state-machine tracing",
+   "nodes": [
+    "example-lambda",
+    "lambda-error-alarm",
+    "state-machine"
+   ],
+   "evidence": [
+    "cdk.ts: logRetention: ONE_MONTH; HighLambdaErrorRate alarm; tracingEnabled: true"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The feature flag enableEKS is false in cdk.json, so the conditional EKS cluster is not part of the instantiated graph.",
+  "Lambda handler source is not supplied. Edges based solely on IAM grants or environment variables describe permitted or intended access, not verified runtime calls.",
+  "No Lambda permission to read the generated RDS credentials is configured; the RDS network path does not establish working database authentication or TLS.",
+  "The Connect service role is created and granted permissions, but the code does not associate it with the Connect instance or configure Connect streaming or Lex contact flows.",
+  "The CloudFront certificate ARN contains YOUR_CERT_ID and must refer to an existing valid certificate; this code does not create one.",
+  "HTTPS and authentication flags on AWS SDK and service-integration edges reflect assumed AWS-managed API transport and IAM authorization. The code does not configure these transport details explicitly.",
+  "No TLS configuration is shown for PostgreSQL, the public HTTP load balancer, or contact-center call transport; those edges are not marked encrypted.",
+  "The DynamoDB stream is a feature of InteractionsTable, not a separately declared consumer. Step Functions Pass and task states are definition constructs rather than separately deployed endpoints."
+ ],
+ "issues": []
+}

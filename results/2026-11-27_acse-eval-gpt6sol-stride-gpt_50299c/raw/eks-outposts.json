@@ -1,0 +1,451 @@
+{
+ "cmd": [
+  "stride-gpt",
+  "quick",
+  "-i",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/eks-outposts/description.md",
+  "-o",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/eks-outposts/report.md",
+  "-f",
+  "markdown",
+  "--worker-model",
+  "azure/gpt-6-sol",
+  "--worker-api-key",
+  "<redacted>",
+  "--no-architect"
+ ],
+ "returncode": 0,
+ "latency_s": 36.53273391723633,
+ "stdout_tail": "╭──────────────────────────────────────────────────────────────────────────────╮\n│ STRIDE-GPT Quick Threat Model                                                │\n│                                                                              │\n│ Source:                                                                      │\n│ results/2026-11-27_acse-eval-gpt6sol-s │\n│ tride-gpt_50299c/raw/stride-gpt/eks-outposts/description.md                  │\n│ Model: OpenAI / azure/gpt-6-sol                                              │\n╰──────────────────────────────────────────────────────────────────────────────╯\nReport written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/eks-outposts/report.md\nIntermediate written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/eks-outposts/report.run.json\n\nA copy of this report has been saved to \n~/.stride-gpt/reports/quick/eks-outposts_2026-11-27T184345Z.json\nHTML view: \n~/.stride-gpt/reports/quick/eks-outposts_2026-11-27T184345Z.html\nView previous quick reports with: stride-gpt reports --quick\n",
+ "stderr_tail": "",
+ "report_json": "stride-gpt/eks-outposts/threat-model.stride-gpt.json",
+ "report": {
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:43:45.919501+00:00",
+  "target": "eks-outposts",
+  "overview": "",
+  "subsystems": [
+   {
+    "name": "Application",
+    "threats": [
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "An attacker who obtains the deployment principal's AWS credentials could impersonate the cluster administrator: the description says “the role creating the cluster will have admin access.” The private endpoint limits where that access can be used; it does not distinguish a stolen credential from its owner.",
+      "Potential Impact": "Unauthorized Kubernetes administration and access to workloads.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "If `workerNodeSshKeyName` is configured and SSH is reachable, someone with the corresponding private key could log in as an authorized node operator. The launch template passes `keyName: workerNodeSshKeyName` to every worker.",
+      "Potential Impact": "Impersonation of an operator on a worker node and access to workloads on that node.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1021",
+        "name": "Remote Services"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "A party able to obtain a valid token for `system:serviceaccount:default:my-service-account` could present it to AWS STS as that service account. The federated-role condition explicitly trusts that subject; the description does not show who can create or use the service account.",
+      "Potential Impact": "Assumption of `MyPodIdentityRole` and any permissions subsequently granted to it. No application-resource permissions are granted to this example role in the supplied code.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1528",
+        "name": "Steal Application Access Token"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "An attacker with access to a worker's EC2 instance-profile credentials could make AWS requests as `EksWorkerNodeRole`. The launch template attaches that role to the workers, including permissions for EKS, ECR, CNI, SSM connectivity, and the listed Outposts queries.",
+      "Potential Impact": "Unauthorized AWS calls under the node identity and potential confusion about which node made them.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1528",
+        "name": "Steal Application Access Token"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "Someone who can alter `cdk.json` or the deployment inputs could substitute the `vpcId`, `outpostSubnetIds`, AMI family, or node counts before synthesis. The stack reads those values from `eksOutposts` context and uses them to select deployment resources.",
+      "Potential Impact": "Deployment into unintended infrastructure, weakened configuration, or placement of workloads on attacker-influenced nodes.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1602",
+        "name": "Data from Configuration Repository"
+       },
+       {
+        "id": "T1578",
+        "name": "Modify Cloud Compute Infrastructure"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "An attacker with permission to change the EC2 launch template or Auto Scaling group could replace the worker image or bootstrap configuration. Workers are created from `WorkerNodeLaunchTemplate`, and `cluster.connectAutoScalingGroupCapacity(workerAsg)` connects them to the cluster.",
+      "Potential Impact": "New nodes could run attacker-controlled code or join with altered configuration.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1578",
+        "name": "Modify Cloud Compute Infrastructure"
+       },
+       {
+        "id": "T1525",
+        "name": "Implant Internal Image"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "An AWS principal authorized to change `/eks-outposts/config/sample-param` could replace its value in the managed SSM Parameter Store, outside the CDK stack's runtime control. The impact depends on whether a workload actually reads the parameter, which is not shown.",
+      "Potential Impact": "Consumers could act on falsified application configuration.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "A principal with EKS administration rights could alter Kubernetes resources through the EKS API after deployment. The code states that the cluster-creating role initially has admin access, while the CDK definition does not constrain subsequent Kubernetes changes.",
+      "Potential Impact": "Unauthorized workload changes that differ from the reviewed infrastructure definition.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1609",
+        "name": "Container Administration Command"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "A compromised or misused cluster-creator identity could change Kubernetes resources and later deny doing so. The description grants that identity initial admin access but does not describe Kubernetes API audit logging or retention.",
+      "Potential Impact": "Difficulty attributing cluster changes or reconstructing an incident.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1609",
+        "name": "Container Administration Command"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "If SSH is enabled, a person using the configured worker key could make node-level changes and dispute responsibility. The code specifies an optional shared launch-template `keyName` but no per-operator access or session-recording arrangement.",
+      "Potential Impact": "Node changes may be hard to attribute to an individual.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1021",
+        "name": "Remote Services"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "An authorized principal could change the SSM parameter value and deny the change. The CDK creates `AppConfigParameter`, but the description does not specify how Parameter Store change events are logged, retained, or reviewed.",
+      "Potential Impact": "Uncertain provenance of configuration used during an incident.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "An AWS principal could change `EksWorkerAsg` capacity or its launch template outside CDK and deny causing a subsequent outage. No CloudTrail, configuration-history, or deployment-attribution controls are described.",
+      "Potential Impact": "Delayed identification of the actor and change responsible for node replacement or loss.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1578",
+        "name": "Modify Cloud Compute Infrastructure"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "If a real secret replaces the sample value, putting it in `cdk.json` as `ssmParameterValue` and creating a `StringParameter` could expose it through access to the source, deployment inputs, or synthesized configuration. The shown `SampleValue123` is described as sample configuration, not as a secret.",
+      "Potential Impact": "Disclosure of a future sensitive configuration value.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1552",
+        "name": "Unsecured Credentials"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "Code running on a compromised worker could send data outward because `EksWorkerNodeSecurityGroup` sets `allowAllOutbound: true`. What sensitive workload data is present on workers is not specified.",
+      "Potential Impact": "Exfiltration of any accessible workload data, tokens, or node configuration.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1567",
+        "name": "Exfiltration Over Web Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "An attacker with the access required to read a worker's files or process environment could collect credentials or Kubernetes material present on that node. The described SSH option and self-managed EC2 workers make node access a relevant boundary; the description does not identify which workload secrets are mounted there.",
+      "Potential Impact": "Exposure of node credentials or data belonging to workloads scheduled on the node.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1005",
+        "name": "Data from Local System"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "SSM Parameter Store and the EKS control-plane service are AWS-managed components outside the deployed stack's trust boundary: SSM receives `stringValue`, and EKS handles cluster API requests. A disclosure at either service boundary could reveal the data submitted to that service, subject to what the application actually stores or sends.",
+      "Potential Impact": "Exposure of configuration or cluster-management data beyond the stack's own controls.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "A workload that consumes excessive compute could exhaust the self-managed worker pool. `EksWorkerAsg` is bounded by `maxNodeCount: 6` in the supplied context; no workload quotas or admission limits are described.",
+      "Potential Impact": "Other pods may be unable to schedule or may lose service capacity.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1496",
+        "name": "Resource Hijacking"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "An AWS principal with Auto Scaling modification permissions could reduce capacity, replace the launch template with one that fails bootstrap, or terminate workers. The cluster depends on `EksWorkerAsg` for its self-managed nodes.",
+      "Potential Impact": "Loss of running workloads or inability to replace failed nodes.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1578",
+        "name": "Modify Cloud Compute Infrastructure"
+       },
+       {
+        "id": "T1489",
+        "name": "Service Stop"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "The deployment concentrates workers in the listed `outpostSubnetIds` and describes an Outposts-local control-plane model, while acknowledging that the actual local-cluster setup may require additional steps. An Outpost or local-network failure could therefore affect both API reachability and worker capacity; the final control-plane placement is not established by this code alone.",
+      "Potential Impact": "A broad cluster outage or inability to manage and recover workloads.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "EKS, EC2 Auto Scaling, and STS are managed service dependencies across an AWS service boundary. If their requests or responses are withheld, node provisioning, cluster management, or the shown web-identity role assumption can fail even if the stack's security groups are unchanged.",
+      "Potential Impact": "Failed scaling, impaired administration, or unavailable pod identity.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "Someone who compromises the deployment principal can move from infrastructure deployment access to Kubernetes administrator access because “the role creating the cluster will have admin access.” The description does not show a narrower cluster-access assignment.",
+      "Potential Impact": "Administrative control of Kubernetes resources and workloads.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "If an unauthorized workload can run as or obtain a token for `default/my-service-account`, it can cross from Kubernetes identity into AWS identity through the configured OIDC federated role. The current example role has no additional application-resource policy in the supplied code.",
+      "Potential Impact": "Unauthorized assumption of the IAM role; greater AWS impact if permissions are later attached.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1528",
+        "name": "Steal Application Access Token"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "An attacker who gains code execution on a worker could use the attached `EksWorkerNodeRole` instead of remaining within a pod's intended permissions. The launch template attaches that role, including `AmazonEKS_CNI_Policy` and `AmazonSSMManagedInstanceCore`, to the EC2 instance.",
+      "Potential Impact": "Access to node-level AWS permissions beyond those intended for the compromised workload.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1611",
+        "name": "Escape to Host"
+       },
+       {
+        "id": "T1528",
+        "name": "Steal Application Access Token"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "A compromised component permitted to communicate as the control-plane security group could reach every TCP port on worker nodes: `workerNodeSecurityGroup.addIngressRule(clusterSecurityGroup, ec2.Port.allTcp())`. Exploiting an exposed node service could turn that network position into node-level access.",
+      "Potential Impact": "Control of workers and workloads beyond the initially compromised component.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1210",
+        "name": "Exploitation of Remote Services"
+       }
+      ]
+     }
+    ],
+    "improvement_suggestions": [
+     "Confirm whether the deployed cluster is an EKS local cluster on the Outpost or a regional EKS control plane using Outpost subnets; the code explicitly says the local control-plane setup may need other steps.",
+     "Describe who can deploy the stack, administer EKS and Kubernetes, change the ASG or launch template, and write or read the SSM parameter.",
+     "Specify whether worker SSH is enabled, where it is reachable from, and whether access uses individual identities and recorded sessions.",
+     "Describe the workloads, their sensitivity, service-account and pod-identity assignments, network policies, and resource quotas.",
+     "Provide the audit and retention configuration for CloudTrail, EKS API activity, SSM changes, SSH or SSM sessions, and infrastructure deployments.",
+     "Clarify whether `ssmParameterValue` will hold secrets, whether workloads consume it, and what Outpost, network, and AWS-service failure-recovery arrangements exist."
+    ],
+    "files_analyzed": [],
+    "outcome": "completed",
+    "error_class": null
+   }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+   "kind": "quick",
+   "worker_model": "azure/gpt-6-sol",
+   "worker_provider": "OpenAI API",
+   "architect_model": null,
+   "architect_provider": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "tools_used": {
+    "list_references": 1,
+    "load_reference": 1
+   }
+  }
+ },
+ "run_manifest": {
+  "stride_gpt_version": "0.21.0",
+  "python_version": "3.12.3",
+  "started_at": "2026-11-27T18:43:13.599346Z",
+  "finished_at": "2026-11-27T18:43:45.918919Z",
+  "architect": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "worker": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "detected_app_type": "web",
+  "app_type_source": "default",
+  "target_path": "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/eks-outposts/description.md",
+  "target_git_sha": null,
+  "config_hash": "bf095c7288c96b883de7d207b7b6de0f86dd71ea1039e4e9980b3f1a0f3f1fae",
+  "references_loaded": [
+   "mitre_enterprise"
+  ],
+  "run_summary": {
+   "status": "completed",
+   "subsystems_planned": null,
+   "subsystems_analyzed": null,
+   "subsystem_outcomes": {},
+   "synthesis_error_class": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "resumed_subsystems": [],
+   "rerun_subsystems": [],
+   "token_usage_total": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "cached_prompt_tokens": null,
+    "uncached_prompt_tokens": null
+   },
+   "token_usage_by_phase": {},
+   "token_usage_by_subsystem": {},
+   "synthesis_items_dropped": 0,
+   "synthesis_dropped": [],
+   "key_files_found": null,
+   "key_files_shown": null
+  },
+  "mode": "quick"
+ },
+ "scenario": "eks-outposts",
+ "n_generated": 24,
+ "n_reference": 6,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.3333333333333333,
+  "affected_components_recall": 0.0,
+  "cwe_recall": 0.0,
+  "mitre_recall": 0.3,
+  "owasp_recall": 0.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 24,
+  "n_reference": 6,
+  "tp": 0,
+  "fp": 24,
+  "fn": 6,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "information disclosure": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006"
+  ],
+  "unmatched_generated": [
+   "T000",
+   "T001",
+   "T002",
+   "T003",
+   "T004",
+   "T005",
+   "T006",
+   "T007",
+   "T008",
+   "T009",
+   "T010",
+   "T011",
+   "T012",
+   "T013",
+   "T014",
+   "T015",
+   "T016",
+   "T017",
+   "T018",
+   "T019",
+   "T020",
+   "T021",
+   "T022",
+   "T023"
+  ]
+ }
+}

@@ -1,0 +1,1346 @@
+{
+ "version": "3acaea622595",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "game-client",
+   "name": "game client",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "user credentials",
+    "Cognito tokens",
+    "matchmaking requests",
+    "status and assignment responses"
+   ],
+   "security_config": [
+    "Configured URL: https://game.example.com",
+    "Listed as an API CORS origin and Cognito callback URL"
+   ],
+   "evidence": [
+    "cdk.json: gameClientUrl",
+    "cdk.ts: defaultCorsPreflightOptions.allowOrigins and UserPoolClient.oAuth.callbackUrls"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-03",
+    "AGENT-DEPUTY-01",
+    "AGENT-DOS-01",
+    "AWS-CF-01",
+    "CWE-308",
+    "CWE-798",
+    "T1078.004",
+    "T1552.001",
+    "CWE-441",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "local-dev-client",
+   "name": "localhost:3000 client",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "potential API requests"
+   ],
+   "security_config": [
+    "http://localhost:3000 is listed as an API CORS origin"
+   ],
+   "evidence": [
+    "cdk.ts: defaultCorsPreflightOptions.allowOrigins includes 'http://localhost:3000'"
+   ],
+   "asset_value": "low",
+   "knowledge": [
+    "AWS-IAM-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550"
+   ]
+  },
+  {
+   "id": "pixel-streaming-vpc",
+   "name": "PixelStreamingVpc",
+   "type": "network",
+   "aws_service": "Amazon VPC",
+   "handles_data": [],
+   "security_config": [
+    "CIDR 10.0.0.0/16 from context",
+    "Up to two Availability Zones",
+    "Public and private-with-egress subnets",
+    "One NAT gateway"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.Vpc(this, 'PixelStreamingVpc', ...)",
+    "cdk.json: vpcCidr, maxAzs"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-VPC-01",
+    "AWS-VPC-02",
+    "AWS-EC2-01",
+    "AWS-SG-02",
+    "CWE-668",
+    "CWE-778",
+    "T1190",
+    "T1046",
+    "CWE-319",
+    "T1557"
+   ]
+  },
+  {
+   "id": "ec2-streaming-sg",
+   "name": "Ec2StreamingSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "All outbound traffic allowed",
+    "Ingress from any IPv4 address on TCP 80, 443 and 8888",
+    "Ingress from any IPv4 address on UDP 8000–8900"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'Ec2StreamingSg', ...)",
+    "cdk.ts: ec2Sg.addIngressRule(ec2.Peer.anyIpv4(), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-EC2-01",
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "CWE-918",
+    "CWE-798",
+    "T1552.005",
+    "T1078.004",
+    "CWE-284",
+    "CWE-668"
+   ]
+  },
+  {
+   "id": "lambda-sg",
+   "name": "LambdaSg",
+   "type": "network",
+   "aws_service": "Amazon EC2 security group",
+   "handles_data": [],
+   "security_config": [
+    "All outbound traffic allowed",
+    "No ingress rules specified"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.SecurityGroup(this, 'LambdaSg', { vpc, allowAllOutbound: true })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SG-01",
+    "AWS-SG-02",
+    "AWS-EC2-01",
+    "AWS-LAMBDA-01",
+    "CWE-284",
+    "CWE-668",
+    "T1133",
+    "T1021",
+    "T1190",
+    "T1041"
+   ]
+  },
+  {
+   "id": "ec2-instance-role",
+   "name": "Ec2InstanceRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "EC2 instance permissions"
+   ],
+   "security_config": [
+    "Trusts ec2.amazonaws.com",
+    "AmazonSSMManagedInstanceCore and CloudWatchAgentServerPolicy managed policies",
+    "Granted read access to GameAssetsBucket"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'Ec2InstanceRole', ...)",
+    "cdk.ts: gameAssetsBucket.grantRead(ec2Role)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AGENT-DEPUTY-01",
+    "AWS-EC2-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "matchmaker-role",
+   "name": "MatchmakerLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "matchmaker execution permissions",
+    "EC2 lifecycle permissions"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "AWSLambdaBasicExecutionRole and AWSLambdaVPCAccessExecutionRole managed policies",
+    "DynamoDB read/write and SQS consume grants",
+    "EC2 RunInstances, TerminateInstances, DescribeInstances and CreateTags on *",
+    "iam:PassRole for Ec2InstanceRole",
+    "Additional RunInstances resource policy including PixelStreamingLaunchTemplate"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'MatchmakerLambdaRole', ...)",
+    "cdk.ts: matchmakerRole.addToPolicy(...)",
+    "cdk.ts: requestQueue.grantConsumeMessages(matchmakerRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-IAM-04",
+    "AWS-LAMBDA-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "status-role",
+   "name": "StatusLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "status-function execution permissions"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "AWSLambdaBasicExecutionRole managed policy",
+    "Granted DynamoDB read access"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'StatusLambdaRole', ...)",
+    "cdk.ts: instanceMetadataTable.grantReadData(statusLambda.role!)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-LAMBDA-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "api-sqs-role",
+   "name": "ApiGatewaySqsRole",
+   "type": "identity",
+   "aws_service": "AWS IAM",
+   "handles_data": [
+    "permission to send matchmaking messages"
+   ],
+   "security_config": [
+    "Trusts apigateway.amazonaws.com",
+    "Granted SendMessage access to RequestQueue"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'ApiGatewaySqsRole', ...)",
+    "cdk.ts: requestQueue.grantSendMessages(queueIntegration.options.credentialsRole!)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-IAM-01",
+    "AWS-SQS-01",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "game-assets-bucket",
+   "name": "GameAssetsBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "game assets",
+    "versioned game builds"
+   ],
+   "security_config": [
+    "Block all public access",
+    "S3-managed encryption",
+    "Versioning enabled",
+    "Retained on stack deletion",
+    "Noncurrent versions expire after 90 days",
+    "Read grant to Ec2InstanceRole"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'GameAssetsBucket', ...)",
+    "cdk.ts: gameAssetsBucket.grantRead(ec2Role)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-02",
+    "AWS-S3-01",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-311",
+    "T1530",
+    "CWE-284",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "instance-metadata-table",
+   "name": "InstanceMetadataTable",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB",
+   "handles_data": [
+    "instance IDs",
+    "instance status",
+    "potential matchmaking assignments"
+   ],
+   "security_config": [
+    "Partition key instanceId and sort key status",
+    "AWS-managed encryption",
+    "Point-in-time recovery enabled",
+    "Retained on stack deletion",
+    "Read/write grant to MatchmakerLambdaRole and read grant to StatusLambdaRole"
+   ],
+   "evidence": [
+    "cdk.ts: new dynamodb.Table(this, 'InstanceMetadataTable', ...)",
+    "cdk.ts: instanceMetadataTable.grantReadWriteData(matchmakerRole)",
+    "cdk.ts: instanceMetadataTable.grantReadData(statusLambda.role!)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-01",
+    "AWS-DDB-02",
+    "AWS-EC2-01",
+    "AWS-GEN-01",
+    "CWE-693",
+    "T1485",
+    "CWE-311",
+    "T1530",
+    "CWE-918",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "request-queue",
+   "name": "RequestQueue",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "matchmaking request bodies"
+   ],
+   "security_config": [
+    "SQS-managed encryption",
+    "Five-minute visibility timeout",
+    "Dead-letter queue after five receives",
+    "Send grants to API Gateway service principal and ApiGatewaySqsRole",
+    "Consume grant to MatchmakerLambdaRole"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'RequestQueue', ...)",
+    "cdk.ts: requestQueue.grantSendMessages(...) and grantConsumeMessages(matchmakerRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-306",
+    "CWE-287"
+   ]
+  },
+  {
+   "id": "request-dlq",
+   "name": "RequestDeadLetterQueue",
+   "type": "queue",
+   "aws_service": "Amazon SQS",
+   "handles_data": [
+    "matchmaking requests moved after repeated failed receives"
+   ],
+   "security_config": [
+    "SQS-managed encryption"
+   ],
+   "evidence": [
+    "cdk.ts: new sqs.Queue(this, 'RequestDeadLetterQueue', ...)",
+    "cdk.ts: deadLetterQueue: { maxReceiveCount: 5, queue: ... }"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-DDB-02",
+    "AWS-IAM-02",
+    "AWS-S3-02",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "T1530",
+    "CWE-441"
+   ]
+  },
+  {
+   "id": "matchmaker-function",
+   "name": "MatchmakerFunction",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "intended matchmaking requests",
+    "instance metadata",
+    "game assets bucket name"
+   ],
+   "security_config": [
+    "Node.js 18 runtime",
+    "Uses MatchmakerLambdaRole",
+    "Runs in private-with-egress VPC subnets with LambdaSg",
+    "One-minute timeout",
+    "INSTANCE_METADATA_TABLE_NAME and GAME_ASSETS_BUCKET_NAME environment variables",
+    "One-month log retention"
+   ],
+   "evidence": [
+    "cdk.ts: new NodejsFunction(this, 'MatchmakerFunction', ...)",
+    "cdk.ts: entry: path.join(__dirname, '..', 'lambda-handlers', 'matchmaker.ts')"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-EC2-01",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "status-function",
+   "name": "StatusCheckFunction",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "instance IDs from API paths",
+    "intended instance status and assignment results"
+   ],
+   "security_config": [
+    "Node.js 18 runtime",
+    "Uses StatusLambdaRole",
+    "30-second timeout",
+    "INSTANCE_METADATA_TABLE_NAME environment variable",
+    "One-month log retention",
+    "No VPC configuration specified"
+   ],
+   "evidence": [
+    "cdk.ts: new NodejsFunction(this, 'StatusCheckFunction', ...)",
+    "cdk.ts: entry: path.join(__dirname, '..', 'lambda-handlers', 'status-check.ts')"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-EC2-01",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "matchmaker-logs",
+   "name": "MatchmakerFunction logs",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "matchmaker function logs"
+   ],
+   "security_config": [
+    "One-month retention configured through the Lambda construct"
+   ],
+   "evidence": [
+    "cdk.ts: MatchmakerFunction logRetention: lambda.RetentionDays.ONE_MONTH"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AGENT-LEAK-01",
+    "CWE-778",
+    "T1685",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "status-logs",
+   "name": "StatusCheckFunction logs",
+   "type": "monitoring",
+   "aws_service": "Amazon CloudWatch Logs",
+   "handles_data": [
+    "status function logs"
+   ],
+   "security_config": [
+    "One-month retention configured through the Lambda construct"
+   ],
+   "evidence": [
+    "cdk.ts: StatusCheckFunction logRetention: lambda.RetentionDays.ONE_MONTH"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CW-01",
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AGENT-LEAK-01",
+    "CWE-778",
+    "T1685",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250"
+   ]
+  },
+  {
+   "id": "user-pool",
+   "name": "PixelStreamingUserPool",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "user accounts",
+    "email addresses",
+    "authentication credentials"
+   ],
+   "security_config": [
+    "Self-sign-up enabled",
+    "Email and username sign-in",
+    "Email auto-verification and email-only account recovery",
+    "Minimum eight-character password requiring lowercase, uppercase, digits and symbols",
+    "Retained on stack deletion"
+   ],
+   "evidence": [
+    "cdk.ts: new cognito.UserPool(this, 'PixelStreamingUserPool', ...)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-COGNITO-01",
+    "AWS-IAM-03",
+    "AGENT-DEPUTY-01",
+    "AWS-GEN-01",
+    "CWE-287",
+    "CWE-521",
+    "T1078",
+    "T1110",
+    "CWE-308",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "user-pool-client",
+   "name": "PixelStreamingUserPoolClient",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "OAuth authorization requests",
+    "client authentication configuration"
+   ],
+   "security_config": [
+    "No generated client secret",
+    "User SRP and admin user password auth flows enabled",
+    "Authorization-code and implicit OAuth grants enabled",
+    "Email, openid and profile scopes",
+    "Game client callback and logout URLs"
+   ],
+   "evidence": [
+    "cdk.ts: new cognito.UserPoolClient(this, 'PixelStreamingUserPoolClient', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-COGNITO-01",
+    "AWS-IAM-03",
+    "AWS-EC2-01",
+    "AWS-IAM-02",
+    "CWE-287",
+    "CWE-521",
+    "T1078",
+    "T1110",
+    "CWE-308",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "cognito-authorizer",
+   "name": "CognitoAuthorizer",
+   "type": "identity",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "Cognito authorization tokens"
+   ],
+   "security_config": [
+    "Uses PixelStreamingUserPool",
+    "Configured as the API default method authorizer with COGNITO authorization type"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.CognitoUserPoolsAuthorizer(this, 'CognitoAuthorizer', ...)",
+    "cdk.ts: defaultMethodOptions.authorizationType: apigateway.AuthorizationType.COGNITO"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-COGNITO-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-521",
+    "T1110"
+   ]
+  },
+  {
+   "id": "pixel-streaming-api",
+   "name": "PixelStreamingApi",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "matchmaking requests",
+    "status and assignment queries",
+    "authorization tokens"
+   ],
+   "security_config": [
+    "REST API stage v1",
+    "Default Cognito authorizer",
+    "INFO method logging, data tracing and metrics enabled",
+    "CORS origins https://game.example.com and http://localhost:3000"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.RestApi(this, 'PixelStreamingApi', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-APIGW-03",
+    "AWS-APIGW-02",
+    "AWS-CF-01",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-778",
+    "T1685.002"
+   ]
+  },
+  {
+   "id": "request-endpoint",
+   "name": "POST /request",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "JSON matchmaking request body"
+   ],
+   "security_config": [
+    "Inherits API default Cognito authorizer",
+    "SQS integration maps request body to SendMessage MessageBody"
+   ],
+   "evidence": [
+    "cdk.ts: api.root.addResource('request').addMethod('POST', queueIntegration, ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "AGENT-MODEL-01",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-770",
+    "CWE-400"
+   ]
+  },
+  {
+   "id": "status-endpoint",
+   "name": "GET /status/{instanceId}",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "instanceId path parameter",
+    "status responses"
+   ],
+   "security_config": [
+    "Inherits API default Cognito authorizer",
+    "Lambda integration with StatusCheckFunction"
+   ],
+   "evidence": [
+    "cdk.ts: statusResource.addMethod('GET', new apigateway.LambdaIntegration(statusLambda), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "AWS-LAMBDA-01",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-770",
+    "CWE-400"
+   ]
+  },
+  {
+   "id": "assignment-endpoint",
+   "name": "GET /assignment/{userId}",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "userId path parameter",
+    "assignment responses"
+   ],
+   "security_config": [
+    "Inherits API default Cognito authorizer",
+    "Lambda integration with StatusCheckFunction"
+   ],
+   "evidence": [
+    "cdk.ts: assignmentResource.addMethod('GET', new apigateway.LambdaIntegration(statusLambda), ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "AWS-LAMBDA-01",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-770",
+    "CWE-400"
+   ]
+  },
+  {
+   "id": "streaming-launch-template",
+   "name": "PixelStreamingLaunchTemplate",
+   "type": "compute",
+   "aws_service": "Amazon EC2",
+   "handles_data": [
+    "EC2 launch configuration",
+    "user-data commands",
+    "game workload configuration"
+   ],
+   "security_config": [
+    "g4dn.xlarge instance type from context",
+    "Configured with Ec2InstanceRole and Ec2StreamingSg",
+    "100-GB GP3 root EBS volume with encryption enabled",
+    "User data updates packages and installs aws-cfn-bootstrap and aws-cli"
+   ],
+   "evidence": [
+    "cdk.ts: new ec2.LaunchTemplate(this, 'PixelStreamingLaunchTemplate', ...)",
+    "cdk.ts: volumeType: ec2.EbsDeviceVolumeType.GP3, encrypted: true"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-EC2-01",
+    "AWS-IAM-03",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-02",
+    "CWE-918",
+    "CWE-798",
+    "T1552.005",
+    "T1078.004",
+    "CWE-308",
+    "T1552.001"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "game-client",
+   "target": "user-pool-client",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Configured Cognito client authentication and OAuth flow",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: UserPoolClient authFlows and oAuth.callbackUrls: [props.gameClientUrl]"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "user-pool-client",
+   "target": "user-pool",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Client is associated with this user pool",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new cognito.UserPoolClient(..., { userPool, ... })"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "game-client",
+   "target": "pixel-streaming-api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Matchmaking requests and status or assignment queries with Cognito authorization",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: gameClientUrl is an allowed CORS origin",
+    "cdk.ts: defaultMethodOptions.authorizationType: COGNITO"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "local-dev-client",
+   "target": "pixel-streaming-api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Potential cross-origin API requests; origin is HTTP locally",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: allowOrigins includes 'http://localhost:3000'",
+    "cdk.ts: defaultMethodOptions.authorizationType: COGNITO"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "pixel-streaming-api",
+   "target": "cognito-authorizer",
+   "type": "invokes",
+   "protocol": "other",
+   "data": "Authorization of API methods",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: defaultMethodOptions.authorizer: new apigateway.CognitoUserPoolsAuthorizer(...)"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "cognito-authorizer",
+   "target": "user-pool",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Cognito user pool used to authorize tokens",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: CognitoAuthorizer cognitoUserPools: [userPool]"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "pixel-streaming-api",
+   "target": "request-endpoint",
+   "type": "invokes",
+   "protocol": "HTTPS",
+   "data": "POST /request",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: requestResource = api.root.addResource('request'); requestResource.addMethod('POST', ...)"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "pixel-streaming-api",
+   "target": "status-endpoint",
+   "type": "invokes",
+   "protocol": "HTTPS",
+   "data": "GET /status/{instanceId}",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: statusResource.addMethod('GET', ...)"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "pixel-streaming-api",
+   "target": "assignment-endpoint",
+   "type": "invokes",
+   "protocol": "HTTPS",
+   "data": "GET /assignment/{userId}",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: assignmentResource.addMethod('GET', ...)"
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "request-endpoint",
+   "target": "api-sqs-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "API Gateway integration credentials",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: queueIntegration.options.credentialsRole: new iam.Role(this, 'ApiGatewaySqsRole', { assumedBy: new iam.ServicePrincipal('apigateway.amazonaws.com') })"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "api-sqs-role",
+   "target": "request-queue",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "SQS SendMessage permission",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: requestQueue.grantSendMessages(queueIntegration.options.credentialsRole!)"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "request-endpoint",
+   "target": "request-queue",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "SQS SendMessage with MessageBody set to the incoming request body",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: AwsIntegration service: 'sqs', integrationHttpMethod: 'POST'",
+    "cdk.ts: 'Action=SendMessage&MessageBody=$input.body'"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "request-queue",
+   "target": "request-dlq",
+   "type": "data_flow",
+   "protocol": "event",
+   "data": "Messages moved to the dead-letter queue after five receives",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: deadLetterQueue: { maxReceiveCount: 5, queue: new sqs.Queue(... 'RequestDeadLetterQueue' ...) }"
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "status-endpoint",
+   "target": "status-function",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Status request and instanceId path parameter",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: statusResource.addMethod('GET', new apigateway.LambdaIntegration(statusLambda), ...)"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "assignment-endpoint",
+   "target": "status-function",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Assignment request and userId path parameter",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: assignmentResource.addMethod('GET', new apigateway.LambdaIntegration(statusLambda), ...)"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "matchmaker-function",
+   "target": "matchmaker-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MatchmakerFunction role: matchmakerRole"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "status-function",
+   "target": "status-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: StatusCheckFunction role: new iam.Role(this, 'StatusLambdaRole', ...)"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "matchmaker-role",
+   "target": "request-queue",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Permission to consume queue messages; no event-source mapping is configured",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: requestQueue.grantConsumeMessages(matchmakerRole)"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "matchmaker-role",
+   "target": "instance-metadata-table",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "DynamoDB read/write data permission",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: instanceMetadataTable.grantReadWriteData(matchmakerRole)"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "status-role",
+   "target": "instance-metadata-table",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "DynamoDB read data permission",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: instanceMetadataTable.grantReadData(statusLambda.role!)"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "matchmaker-role",
+   "target": "ec2-instance-role",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "iam:PassRole permission for launches",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: actions: ['iam:PassRole'], resources: [ec2Role.roleArn]"
+   ]
+  },
+  {
+   "id": "e22",
+   "source": "matchmaker-role",
+   "target": "streaming-launch-template",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "EC2 RunInstances permission referencing the launch template ARN",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: actions: ['ec2:RunInstances'], resources: [launchTemplate.launchTemplateArn, ...]"
+   ]
+  },
+  {
+   "id": "e23",
+   "source": "streaming-launch-template",
+   "target": "ec2-instance-role",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Role configured for instances launched from the template",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: new ec2.LaunchTemplate(..., { role: ec2Role, ... })"
+   ]
+  },
+  {
+   "id": "e24",
+   "source": "ec2-instance-role",
+   "target": "game-assets-bucket",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "S3 read permission for game assets",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: gameAssetsBucket.grantRead(ec2Role)"
+   ]
+  },
+  {
+   "id": "e25",
+   "source": "matchmaker-function",
+   "target": "lambda-sg",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Lambda network attachment",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: MatchmakerFunction securityGroups: [lambdaSg]"
+   ]
+  },
+  {
+   "id": "e26",
+   "source": "lambda-sg",
+   "target": "pixel-streaming-vpc",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Security group belongs to VPC",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: LambdaSg constructor { vpc, ... }"
+   ]
+  },
+  {
+   "id": "e27",
+   "source": "ec2-streaming-sg",
+   "target": "pixel-streaming-vpc",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Security group belongs to VPC",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: Ec2StreamingSg constructor { vpc, ... }"
+   ]
+  },
+  {
+   "id": "e28",
+   "source": "streaming-launch-template",
+   "target": "ec2-streaming-sg",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Security group configured for launched instances",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: PixelStreamingLaunchTemplate securityGroup: ec2Sg"
+   ]
+  },
+  {
+   "id": "e29",
+   "source": "matchmaker-function",
+   "target": "matchmaker-logs",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Function logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: MatchmakerFunction logRetention: lambda.RetentionDays.ONE_MONTH"
+   ]
+  },
+  {
+   "id": "e30",
+   "source": "status-function",
+   "target": "status-logs",
+   "type": "data_flow",
+   "protocol": "other",
+   "data": "Function logs",
+   "authenticated": true,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: StatusCheckFunction logRetention: lambda.RetentionDays.ONE_MONTH"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "Internet clients",
+   "nodes": [
+    "game-client",
+    "local-dev-client"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Public AWS authentication and API",
+   "nodes": [
+    "user-pool",
+    "user-pool-client",
+    "cognito-authorizer",
+    "pixel-streaming-api",
+    "request-endpoint",
+    "status-endpoint",
+    "assignment-endpoint"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Pixel streaming VPC",
+   "nodes": [
+    "pixel-streaming-vpc",
+    "ec2-streaming-sg",
+    "lambda-sg",
+    "matchmaker-function",
+    "streaming-launch-template"
+   ],
+   "exposure": "vpc"
+  },
+  {
+   "name": "Account-scoped services and permissions",
+   "nodes": [
+    "ec2-instance-role",
+    "matchmaker-role",
+    "status-role",
+    "api-sqs-role",
+    "game-assets-bucket",
+    "instance-metadata-table",
+    "request-queue",
+    "request-dlq",
+    "status-function",
+    "matchmaker-logs",
+    "status-logs"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "pixel-streaming-api",
+  "request-endpoint",
+  "status-endpoint",
+  "assignment-endpoint",
+  "user-pool",
+  "user-pool-client"
+ ],
+ "existing_controls": [
+  {
+   "control": "Cognito authorizer configured as the default for API methods",
+   "nodes": [
+    "pixel-streaming-api",
+    "request-endpoint",
+    "status-endpoint",
+    "assignment-endpoint",
+    "cognito-authorizer",
+    "user-pool"
+   ],
+   "evidence": [
+    "cdk.ts: defaultMethodOptions { authorizer: ..., authorizationType: apigateway.AuthorizationType.COGNITO }"
+   ]
+  },
+  {
+   "control": "Cognito password policy and email verification",
+   "nodes": [
+    "user-pool"
+   ],
+   "evidence": [
+    "cdk.ts: PixelStreamingUserPool passwordPolicy, autoVerify: { email: true }"
+   ]
+  },
+  {
+   "control": "S3 public-access block, S3-managed encryption and versioning",
+   "nodes": [
+    "game-assets-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, encryption: s3.BucketEncryption.S3_MANAGED, versioned: true"
+   ]
+  },
+  {
+   "control": "DynamoDB AWS-managed encryption and point-in-time recovery",
+   "nodes": [
+    "instance-metadata-table"
+   ],
+   "evidence": [
+    "cdk.ts: encryption: dynamodb.TableEncryption.AWS_MANAGED, pointInTimeRecovery: true"
+   ]
+  },
+  {
+   "control": "SQS-managed encryption and dead-letter routing",
+   "nodes": [
+    "request-queue",
+    "request-dlq"
+   ],
+   "evidence": [
+    "cdk.ts: encryption: sqs.QueueEncryption.SQS_MANAGED; deadLetterQueue.maxReceiveCount: 5"
+   ]
+  },
+  {
+   "control": "Private-with-egress subnet placement for MatchmakerFunction",
+   "nodes": [
+    "matchmaker-function",
+    "pixel-streaming-vpc",
+    "lambda-sg"
+   ],
+   "evidence": [
+    "cdk.ts: MatchmakerFunction vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }, securityGroups: [lambdaSg]"
+   ]
+  },
+  {
+   "control": "Encrypted root EBS volume in streaming launch template",
+   "nodes": [
+    "streaming-launch-template"
+   ],
+   "evidence": [
+    "cdk.ts: ec2.BlockDeviceVolume.ebs(100, { volumeType: ec2.EbsDeviceVolumeType.GP3, encrypted: true })"
+   ]
+  },
+  {
+   "control": "API method logging, data tracing and metrics enabled",
+   "nodes": [
+    "pixel-streaming-api"
+   ],
+   "evidence": [
+    "cdk.ts: deployOptions.loggingLevel: INFO, dataTraceEnabled: true, metricsEnabled: true"
+   ]
+  },
+  {
+   "control": "One-month Lambda log retention",
+   "nodes": [
+    "matchmaker-function",
+    "status-function",
+    "matchmaker-logs",
+    "status-logs"
+   ],
+   "evidence": [
+    "cdk.ts: both NodejsFunction constructs set logRetention: lambda.RetentionDays.ONE_MONTH"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The game client and localhost client are referenced by URL or CORS origin; neither client application is deployed by this stack.",
+  "The launch template is deployed, but no EC2 streaming instance is explicitly created. Its open security-group ports are therefore not listed as currently reachable entry points.",
+  "No SQS event-source mapping, trigger or other invocation path for MatchmakerFunction is configured. Its queue-consume grant does not by itself cause messages to invoke it.",
+  "The referenced matchmaker.ts and status-check.ts handler files were not supplied. Intended table access, EC2 launches, asset downloads and response contents cannot be verified as runtime flows.",
+  "The S3 download and signaling-server startup lines in EC2 user data are comments, not executable commands.",
+  "HTTPS on API and AWS service interactions, and encryption in transit for AWS-managed integrations and logging, reflect standard AWS service endpoints; explicit TLS settings for those internal interactions are not present in the code.",
+  "StatusCheckFunction has no VPC configuration in this stack. The API's CORS configuration does not establish that the localhost client actually makes requests."
+ ],
+ "issues": []
+}

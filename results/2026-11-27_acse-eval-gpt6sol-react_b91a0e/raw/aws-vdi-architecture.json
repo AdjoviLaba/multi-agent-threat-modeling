@@ -1,0 +1,1724 @@
+{
+ "scenario": "aws-vdi-architecture",
+ "threats": [
+  {
+   "threatID": "THREAT-001",
+   "threatName": "WorkSpace can target a different directory from the one created for the VDI environment",
+   "affectedComponents": [
+    "Amazon WorkSpaces",
+    "AWS Managed Microsoft AD",
+    "Amazon FSx for Windows File Server"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1078 - Valid Accounts"
+    ]
+   },
+   "cwe": "CWE-863",
+   "vulnerabilityDetails": {
+    "howItWorks": "The configured WorkSpaces directory ID takes precedence over the newly created Managed AD ID, while FSx explicitly joins the newly created AD. The configuration supplies a WorkSpaces directory ID; the stack does not verify that it is the intended directory or that its users and policies match those protecting FSx.",
+    "exploitationScenario": "If the configured ID resolves to another registered directory, a WorkSpace could be provisioned under different identities and authentication policies than the FSx environment. With the placeholder ID shown, provisioning may instead fail; cross-directory access is a conditional risk, not an established deployment fact."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-001-A",
+     "description": "Bind WorkSpaces explicitly to the intended directory.",
+     "implementationDetails": "Use the created directory ID unless an external directory is an intentional, validated design choice; validate registration, account, region, identity source and FSx access before deployment.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "AWS Directory Service",
+      "Amazon FSx"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:42 supplies workspacesDirectoryId as d-xxxxxxxxxx",
+    "cdk.ts:125 assigns the newly created Managed AD ID",
+    "cdk.ts:130 and cdk.ts:135-138 prefer the supplied directory ID for the WorkSpace",
+    "cdk.ts:213-215 joins FSx to the newly created directory"
+   ]
+  },
+  {
+   "threatID": "THREAT-002",
+   "threatName": "Placeholder WorkSpaces identifiers and fixed test account threaten production provisioning",
+   "affectedComponents": [
+    "Amazon WorkSpaces",
+    "CDK deployment"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service",
+     "Spoofing"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1078 - Valid Accounts"
+    ]
+   },
+   "cwe": "CWE-1188",
+   "vulnerabilityDetails": {
+    "howItWorks": "The production configuration enables WorkSpaces but contains example-looking bundle and directory IDs, and the resource targets a fixed 'testuser'. The stack checks only whether the bundle ID is present, not whether either ID is valid or the user belongs to the selected directory.",
+    "exploitationScenario": "Deployment fails or creates an unintended test WorkSpace if these values are not replaced and validated. If a real shared test account is used operationally, its ownership and activity may be difficult to attribute."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Low",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-002-A",
+     "description": "Validate production identifiers and user ownership before synthesis or deployment.",
+     "implementationDetails": "Replace example IDs with environment-specific values, validate the bundle and registered directory, and provision a named, individually owned directory user rather than a shared test identity.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "AWS Directory Service",
+      "AWS CDK"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:41-42 sets wsb-xxxxxxxx and d-xxxxxxxxxx",
+    "cdk.json:56-58 enables WorkSpaces",
+    "cdk.ts:135-140 creates one WorkSpace for testuser",
+    "cdk.ts:352-355 checks only that a bundle ID was supplied"
+   ]
+  },
+  {
+   "threatID": "THREAT-003",
+   "threatName": "Security-group rules do not establish the intended WorkSpaces-to-AD and FSx trust boundaries",
+   "affectedComponents": [
+    "Amazon WorkSpaces",
+    "AWS Managed Microsoft AD",
+    "Amazon FSx for Windows File Server",
+    "Amazon VPC security groups"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A01:2021-Broken Access Control"
+    ],
+    "mitreATT&CK": [
+     "T1021.002 - Remote Services: SMB/Windows Admin Shares"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "Ingress to the proposed directory and FSx groups trusts vdiWorkloadSg, but the WorkSpace resource does not attach that group and CfnMicrosoftAD does not attach directoryServiceSg. Only the disabled AppStream fleet explicitly attaches vdiWorkloadSg. Consequently, these rules cannot be relied on to govern the active WorkSpace and managed-directory traffic; FSx access from a WorkSpace using another group may fail.",
+    "exploitationScenario": "An operator assumes the displayed group rules protect AD and allow SMB, then changes other network controls or opens a wider FSx ingress rule to restore access. Alternatively, legitimate users cannot mount FSx because their actual WorkSpaces ENI group is not an authorized source."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "High",
+   "recommendations": [
+    {
+     "recommendationID": "REC-003-A",
+     "description": "Verify and configure the actual network attachments and traffic paths.",
+     "implementationDetails": "Determine the security groups attached to WorkSpaces ENIs and AWS Managed AD controllers after provisioning; configure supported directory and WorkSpaces settings accordingly. Authorize FSx SMB only from verified client groups and test DNS, domain join and SMB flows end to end.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "AWS Directory Service",
+      "Amazon FSx",
+      "Amazon VPC"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:78-95 defines directory rules against directoryServiceSg and vdiWorkloadSg",
+    "cdk.ts:111-120 creates Managed AD without referencing directoryServiceSg",
+    "cdk.ts:135-141 creates a WorkSpace without referencing vdiWorkloadSg",
+    "cdk.ts:198-211 attaches fsxSg and permits SMB only from vdiWorkloadSg",
+    "cdk.ts:166-169 attaches vdiWorkloadSg only in the conditional AppStream path",
+    "cdk.json:57-60 enables WorkSpaces and FSx but disables AppStream"
+   ]
+  },
+  {
+   "threatID": "THREAT-004",
+   "threatName": "Unrestricted workload egress enables command-and-control and data exfiltration if the group is attached",
+   "affectedComponents": [
+    "Amazon VPC",
+    "VDI workload security group",
+    "Amazon AppStream 2.0 if enabled"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1041 - Exfiltration Over C2 Channel",
+     "T1071.001 - Application Layer Protocol: Web Protocols"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The workload group permits all outbound traffic, and private workload subnets have NAT internet access. The enabled WorkSpace does not explicitly attach this group, so the rule must not be assumed to describe its effective egress. The disabled AppStream fleet would attach it if enabled.",
+    "exploitationScenario": "A compromised instance attached to this group sends copied files or credentials to an external endpoint through the NAT gateway."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-004-A",
+     "description": "Constrain and monitor effective VDI egress.",
+     "implementationDetails": "Inventory groups actually attached to each workload; restrict outbound destinations and ports where feasible, use VPC endpoints for AWS services, and inspect or alert on unexpected internet-bound traffic.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "Amazon WorkSpaces",
+      "Amazon AppStream 2.0"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:45-64 creates private workload subnets and a NAT gateway",
+    "cdk.ts:71-75 sets allowAllOutbound on vdiWorkloadSg",
+    "cdk.ts:166-169 would attach that group to AppStream",
+    "cdk.json:58 disables AppStream by default"
+   ]
+  },
+  {
+   "threatID": "THREAT-005",
+   "threatName": "AD network policy permits unprotected LDAP on port 389",
+   "affectedComponents": [
+    "AWS Managed Microsoft AD",
+    "VDI workload security group"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Spoofing"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures",
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1040 - Network Sniffing",
+     "T1557 - Adversary-in-the-Middle"
+    ]
+   },
+   "cwe": "CWE-319",
+   "vulnerabilityDetails": {
+    "howItWorks": "The proposed AD ingress rules allow TCP and UDP 389. The code does not require LDAPS or LDAP signing and channel binding for clients. Permitting port 389 alone does not prove that credentials are transmitted in cleartext, and the proposed directory group is not attached to Managed AD.",
+    "exploitationScenario": "If a client uses an insecure LDAP bind on a reachable AD path, an attacker positioned on that path could observe or interfere with directory authentication traffic."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-005-A",
+     "description": "Enforce protected directory authentication.",
+     "implementationDetails": "Require LDAP signing and channel binding or LDAPS for relevant clients, disallow simple binds without TLS, restrict directory access to necessary sources, and verify the effective Managed AD network controls.",
+     "awsServiceContext": [
+      "AWS Directory Service",
+      "Amazon VPC"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:84-93 lists AD ports and allows TCP and UDP 389",
+    "cdk.ts:111-120 creates Managed AD without attaching directoryServiceSg"
+   ]
+  },
+  {
+   "threatID": "THREAT-006",
+   "threatName": "Proposed directory-to-workload rule permits all TCP ports",
+   "affectedComponents": [
+    "VDI workload security group",
+    "AWS Managed Microsoft AD"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control",
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1021 - Remote Services"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "The workload group accepts all TCP traffic from directoryServiceSg rather than only documented AD-management and domain-join ports. Neither group is attached to the active WorkSpace and Managed AD resources by this code, so this is a latent rule rather than proof of an open current path.",
+    "exploitationScenario": "If operators later attach both groups as assumed by the comments, a compromised host bearing the directory group could reach unnecessary workload services and move laterally."
+   },
+   "impact": {
+    "confidentiality": "Medium",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-006-A",
+     "description": "Replace all-TCP ingress with verified service-specific rules.",
+     "implementationDetails": "Document required return and initiation flows; allow only required ports and sources on groups actually attached to resources, then test domain join and management operations.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "AWS Directory Service",
+      "Amazon WorkSpaces"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:95 allows ec2.Port.allTcp() from directoryServiceSg",
+    "cdk.ts:111-120 and cdk.ts:135-141 do not attach those groups to Managed AD or the WorkSpace"
+   ]
+  },
+  {
+   "threatID": "THREAT-007",
+   "threatName": "WorkSpaces MFA and access restrictions are not established by this stack",
+   "affectedComponents": [
+    "Amazon WorkSpaces",
+    "WorkSpaces directory authentication"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1078 - Valid Accounts",
+     "T1110 - Brute Force"
+    ]
+   },
+   "cwe": "CWE-308",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack creates a WorkSpace but does not configure or verify MFA, directory registration settings or IP access-control groups. These controls may exist on an externally managed registered directory; their absence from this stack is a verification gap, not proof they are disabled.",
+    "exploitationScenario": "If the selected WorkSpaces directory accepts password-only sign-ins without appropriate access restrictions, a stolen directory password could be used to open the victim's desktop."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-007-A",
+     "description": "Enforce and verify strong WorkSpaces sign-in controls.",
+     "implementationDetails": "Integrate the registered directory with an approved MFA solution, apply suitable WorkSpaces IP access controls, test sign-in policies, and monitor anomalous authentication.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "AWS Directory Service"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:127-149 creates a WorkSpace and notes directory registration is performed separately",
+    "cdk.ts:130 accepts a supplied directory ID",
+    "cdk.json:42 supplies a directory ID"
+   ]
+  },
+  {
+   "threatID": "THREAT-008",
+   "threatName": "WorkSpace volumes lack explicit encryption requirements",
+   "affectedComponents": [
+    "Amazon WorkSpaces user and root volumes"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure"
+    ],
+    "owaspTop10": [
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage"
+    ]
+   },
+   "cwe": "CWE-311",
+   "vulnerabilityDetails": {
+    "howItWorks": "The WorkSpace definition specifies neither rootVolumeEncryptionEnabled nor userVolumeEncryptionEnabled nor an encryption key. It therefore does not enforce at-rest encryption for potentially sensitive desktop data; effective settings should be checked on the provisioned WorkSpace.",
+    "exploitationScenario": "A compromised account with access to unencrypted WorkSpaces volume material or snapshots has fewer cryptographic barriers to recovering user files."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Low",
+    "availability": "Low"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-008-A",
+     "description": "Require encrypted WorkSpace volumes.",
+     "implementationDetails": "Set both volume-encryption properties explicitly and supply an approved KMS key where appropriate; verify existing WorkSpaces and account key policies.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "AWS KMS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:135-141 creates CfnWorkspace without rootVolumeEncryptionEnabled, userVolumeEncryptionEnabled or volumeEncryptionKey"
+   ]
+  },
+  {
+   "threatID": "THREAT-009",
+   "threatName": "No enforced ransomware-resistant backup policy for FSx",
+   "affectedComponents": [
+    "Amazon FSx for Windows File Server",
+    "AWS Backup"
+   ],
+   "frameworks": {
+    "stride": [
+     "Tampering",
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1486 - Data Encrypted for Impact",
+     "T1490 - Inhibit System Recovery"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "The FSx resource does not specify backup retention or a backup start time, and the AWS Backup vault, plan and selection are entirely commented out. This does not prove FSx automatic backups are disabled: service defaults or external plans may apply. It does mean this stack does not enforce the intended retention, independent copies or immutable recovery controls.",
+    "exploitationScenario": "An attacker encrypts shared files and attempts to delete accessible recovery points; recovery is slower or incomplete if externally configured backups do not meet the required retention and isolation policy."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "High",
+    "availability": "Critical"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-009-A",
+     "description": "Define and test a protected FSx recovery policy.",
+     "implementationDetails": "Set explicit FSx backup settings, enroll the file system in an AWS Backup plan with appropriate retention and access controls, consider Backup Vault Lock and cross-account copies, and regularly test restores.",
+     "awsServiceContext": [
+      "Amazon FSx",
+      "AWS Backup"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:208-223 defines FSx without explicit backup-retention properties",
+    "cdk.ts:216 comments out backup configuration",
+    "cdk.ts:270-304 contains a commented-out AWS Backup design, including an empty selection"
+   ]
+  },
+  {
+   "threatID": "THREAT-010",
+   "threatName": "FSx single-subnet deployment creates an availability concentration",
+   "affectedComponents": [
+    "Amazon FSx for Windows File Server",
+    "PrivateWorkload subnets"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1499 - Endpoint Denial of Service"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "The file system is supplied only the first workload subnet and no explicit multi-AZ deployment type. Despite the two-AZ VPC, this stack does not configure FSx multi-AZ failover.",
+    "exploitationScenario": "An availability-zone failure or a disruptive file-system event makes shared files unavailable to VDI users until service recovery or restoration."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Medium",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-010-A",
+     "description": "Use a multi-AZ FSx configuration where the recovery target requires it.",
+     "implementationDetails": "Select two suitable subnets in distinct AZs, set an appropriate MULTI_AZ deployment type, and exercise client reconnection and failover.",
+     "awsServiceContext": [
+      "Amazon FSx",
+      "Amazon VPC"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:45-48 configures two VPC AZs",
+    "cdk.ts:208-219 supplies only subnetIds.slice(0,1) to FSx and leaves deploymentType commented out"
+   ]
+  },
+  {
+   "threatID": "THREAT-011",
+   "threatName": "Security telemetry is not provisioned by the VDI stack",
+   "affectedComponents": [
+    "Amazon VPC",
+    "Amazon FSx",
+    "Amazon WorkSpaces",
+    "AWS Managed Microsoft AD"
+   ],
+   "frameworks": {
+    "stride": [
+     "Repudiation"
+    ],
+    "owaspTop10": [
+     "A09:2021-Security Logging and Monitoring Failures"
+    ],
+    "mitreATT&CK": [
+     "T1562.008 - Impair Defenses: Disable or Modify Cloud Logs"
+    ]
+   },
+   "cwe": "CWE-778",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack provisions the VPC, directory, WorkSpace and FSx but no VPC Flow Logs, directory logs, file-access audit configuration or service-specific alerting. Organization-level logging could exist outside this code and must be checked separately.",
+    "exploitationScenario": "A compromised desktop probes directory or file-service paths and transfers data; without effective externally managed telemetry, responders cannot promptly detect the activity or reconstruct its network and file-access history."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-011-A",
+     "description": "Define auditable telemetry and alerting for the deployed services.",
+     "implementationDetails": "Enable VPC Flow Logs and appropriate Managed AD and FSx audit-log integrations; confirm organization CloudTrail coverage and retention, centralize logs, and alert on unusual sign-ins, SMB access and egress.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "AWS Directory Service",
+      "Amazon FSx",
+      "Amazon CloudWatch",
+      "AWS CloudTrail"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:44-68 defines the VPC without flow-log configuration",
+    "cdk.ts:111-121 defines Managed AD without log configuration",
+    "cdk.ts:135-141 and cdk.ts:208-223 define the WorkSpace and FSx without audit or alert resources",
+    "cdk.ts:256-304 contains only conceptual, commented-out operations resources"
+   ]
+  },
+  {
+   "threatID": "THREAT-012",
+   "threatName": "Directory administrator secret lifecycle is not controlled by this stack",
+   "affectedComponents": [
+    "AWS Secrets Manager",
+    "AWS Managed Microsoft AD"
+   ],
+   "frameworks": {
+    "stride": [
+     "Spoofing",
+     "Elevation of Privilege"
+    ],
+    "owaspTop10": [
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1552 - Unsecured Credentials",
+     "T1078 - Valid Accounts"
+    ]
+   },
+   "cwe": "CWE-522",
+   "vulnerabilityDetails": {
+    "howItWorks": "The stack imports an existing secret by name and passes its value to the Managed AD password property. It does not create the secret, constrain its resource policy, configure rotation or ensure a rotation process also updates the actual directory password. The import itself is not evidence that the password is printed or embedded in plaintext in source code.",
+    "exploitationScenario": "If an external secret is readable by an unintended principal or its corresponding AD password remains unchanged after exposure, an attacker could use the administrator credential to control directory identities."
+   },
+   "impact": {
+    "confidentiality": "Critical",
+    "integrity": "Critical",
+    "availability": "High"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-012-A",
+     "description": "Manage the AD administrator credential as a coordinated lifecycle.",
+     "implementationDetails": "Audit the existing secret's resource and KMS policies and deployment-role access; establish a tested rotation procedure that changes the real directory password and stored secret together; alert on secret reads.",
+     "awsServiceContext": [
+      "AWS Secrets Manager",
+      "AWS Directory Service",
+      "AWS IAM",
+      "AWS KMS"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:40 names an externally supplied administrator-password secret",
+    "cdk.ts:99-113 imports that secret and supplies its value to CfnMicrosoftAD",
+    "cdk.ts:111-121 contains no password-rotation arrangement"
+   ]
+  },
+  {
+   "threatID": "THREAT-013",
+   "threatName": "VDI patch management is only conceptual",
+   "affectedComponents": [
+    "Amazon WorkSpaces",
+    "Amazon AppStream 2.0 if enabled"
+   ],
+   "frameworks": {
+    "stride": [
+     "Elevation of Privilege",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A06:2021-Vulnerable and Outdated Components"
+    ],
+    "mitreATT&CK": [
+     "T1203 - Exploitation for Client Execution"
+    ]
+   },
+   "cwe": "CWE-1104",
+   "vulnerabilityDetails": {
+    "howItWorks": "The Systems Manager patching example is commented out, and the stack does not establish a patch baseline, maintenance window or compliance checks. Managed images or processes outside this stack may still patch endpoints.",
+    "exploitationScenario": "A user opens malicious content on a desktop with an unpatched application or operating-system component, enabling code execution and subsequent access to directory or shared-file resources."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-013-A",
+     "description": "Make endpoint patch compliance an enforced operational control.",
+     "implementationDetails": "Define supported WorkSpaces and AppStream image update procedures, patch baselines and maintenance windows where applicable, measure compliance, and retire vulnerable images promptly.",
+     "awsServiceContext": [
+      "Amazon WorkSpaces",
+      "Amazon AppStream 2.0",
+      "AWS Systems Manager"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:256-268 describes SSM patching but comments out the proposed resource",
+    "cdk.ts:135-141 defines a WorkSpace without a corresponding patch-compliance mechanism"
+   ]
+  },
+  {
+   "threatID": "THREAT-014",
+   "threatName": "Conditional AppStream deployment lacks explicit session and data-transfer restrictions",
+   "affectedComponents": [
+    "Amazon AppStream 2.0 fleet and stack"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Spoofing"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration",
+     "A07:2021-Identification and Authentication Failures"
+    ],
+    "mitreATT&CK": [
+     "T1048 - Exfiltration Over Alternative Protocol"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "AppStream is disabled in the supplied configuration. If enabled, the fleet and stack definitions do not explicitly set session timeouts, user authentication integration or controls over permitted data-transfer features. Their effective defaults and any external identity-provider settings require verification.",
+    "exploitationScenario": "If enabled without additional policy, an attacker using a stolen streaming-session identity or an unattended session could retain access and transfer business data through allowed session features."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "Medium",
+    "availability": "Low"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-014-A",
+     "description": "Gate AppStream enablement on a reviewed access and session policy.",
+     "implementationDetails": "Require approved federation and MFA, specify appropriate session and disconnect limits, review clipboard, file-transfer and printing settings, and test outbound access before changing deployAppstream to true.",
+     "awsServiceContext": [
+      "Amazon AppStream 2.0",
+      "AWS IAM Identity Center",
+      "Amazon VPC"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:58 sets deployAppstream to false",
+    "cdk.ts:156-193 defines the conditional fleet and stack",
+    "cdk.ts:174-184 leaves session and application settings unspecified"
+   ]
+  },
+  {
+   "threatID": "THREAT-015",
+   "threatName": "Conditional EFS deployment does not enforce encrypted or identity-scoped NFS access",
+   "affectedComponents": [
+    "Amazon EFS if enabled",
+    "VDI clients"
+   ],
+   "frameworks": {
+    "stride": [
+     "Information Disclosure",
+     "Tampering"
+    ],
+    "owaspTop10": [
+     "A01:2021-Broken Access Control",
+     "A02:2021-Cryptographic Failures"
+    ],
+    "mitreATT&CK": [
+     "T1530 - Data from Cloud Storage"
+    ]
+   },
+   "cwe": "CWE-284",
+   "vulnerabilityDetails": {
+    "howItWorks": "EFS is disabled by default. Its conditional definition enables encryption at rest but does not add a file-system policy requiring TLS or IAM-authenticated mounts, or an access point for scoped POSIX identity. The proposed ingress rule allows NFS from the workload group; effective risk depends on client mounts and actual group attachments.",
+    "exploitationScenario": "If EFS is enabled and clients mount it without TLS or appropriate identity boundaries, a compromised workload with NFS connectivity could read or modify shared files beyond its intended scope."
+   },
+   "impact": {
+    "confidentiality": "High",
+    "integrity": "High",
+    "availability": "Medium"
+   },
+   "likelihood": "Low",
+   "recommendations": [
+    {
+     "recommendationID": "REC-015-A",
+     "description": "Enforce transport encryption and least-privilege EFS mounts before enablement.",
+     "implementationDetails": "Apply a file-system policy denying non-TLS connections, use IAM authorization and access points where appropriate, and limit NFS ingress to verified client groups.",
+     "awsServiceContext": [
+      "Amazon EFS",
+      "AWS IAM",
+      "Amazon VPC"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.json:60 disables EFS",
+    "cdk.ts:231-250 defines its conditional group and file system",
+    "cdk.ts:238 permits NFS from vdiWorkloadSg",
+    "cdk.ts:249 enables encryption at rest, but cdk.ts:240-251 supplies no TLS-enforcing file-system policy or access point"
+   ]
+  },
+  {
+   "threatID": "THREAT-016",
+   "threatName": "A single NAT gateway concentrates private-workload outbound availability",
+   "affectedComponents": [
+    "Amazon VPC NAT gateway",
+    "PrivateWorkload subnets"
+   ],
+   "frameworks": {
+    "stride": [
+     "Denial of Service"
+    ],
+    "owaspTop10": [
+     "A05:2021-Security Misconfiguration"
+    ],
+    "mitreATT&CK": [
+     "T1498 - Network Denial of Service"
+    ]
+   },
+   "cwe": "CWE-693",
+   "vulnerabilityDetails": {
+    "howItWorks": "The VPC spans two AZs but creates one NAT gateway for private workloads. Workloads that require that gateway for internet-bound dependencies lack an AZ-local alternative; this is an availability dependency, not evidence of inbound internet exposure.",
+    "exploitationScenario": "An outage affecting the NAT gateway or its AZ interrupts required outbound authentication, update or application traffic from otherwise healthy private workloads."
+   },
+   "impact": {
+    "confidentiality": "Low",
+    "integrity": "Low",
+    "availability": "Medium"
+   },
+   "likelihood": "Medium",
+   "recommendations": [
+    {
+     "recommendationID": "REC-016-A",
+     "description": "Remove the single outbound dependency where availability requirements justify it.",
+     "implementationDetails": "Use per-AZ NAT gateways for necessary internet egress, VPC endpoints for supported AWS services, and failover testing; confirm which managed VDI traffic actually traverses this VPC.",
+     "awsServiceContext": [
+      "Amazon VPC",
+      "NAT Gateway",
+      "Amazon WorkSpaces"
+     ]
+    }
+   ],
+   "evidence": [
+    "cdk.ts:45-48 configures maxAzs: 2 and natGateways: 1",
+    "cdk.ts:55-64 defines private workload subnets with egress"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "step": 1,
+   "action": "list_files",
+   "input": {},
+   "parse_error": null,
+   "output_tokens": 102,
+   "input_tokens": 584,
+   "observation_chars": 101
+  },
+  {
+   "step": 2,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.json",
+    "start": 1,
+    "end": 62
+   },
+   "parse_error": null,
+   "output_tokens": 69,
+   "input_tokens": 659,
+   "observation_chars": 2243
+  },
+  {
+   "step": 3,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 1,
+    "end": 160
+   },
+   "parse_error": null,
+   "output_tokens": 116,
+   "input_tokens": 1521,
+   "observation_chars": 8833
+  },
+  {
+   "step": 4,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 156,
+    "end": 310
+   },
+   "parse_error": null,
+   "output_tokens": 114,
+   "input_tokens": 4094,
+   "observation_chars": 8267
+  },
+  {
+   "step": 5,
+   "action": "read_file",
+   "input": {
+    "path": "cdk.ts",
+    "start": 306,
+    "end": 412
+   },
+   "parse_error": null,
+   "output_tokens": 119,
+   "input_tokens": 6476,
+   "observation_chars": 5128
+  },
+  {
+   "step": 6,
+   "action": "finish",
+   "input": {
+    "threats": [
+     {
+      "threatID": "THREAT-001",
+      "threatName": "WorkSpace can target a different directory from the one created for the VDI environment",
+      "affectedComponents": [
+       "Amazon WorkSpaces",
+       "AWS Managed Microsoft AD",
+       "Amazon FSx for Windows File Server"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1078 - Valid Accounts"
+       ]
+      },
+      "cwe": "CWE-863",
+      "vulnerabilityDetails": {
+       "howItWorks": "The configured WorkSpaces directory ID takes precedence over the newly created Managed AD ID, while FSx explicitly joins the newly created AD. The configuration supplies a WorkSpaces directory ID; the stack does not verify that it is the intended directory or that its users and policies match those protecting FSx.",
+       "exploitationScenario": "If the configured ID resolves to another registered directory, a WorkSpace could be provisioned under different identities and authentication policies than the FSx environment. With the placeholder ID shown, provisioning may instead fail; cross-directory access is a conditional risk, not an established deployment fact."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-001-A",
+        "description": "Bind WorkSpaces explicitly to the intended directory.",
+        "implementationDetails": "Use the created directory ID unless an external directory is an intentional, validated design choice; validate registration, account, region, identity source and FSx access before deployment.",
+        "awsServiceContext": [
+         "Amazon WorkSpaces",
+         "AWS Directory Service",
+         "Amazon FSx"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:42 supplies workspacesDirectoryId as d-xxxxxxxxxx",
+       "cdk.ts:125 assigns the newly created Managed AD ID",
+       "cdk.ts:130 and cdk.ts:135-138 prefer the supplied directory ID for the WorkSpace",
+       "cdk.ts:213-215 joins FSx to the newly created directory"
+      ]
+     },
+     {
+      "threatID": "THREAT-002",
+      "threatName": "Placeholder WorkSpaces identifiers and fixed test account threaten production provisioning",
+      "affectedComponents": [
+       "Amazon WorkSpaces",
+       "CDK deployment"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service",
+        "Spoofing"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1078 - Valid Accounts"
+       ]
+      },
+      "cwe": "CWE-1188",
+      "vulnerabilityDetails": {
+       "howItWorks": "The production configuration enables WorkSpaces but contains example-looking bundle and directory IDs, and the resource targets a fixed 'testuser'. The stack checks only whether the bundle ID is present, not whether either ID is valid or the user belongs to the selected directory.",
+       "exploitationScenario": "Deployment fails or creates an unintended test WorkSpace if these values are not replaced and validated. If a real shared test account is used operationally, its ownership and activity may be difficult to attribute."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Low",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-002-A",
+        "description": "Validate production identifiers and user ownership before synthesis or deployment.",
+        "implementationDetails": "Replace example IDs with environment-specific values, validate the bundle and registered directory, and provision a named, individually owned directory user rather than a shared test identity.",
+        "awsServiceContext": [
+         "Amazon WorkSpaces",
+         "AWS Directory Service",
+         "AWS CDK"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:41-42 sets wsb-xxxxxxxx and d-xxxxxxxxxx",
+       "cdk.json:56-58 enables WorkSpaces",
+       "cdk.ts:135-140 creates one WorkSpace for testuser",
+       "cdk.ts:352-355 checks only that a bundle ID was supplied"
+      ]
+     },
+     {
+      "threatID": "THREAT-003",
+      "threatName": "Security-group rules do not establish the intended WorkSpaces-to-AD and FSx trust boundaries",
+      "affectedComponents": [
+       "Amazon WorkSpaces",
+       "AWS Managed Microsoft AD",
+       "Amazon FSx for Windows File Server",
+       "Amazon VPC security groups"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A01:2021-Broken Access Control"
+       ],
+       "mitreATT&CK": [
+        "T1021.002 - Remote Services: SMB/Windows Admin Shares"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "Ingress to the proposed directory and FSx groups trusts vdiWorkloadSg, but the WorkSpace resource does not attach that group and CfnMicrosoftAD does not attach directoryServiceSg. Only the disabled AppStream fleet explicitly attaches vdiWorkloadSg. Consequently, these rules cannot be relied on to govern the active WorkSpace and managed-directory traffic; FSx access from a WorkSpace using another group may fail.",
+       "exploitationScenario": "An operator assumes the displayed group rules protect AD and allow SMB, then changes other network controls or opens a wider FSx ingress rule to restore access. Alternatively, legitimate users cannot mount FSx because their actual WorkSpaces ENI group is not an authorized source."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "High",
+      "recommendations": [
+       {
+        "recommendationID": "REC-003-A",
+        "description": "Verify and configure the actual network attachments and traffic paths.",
+        "implementationDetails": "Determine the security groups attached to WorkSpaces ENIs and AWS Managed AD controllers after provisioning; configure supported directory and WorkSpaces settings accordingly. Authorize FSx SMB only from verified client groups and test DNS, domain join and SMB flows end to end.",
+        "awsServiceContext": [
+         "Amazon WorkSpaces",
+         "AWS Directory Service",
+         "Amazon FSx",
+         "Amazon VPC"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:78-95 defines directory rules against directoryServiceSg and vdiWorkloadSg",
+       "cdk.ts:111-120 creates Managed AD without referencing directoryServiceSg",
+       "cdk.ts:135-141 creates a WorkSpace without referencing vdiWorkloadSg",
+       "cdk.ts:198-211 attaches fsxSg and permits SMB only from vdiWorkloadSg",
+       "cdk.ts:166-169 attaches vdiWorkloadSg only in the conditional AppStream path",
+       "cdk.json:57-60 enables WorkSpaces and FSx but disables AppStream"
+      ]
+     },
+     {
+      "threatID": "THREAT-004",
+      "threatName": "Unrestricted workload egress enables command-and-control and data exfiltration if the group is attached",
+      "affectedComponents": [
+       "Amazon VPC",
+       "VDI workload security group",
+       "Amazon AppStream 2.0 if enabled"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1041 - Exfiltration Over C2 Channel",
+        "T1071.001 - Application Layer Protocol: Web Protocols"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The workload group permits all outbound traffic, and private workload subnets have NAT internet access. The enabled WorkSpace does not explicitly attach this group, so the rule must not be assumed to describe its effective egress. The disabled AppStream fleet would attach it if enabled.",
+       "exploitationScenario": "A compromised instance attached to this group sends copied files or credentials to an external endpoint through the NAT gateway."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-004-A",
+        "description": "Constrain and monitor effective VDI egress.",
+        "implementationDetails": "Inventory groups actually attached to each workload; restrict outbound destinations and ports where feasible, use VPC endpoints for AWS services, and inspect or alert on unexpected internet-bound traffic.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "Amazon WorkSpaces",
+         "Amazon AppStream 2.0"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:45-64 creates private workload subnets and a NAT gateway",
+       "cdk.ts:71-75 sets allowAllOutbound on vdiWorkloadSg",
+       "cdk.ts:166-169 would attach that group to AppStream",
+       "cdk.json:58 disables AppStream by default"
+      ]
+     },
+     {
+      "threatID": "THREAT-005",
+      "threatName": "AD network policy permits unprotected LDAP on port 389",
+      "affectedComponents": [
+       "AWS Managed Microsoft AD",
+       "VDI workload security group"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Spoofing"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures",
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1040 - Network Sniffing",
+        "T1557 - Adversary-in-the-Middle"
+       ]
+      },
+      "cwe": "CWE-319",
+      "vulnerabilityDetails": {
+       "howItWorks": "The proposed AD ingress rules allow TCP and UDP 389. The code does not require LDAPS or LDAP signing and channel binding for clients. Permitting port 389 alone does not prove that credentials are transmitted in cleartext, and the proposed directory group is not attached to Managed AD.",
+       "exploitationScenario": "If a client uses an insecure LDAP bind on a reachable AD path, an attacker positioned on that path could observe or interfere with directory authentication traffic."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-005-A",
+        "description": "Enforce protected directory authentication.",
+        "implementationDetails": "Require LDAP signing and channel binding or LDAPS for relevant clients, disallow simple binds without TLS, restrict directory access to necessary sources, and verify the effective Managed AD network controls.",
+        "awsServiceContext": [
+         "AWS Directory Service",
+         "Amazon VPC"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:84-93 lists AD ports and allows TCP and UDP 389",
+       "cdk.ts:111-120 creates Managed AD without attaching directoryServiceSg"
+      ]
+     },
+     {
+      "threatID": "THREAT-006",
+      "threatName": "Proposed directory-to-workload rule permits all TCP ports",
+      "affectedComponents": [
+       "VDI workload security group",
+       "AWS Managed Microsoft AD"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control",
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1021 - Remote Services"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "The workload group accepts all TCP traffic from directoryServiceSg rather than only documented AD-management and domain-join ports. Neither group is attached to the active WorkSpace and Managed AD resources by this code, so this is a latent rule rather than proof of an open current path.",
+       "exploitationScenario": "If operators later attach both groups as assumed by the comments, a compromised host bearing the directory group could reach unnecessary workload services and move laterally."
+      },
+      "impact": {
+       "confidentiality": "Medium",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-006-A",
+        "description": "Replace all-TCP ingress with verified service-specific rules.",
+        "implementationDetails": "Document required return and initiation flows; allow only required ports and sources on groups actually attached to resources, then test domain join and management operations.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "AWS Directory Service",
+         "Amazon WorkSpaces"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:95 allows ec2.Port.allTcp() from directoryServiceSg",
+       "cdk.ts:111-120 and cdk.ts:135-141 do not attach those groups to Managed AD or the WorkSpace"
+      ]
+     },
+     {
+      "threatID": "THREAT-007",
+      "threatName": "WorkSpaces MFA and access restrictions are not established by this stack",
+      "affectedComponents": [
+       "Amazon WorkSpaces",
+       "WorkSpaces directory authentication"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1078 - Valid Accounts",
+        "T1110 - Brute Force"
+       ]
+      },
+      "cwe": "CWE-308",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack creates a WorkSpace but does not configure or verify MFA, directory registration settings or IP access-control groups. These controls may exist on an externally managed registered directory; their absence from this stack is a verification gap, not proof they are disabled.",
+       "exploitationScenario": "If the selected WorkSpaces directory accepts password-only sign-ins without appropriate access restrictions, a stolen directory password could be used to open the victim's desktop."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-007-A",
+        "description": "Enforce and verify strong WorkSpaces sign-in controls.",
+        "implementationDetails": "Integrate the registered directory with an approved MFA solution, apply suitable WorkSpaces IP access controls, test sign-in policies, and monitor anomalous authentication.",
+        "awsServiceContext": [
+         "Amazon WorkSpaces",
+         "AWS Directory Service"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:127-149 creates a WorkSpace and notes directory registration is performed separately",
+       "cdk.ts:130 accepts a supplied directory ID",
+       "cdk.json:42 supplies a directory ID"
+      ]
+     },
+     {
+      "threatID": "THREAT-008",
+      "threatName": "WorkSpace volumes lack explicit encryption requirements",
+      "affectedComponents": [
+       "Amazon WorkSpaces user and root volumes"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure"
+       ],
+       "owaspTop10": [
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage"
+       ]
+      },
+      "cwe": "CWE-311",
+      "vulnerabilityDetails": {
+       "howItWorks": "The WorkSpace definition specifies neither rootVolumeEncryptionEnabled nor userVolumeEncryptionEnabled nor an encryption key. It therefore does not enforce at-rest encryption for potentially sensitive desktop data; effective settings should be checked on the provisioned WorkSpace.",
+       "exploitationScenario": "A compromised account with access to unencrypted WorkSpaces volume material or snapshots has fewer cryptographic barriers to recovering user files."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Low",
+       "availability": "Low"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-008-A",
+        "description": "Require encrypted WorkSpace volumes.",
+        "implementationDetails": "Set both volume-encryption properties explicitly and supply an approved KMS key where appropriate; verify existing WorkSpaces and account key policies.",
+        "awsServiceContext": [
+         "Amazon WorkSpaces",
+         "AWS KMS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:135-141 creates CfnWorkspace without rootVolumeEncryptionEnabled, userVolumeEncryptionEnabled or volumeEncryptionKey"
+      ]
+     },
+     {
+      "threatID": "THREAT-009",
+      "threatName": "No enforced ransomware-resistant backup policy for FSx",
+      "affectedComponents": [
+       "Amazon FSx for Windows File Server",
+       "AWS Backup"
+      ],
+      "frameworks": {
+       "stride": [
+        "Tampering",
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1486 - Data Encrypted for Impact",
+        "T1490 - Inhibit System Recovery"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "The FSx resource does not specify backup retention or a backup start time, and the AWS Backup vault, plan and selection are entirely commented out. This does not prove FSx automatic backups are disabled: service defaults or external plans may apply. It does mean this stack does not enforce the intended retention, independent copies or immutable recovery controls.",
+       "exploitationScenario": "An attacker encrypts shared files and attempts to delete accessible recovery points; recovery is slower or incomplete if externally configured backups do not meet the required retention and isolation policy."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "High",
+       "availability": "Critical"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-009-A",
+        "description": "Define and test a protected FSx recovery policy.",
+        "implementationDetails": "Set explicit FSx backup settings, enroll the file system in an AWS Backup plan with appropriate retention and access controls, consider Backup Vault Lock and cross-account copies, and regularly test restores.",
+        "awsServiceContext": [
+         "Amazon FSx",
+         "AWS Backup"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:208-223 defines FSx without explicit backup-retention properties",
+       "cdk.ts:216 comments out backup configuration",
+       "cdk.ts:270-304 contains a commented-out AWS Backup design, including an empty selection"
+      ]
+     },
+     {
+      "threatID": "THREAT-010",
+      "threatName": "FSx single-subnet deployment creates an availability concentration",
+      "affectedComponents": [
+       "Amazon FSx for Windows File Server",
+       "PrivateWorkload subnets"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1499 - Endpoint Denial of Service"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "The file system is supplied only the first workload subnet and no explicit multi-AZ deployment type. Despite the two-AZ VPC, this stack does not configure FSx multi-AZ failover.",
+       "exploitationScenario": "An availability-zone failure or a disruptive file-system event makes shared files unavailable to VDI users until service recovery or restoration."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Medium",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-010-A",
+        "description": "Use a multi-AZ FSx configuration where the recovery target requires it.",
+        "implementationDetails": "Select two suitable subnets in distinct AZs, set an appropriate MULTI_AZ deployment type, and exercise client reconnection and failover.",
+        "awsServiceContext": [
+         "Amazon FSx",
+         "Amazon VPC"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:45-48 configures two VPC AZs",
+       "cdk.ts:208-219 supplies only subnetIds.slice(0,1) to FSx and leaves deploymentType commented out"
+      ]
+     },
+     {
+      "threatID": "THREAT-011",
+      "threatName": "Security telemetry is not provisioned by the VDI stack",
+      "affectedComponents": [
+       "Amazon VPC",
+       "Amazon FSx",
+       "Amazon WorkSpaces",
+       "AWS Managed Microsoft AD"
+      ],
+      "frameworks": {
+       "stride": [
+        "Repudiation"
+       ],
+       "owaspTop10": [
+        "A09:2021-Security Logging and Monitoring Failures"
+       ],
+       "mitreATT&CK": [
+        "T1562.008 - Impair Defenses: Disable or Modify Cloud Logs"
+       ]
+      },
+      "cwe": "CWE-778",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack provisions the VPC, directory, WorkSpace and FSx but no VPC Flow Logs, directory logs, file-access audit configuration or service-specific alerting. Organization-level logging could exist outside this code and must be checked separately.",
+       "exploitationScenario": "A compromised desktop probes directory or file-service paths and transfers data; without effective externally managed telemetry, responders cannot promptly detect the activity or reconstruct its network and file-access history."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-011-A",
+        "description": "Define auditable telemetry and alerting for the deployed services.",
+        "implementationDetails": "Enable VPC Flow Logs and appropriate Managed AD and FSx audit-log integrations; confirm organization CloudTrail coverage and retention, centralize logs, and alert on unusual sign-ins, SMB access and egress.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "AWS Directory Service",
+         "Amazon FSx",
+         "Amazon CloudWatch",
+         "AWS CloudTrail"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:44-68 defines the VPC without flow-log configuration",
+       "cdk.ts:111-121 defines Managed AD without log configuration",
+       "cdk.ts:135-141 and cdk.ts:208-223 define the WorkSpace and FSx without audit or alert resources",
+       "cdk.ts:256-304 contains only conceptual, commented-out operations resources"
+      ]
+     },
+     {
+      "threatID": "THREAT-012",
+      "threatName": "Directory administrator secret lifecycle is not controlled by this stack",
+      "affectedComponents": [
+       "AWS Secrets Manager",
+       "AWS Managed Microsoft AD"
+      ],
+      "frameworks": {
+       "stride": [
+        "Spoofing",
+        "Elevation of Privilege"
+       ],
+       "owaspTop10": [
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1552 - Unsecured Credentials",
+        "T1078 - Valid Accounts"
+       ]
+      },
+      "cwe": "CWE-522",
+      "vulnerabilityDetails": {
+       "howItWorks": "The stack imports an existing secret by name and passes its value to the Managed AD password property. It does not create the secret, constrain its resource policy, configure rotation or ensure a rotation process also updates the actual directory password. The import itself is not evidence that the password is printed or embedded in plaintext in source code.",
+       "exploitationScenario": "If an external secret is readable by an unintended principal or its corresponding AD password remains unchanged after exposure, an attacker could use the administrator credential to control directory identities."
+      },
+      "impact": {
+       "confidentiality": "Critical",
+       "integrity": "Critical",
+       "availability": "High"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-012-A",
+        "description": "Manage the AD administrator credential as a coordinated lifecycle.",
+        "implementationDetails": "Audit the existing secret's resource and KMS policies and deployment-role access; establish a tested rotation procedure that changes the real directory password and stored secret together; alert on secret reads.",
+        "awsServiceContext": [
+         "AWS Secrets Manager",
+         "AWS Directory Service",
+         "AWS IAM",
+         "AWS KMS"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:40 names an externally supplied administrator-password secret",
+       "cdk.ts:99-113 imports that secret and supplies its value to CfnMicrosoftAD",
+       "cdk.ts:111-121 contains no password-rotation arrangement"
+      ]
+     },
+     {
+      "threatID": "THREAT-013",
+      "threatName": "VDI patch management is only conceptual",
+      "affectedComponents": [
+       "Amazon WorkSpaces",
+       "Amazon AppStream 2.0 if enabled"
+      ],
+      "frameworks": {
+       "stride": [
+        "Elevation of Privilege",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A06:2021-Vulnerable and Outdated Components"
+       ],
+       "mitreATT&CK": [
+        "T1203 - Exploitation for Client Execution"
+       ]
+      },
+      "cwe": "CWE-1104",
+      "vulnerabilityDetails": {
+       "howItWorks": "The Systems Manager patching example is commented out, and the stack does not establish a patch baseline, maintenance window or compliance checks. Managed images or processes outside this stack may still patch endpoints.",
+       "exploitationScenario": "A user opens malicious content on a desktop with an unpatched application or operating-system component, enabling code execution and subsequent access to directory or shared-file resources."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-013-A",
+        "description": "Make endpoint patch compliance an enforced operational control.",
+        "implementationDetails": "Define supported WorkSpaces and AppStream image update procedures, patch baselines and maintenance windows where applicable, measure compliance, and retire vulnerable images promptly.",
+        "awsServiceContext": [
+         "Amazon WorkSpaces",
+         "Amazon AppStream 2.0",
+         "AWS Systems Manager"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:256-268 describes SSM patching but comments out the proposed resource",
+       "cdk.ts:135-141 defines a WorkSpace without a corresponding patch-compliance mechanism"
+      ]
+     },
+     {
+      "threatID": "THREAT-014",
+      "threatName": "Conditional AppStream deployment lacks explicit session and data-transfer restrictions",
+      "affectedComponents": [
+       "Amazon AppStream 2.0 fleet and stack"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Spoofing"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration",
+        "A07:2021-Identification and Authentication Failures"
+       ],
+       "mitreATT&CK": [
+        "T1048 - Exfiltration Over Alternative Protocol"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "AppStream is disabled in the supplied configuration. If enabled, the fleet and stack definitions do not explicitly set session timeouts, user authentication integration or controls over permitted data-transfer features. Their effective defaults and any external identity-provider settings require verification.",
+       "exploitationScenario": "If enabled without additional policy, an attacker using a stolen streaming-session identity or an unattended session could retain access and transfer business data through allowed session features."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "Medium",
+       "availability": "Low"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-014-A",
+        "description": "Gate AppStream enablement on a reviewed access and session policy.",
+        "implementationDetails": "Require approved federation and MFA, specify appropriate session and disconnect limits, review clipboard, file-transfer and printing settings, and test outbound access before changing deployAppstream to true.",
+        "awsServiceContext": [
+         "Amazon AppStream 2.0",
+         "AWS IAM Identity Center",
+         "Amazon VPC"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:58 sets deployAppstream to false",
+       "cdk.ts:156-193 defines the conditional fleet and stack",
+       "cdk.ts:174-184 leaves session and application settings unspecified"
+      ]
+     },
+     {
+      "threatID": "THREAT-015",
+      "threatName": "Conditional EFS deployment does not enforce encrypted or identity-scoped NFS access",
+      "affectedComponents": [
+       "Amazon EFS if enabled",
+       "VDI clients"
+      ],
+      "frameworks": {
+       "stride": [
+        "Information Disclosure",
+        "Tampering"
+       ],
+       "owaspTop10": [
+        "A01:2021-Broken Access Control",
+        "A02:2021-Cryptographic Failures"
+       ],
+       "mitreATT&CK": [
+        "T1530 - Data from Cloud Storage"
+       ]
+      },
+      "cwe": "CWE-284",
+      "vulnerabilityDetails": {
+       "howItWorks": "EFS is disabled by default. Its conditional definition enables encryption at rest but does not add a file-system policy requiring TLS or IAM-authenticated mounts, or an access point for scoped POSIX identity. The proposed ingress rule allows NFS from the workload group; effective risk depends on client mounts and actual group attachments.",
+       "exploitationScenario": "If EFS is enabled and clients mount it without TLS or appropriate identity boundaries, a compromised workload with NFS connectivity could read or modify shared files beyond its intended scope."
+      },
+      "impact": {
+       "confidentiality": "High",
+       "integrity": "High",
+       "availability": "Medium"
+      },
+      "likelihood": "Low",
+      "recommendations": [
+       {
+        "recommendationID": "REC-015-A",
+        "description": "Enforce transport encryption and least-privilege EFS mounts before enablement.",
+        "implementationDetails": "Apply a file-system policy denying non-TLS connections, use IAM authorization and access points where appropriate, and limit NFS ingress to verified client groups.",
+        "awsServiceContext": [
+         "Amazon EFS",
+         "AWS IAM",
+         "Amazon VPC"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.json:60 disables EFS",
+       "cdk.ts:231-250 defines its conditional group and file system",
+       "cdk.ts:238 permits NFS from vdiWorkloadSg",
+       "cdk.ts:249 enables encryption at rest, but cdk.ts:240-251 supplies no TLS-enforcing file-system policy or access point"
+      ]
+     },
+     {
+      "threatID": "THREAT-016",
+      "threatName": "A single NAT gateway concentrates private-workload outbound availability",
+      "affectedComponents": [
+       "Amazon VPC NAT gateway",
+       "PrivateWorkload subnets"
+      ],
+      "frameworks": {
+       "stride": [
+        "Denial of Service"
+       ],
+       "owaspTop10": [
+        "A05:2021-Security Misconfiguration"
+       ],
+       "mitreATT&CK": [
+        "T1498 - Network Denial of Service"
+       ]
+      },
+      "cwe": "CWE-693",
+      "vulnerabilityDetails": {
+       "howItWorks": "The VPC spans two AZs but creates one NAT gateway for private workloads. Workloads that require that gateway for internet-bound dependencies lack an AZ-local alternative; this is an availability dependency, not evidence of inbound internet exposure.",
+       "exploitationScenario": "An outage affecting the NAT gateway or its AZ interrupts required outbound authentication, update or application traffic from otherwise healthy private workloads."
+      },
+      "impact": {
+       "confidentiality": "Low",
+       "integrity": "Low",
+       "availability": "Medium"
+      },
+      "likelihood": "Medium",
+      "recommendations": [
+       {
+        "recommendationID": "REC-016-A",
+        "description": "Remove the single outbound dependency where availability requirements justify it.",
+        "implementationDetails": "Use per-AZ NAT gateways for necessary internet egress, VPC endpoints for supported AWS services, and failover testing; confirm which managed VDI traffic actually traverses this VPC.",
+        "awsServiceContext": [
+         "Amazon VPC",
+         "NAT Gateway",
+         "Amazon WorkSpaces"
+        ]
+       }
+      ],
+      "evidence": [
+       "cdk.ts:45-48 configures maxAzs: 2 and natGateways: 1",
+       "cdk.ts:55-64 defines private workload subnets with egress"
+      ]
+     }
+    ]
+   },
+   "parse_error": null,
+   "output_tokens": 8613,
+   "input_tokens": 8015,
+   "n_threats": 16
+  }
+ ],
+ "finished": true,
+ "stop_reason": "finish",
+ "n_steps": 6,
+ "tool_calls": {
+  "list_files": 1,
+  "read_file": 4,
+  "search_code": 0,
+  "lookup_knowledge": 0
+ },
+ "completion": {
+  "error": null,
+  "input_tokens": 21349,
+  "output_tokens": 9133
+ },
+ "parse_error": null,
+ "n_generated": 16,
+ "n_reference": 8,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.0,
+  "affected_components_recall": 0.6666666666666666,
+  "cwe_recall": 0.2857142857142857,
+  "mitre_recall": 0.4,
+  "owasp_recall": 0.8
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 16,
+  "n_reference": 8,
+  "tp": 0,
+  "fp": 16,
+  "fn": 8,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "repudiation": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007",
+   "THREAT-008"
+  ],
+  "unmatched_generated": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006",
+   "THREAT-007",
+   "THREAT-008",
+   "THREAT-009",
+   "THREAT-010",
+   "THREAT-011",
+   "THREAT-012",
+   "THREAT-013",
+   "THREAT-014",
+   "THREAT-015",
+   "THREAT-016"
+  ]
+ }
+}

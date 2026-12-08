@@ -1,0 +1,38 @@
+{
+ "built": "2026-11-26",
+ "sources": {
+  "cwe": {
+   "version": "Research Concepts view 1000 CSV (undated file; MITRE does not version the CSV in-band)",
+   "fetched": "2026-11-26",
+   "sha256_12": "b3b8fc1bb6e2",
+   "count": 956,
+   "url": "https://cwe.mitre.org/data/csv/1000.csv.zip",
+   "license": "CWE Terms of Use (free, attribution)"
+  },
+  "capec": {
+   "version": "Mechanisms of Attack view 1000 CSV",
+   "fetched": "2026-11-26",
+   "sha256_12": "90cd6d16bf51",
+   "count": 559,
+   "url": "https://capec.mitre.org/data/csv/1000.csv.zip",
+   "license": "CAPEC Terms of Use (free, attribution)"
+  },
+  "attack": {
+   "version": "Enterprise v20.1",
+   "fetched": "2026-11-26",
+   "sha256_12": "539a843a7b53",
+   "count": 706,
+   "cloud_count": 178,
+   "url": "https://github.com/mitre-attack/attack-stix-data",
+   "license": "Apache-2.0"
+  },
+  "aws": {
+   "version": "aws-misconfig-v1-draft (curated)",
+   "fetched": "2026-11-26"
+  },
+  "agent": {
+   "version": "agent-attacks-v1-draft (curated)",
+   "fetched": "2026-11-26"
+  }
+ }
+}

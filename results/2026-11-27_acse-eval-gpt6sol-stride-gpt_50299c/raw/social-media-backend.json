@@ -1,0 +1,449 @@
+{
+ "cmd": [
+  "stride-gpt",
+  "quick",
+  "-i",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/social-media-backend/description.md",
+  "-o",
+  "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/social-media-backend/report.md",
+  "-f",
+  "markdown",
+  "--worker-model",
+  "azure/gpt-6-sol",
+  "--worker-api-key",
+  "<redacted>",
+  "--no-architect"
+ ],
+ "returncode": 0,
+ "latency_s": 38.077892541885376,
+ "stdout_tail": "╭──────────────────────────────────────────────────────────────────────────────╮\n│ STRIDE-GPT Quick Threat Model                                                │\n│                                                                              │\n│ Source:                                                                      │\n│ results/2026-11-27_acse-eval-gpt6sol-s │\n│ tride-gpt_50299c/raw/stride-gpt/social-media-backend/description.md          │\n│ Model: OpenAI / azure/gpt-6-sol                                              │\n╰──────────────────────────────────────────────────────────────────────────────╯\nReport written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/social-media-backend/report.md\nIntermediate written to \nresults/2026-11-27_acse-eval-gpt6sol-strid\ne-gpt_50299c/raw/stride-gpt/social-media-backend/report.run.json\n\nA copy of this report has been saved to \n~/.stride-gpt/reports/quick/social-media-backend_2026-11-27T184617Z.j\nson\nHTML view: \n~/.stride-gpt/reports/quick/social-media-backend_2026-11-27T184617Z.h\ntml\nView previous quick reports with: stride-gpt reports --quick\n",
+ "stderr_tail": "",
+ "report_json": "stride-gpt/social-media-backend/threat-model.stride-gpt.json",
+ "report": {
+  "version": "1.0",
+  "kind": "quick",
+  "generated_at": "2026-11-27T18:46:17.342608+00:00",
+  "target": "social-media-backend",
+  "overview": "",
+  "subsystems": [
+   {
+    "name": "Application",
+    "threats": [
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "An attacker calls the deployed `/users` `ANY` method as though they were an authenticated user. The Cognito authorizer is created, but the code that would attach it to `/users` is commented out. Whether the backend independently verifies identity is not specified.",
+      "Potential Impact": "If the backend trusts the API Gateway route to authenticate callers, the attacker could act as another user.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "A caller sends requests directly to the API Gateway URL rather than through CloudFront. The distribution uses API Gateway as its origin, but no mechanism is shown that distinguishes CloudFront-originated requests from direct requests.",
+      "Potential Impact": "The caller can impersonate a request arriving through the intended CDN path and bypass any controls applied only at CloudFront.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "If an ECS task is compromised, it can connect to Redis as an apparently legitimate client: `redisSg` permits the shared ECS security group, while the description says, 'For simplicity, SG handles network. IAM auth adds complexity.'",
+      "Potential Impact": "The compromised task could issue Redis operations under the same network-level trust as the Social Service.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Spoofing",
+      "Scenario": "An attacker who obtains a web client's authorization material could present it to Cognito or a backend that accepts Cognito tokens. The client enables `implicitCodeFlow`, is a public client (`generateSecret: false`), and has a `http://localhost:3000/callback` redirect. Token validation and production redirect configuration are not described.",
+      "Potential Impact": "An attacker could impersonate the token holder until the token expires or is revoked.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1528",
+        "name": "Steal Application Access Token"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "An unauthenticated caller sends a modifying request through `/users` because its `ANY` method has no attached authorizer. The `HTTP_PROXY` integration forwards the request toward the ALB; whether user-data modification succeeds depends on backend checks not described here.",
+      "Potential Impact": "Unauthorized changes to user records if the service relies on gateway authorization.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       },
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "A compromised ECS task can use the common `ecsTaskRole` to modify another service's data. The same role is assigned to all four task definitions, while grants include read/write access to the session table, OpenSearch domain, and media bucket.",
+      "Potential Impact": "Altered sessions, search results, or media despite the compromise starting in a different service.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       },
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "A compromised task uses the shared role's `grantReadWrite` access to replace or delete media objects. The bucket is `versioned: true`, but versioning alone does not prevent an authorized writer from changing the current object.",
+      "Potential Impact": "Users receive altered media, or current media becomes unavailable.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Tampering",
+      "Scenario": "A compromised ECS service reaches MSK over the rule allowing `ec2.Port.allTcp()` from the common ECS security group. Client authentication is only shown in commented-out code, and Social Service's produce and consume grants are attached to the role shared by all services.",
+      "Potential Impact": "Forged or altered events could drive incorrect downstream state if the deployed broker configuration accepts those clients.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "After an ECS task changes sessions, media, or search data, its operator could dispute which service performed the action. All four task definitions receive the same `ecsTaskRole`, reducing the usefulness of that role as a service identity in AWS audit records.",
+      "Potential Impact": "Investigators may be unable to attribute a cross-service data change to its originating service.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "A caller disputes a request made through the public API. The stage enables INFO method logging and data tracing, but no API Gateway access-log configuration or end-to-end request correlation is shown.",
+      "Potential Impact": "Incomplete attribution of a request to a caller, CDN request, backend action, and database change.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Repudiation",
+      "Scenario": "An attacker delays discovery of abusive activity until supporting ECS logs are gone. The common log group has `retention: ONE_MONTH` and `removalPolicy: DESTROY`; no separate retained security audit trail is described.",
+      "Potential Impact": "Reduced ability to reconstruct or prove actions during a later investigation.",
+      "MITRE_ATTACK": []
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "Request content or credentials may be exposed through API Gateway execution logs because the stage sets `dataTraceEnabled: true` and `loggingLevel: INFO`. The `/users` route accepts `ANY`, and the CORS configuration explicitly permits the `Authorization` header.",
+      "Potential Impact": "Sensitive request data or bearer credentials could become visible to principals with log access.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "A compromised task in any of the four services retrieves the Aurora secret if one is created: `auroraCluster.secret.grantRead(ecsTaskRole)` grants it to their common role, although Aurora is described as holding 'User Data'.",
+      "Potential Impact": "Disclosure of database credentials and potentially user data accessible with them.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1552",
+        "name": "Unsecured Credentials"
+       },
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "If `/users` returns personalized GET or HEAD responses, CloudFront's `CACHING_OPTIMIZED` policy may cache a response without varying on the viewer's authorization material. The origin request policy forwards viewer information, but that does not by itself make it part of the cache key.",
+      "Potential Impact": "One user's response could be served from cache to another viewer.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1213",
+        "name": "Data from Information Repositories"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Information Disclosure",
+      "Scenario": "A compromised ECS task or other attacker with access to the private network could observe data on the Redis connection if it is sent without transport encryption. The Redis configuration leaves `transitEncryptionEnabled` commented out and relies on security-group access.",
+      "Potential Impact": "Disclosure of cached data while it travels between services and Redis.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1040",
+        "name": "Network Sniffing"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "An attacker floods the unauthenticated `/users` `ANY` route with costly requests. No API Gateway throttling or usage plan is configured, and the WAF is associated with the ALB rather than API Gateway.",
+      "Potential Impact": "Exhausted gateway, service, or downstream capacity and increased operating costs.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "An attacker sends requests directly to API Gateway to avoid the ALB-associated WAF. The configuration also leaves the CloudFront `webAclId` association commented out.",
+      "Potential Impact": "Abusive traffic reaches the entry point without the WAF rules shown in the stack, increasing the chance of API disruption.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "A compromised task with the common role repeatedly writes to the pay-per-request session table or OpenSearch domain. The role receives `sessionTable.grantReadWriteData` and `esDomain.grantReadWrite`, while OpenSearch has only `dataNodes: 1`.",
+      "Potential Impact": "Search or session functionality becomes slow or unavailable, with additional consumption charges.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       },
+       {
+        "id": "T1496",
+        "name": "Resource Hijacking"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Denial of Service",
+      "Scenario": "An attacker targets a dependency with little configured redundancy: Redis has `numCacheNodes: 1`, each Fargate service has `desiredCount: 1`, and the VPC has `natGateways: 1`. Loss or saturation of one component can withhold responses from the services depending on it.",
+      "Potential Impact": "A component-level attack or outage causes a wider service interruption.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1499",
+        "name": "Endpoint Denial of Service"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "An attacker who compromises Content Service gains permissions intended for Notification Service because both tasks use `ecsTaskRole` and `mediaBucket.grantReadWrite(notificationService.taskDefinition.taskRole)` grants access to that shared role.",
+      "Potential Impact": "A Content Service compromise escalates to reading or modifying media objects.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       },
+       {
+        "id": "T1530",
+        "name": "Data from Cloud Storage"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "An attacker who compromises Notification or Social Service uses the common task role's session-table grant, described as access for Content Service, to read or change session records. No per-service task roles are defined.",
+      "Potential Impact": "Cross-service access to sessions and possible user impersonation if those records are trusted for authentication.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       },
+       {
+        "id": "T1565",
+        "name": "Data Manipulation"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "An attacker in a service that does not need user-database credentials reads the Aurora secret through the shared role's `grantRead`, then attempts database access over the ECS-to-Aurora security-group rule.",
+      "Potential Impact": "A compromise of one service could expand into access to the User Service database.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1552",
+        "name": "Unsecured Credentials"
+       },
+       {
+        "id": "T1078",
+        "name": "Valid Accounts"
+       }
+      ]
+     },
+     {
+      "Threat Type": "Elevation of Privilege",
+      "Scenario": "A caller reaches `/users` without a Cognito authorizer and attempts an operation that should require a signed-in or privileged user. The route accepts `ANY`; the backend's role checks are not shown.",
+      "Potential Impact": "Unauthorized account-management actions if authorization was expected to occur at API Gateway.",
+      "MITRE_ATTACK": [
+       {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application"
+       }
+      ]
+     }
+    ],
+    "improvement_suggestions": [
+     "Clarify whether this stack deploys successfully and what currently serves requests: the REST API `VpcLink` targets an ALB, and the ALB listener has no active target group. Identify which threats should be assessed as deployed risks versus intended-design risks.",
+     "Provide the `/users` backend's authentication, token-validation, per-user authorization, and supported-method behavior; the CDK shows no attached Cognito authorizer.",
+     "Specify production OAuth callback URLs, whether implicit flow is needed, and how tokens are stored and revoked.",
+     "Describe which API responses contain private data and provide the intended CloudFront cache-key and cache-bypass rules for authenticated requests.",
+     "Provide the effective Redis and MSK authentication and encryption settings, and the service-to-service identity model.",
+     "Identify the actual media upload/download paths and who should be able to read, replace, or delete media.",
+     "Provide audit-log access controls, retention requirements, and request correlation across CloudFront, API Gateway, ECS, and data stores.",
+     "Clarify whether any dependencies beyond the named AWS managed services are third-party operated, and document the intended availability and recovery requirements for each managed dependency."
+    ],
+    "files_analyzed": [],
+    "outcome": "completed",
+    "error_class": null
+   }
+  ],
+  "cross_cutting_threats": [],
+  "metadata": {
+   "kind": "quick",
+   "worker_model": "azure/gpt-6-sol",
+   "worker_provider": "OpenAI API",
+   "architect_model": null,
+   "architect_provider": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "tools_used": {
+    "list_references": 1,
+    "load_reference": 1
+   }
+  }
+ },
+ "run_manifest": {
+  "stride_gpt_version": "0.21.0",
+  "python_version": "3.12.3",
+  "started_at": "2026-11-27T18:45:43.191348Z",
+  "finished_at": "2026-11-27T18:46:17.341916Z",
+  "architect": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "worker": {
+   "provider": "OpenAI API",
+   "model_name": "azure/gpt-6-sol"
+  },
+  "detected_app_type": "web",
+  "app_type_source": "default",
+  "target_path": "results/2026-11-27_acse-eval-gpt6sol-stride-gpt_50299c/raw/stride-gpt/social-media-backend/description.md",
+  "target_git_sha": null,
+  "config_hash": "bf095c7288c96b883de7d207b7b6de0f86dd71ea1039e4e9980b3f1a0f3f1fae",
+  "references_loaded": [
+   "mitre_enterprise"
+  ],
+  "run_summary": {
+   "status": "completed",
+   "subsystems_planned": null,
+   "subsystems_analyzed": null,
+   "subsystem_outcomes": {},
+   "synthesis_error_class": null,
+   "llm_calls": 3,
+   "tool_calls": 2,
+   "resumed_subsystems": [],
+   "rerun_subsystems": [],
+   "token_usage_total": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "cached_prompt_tokens": null,
+    "uncached_prompt_tokens": null
+   },
+   "token_usage_by_phase": {},
+   "token_usage_by_subsystem": {},
+   "synthesis_items_dropped": 0,
+   "synthesis_dropped": [],
+   "key_files_found": null,
+   "key_files_shown": null
+  },
+  "mode": "quick"
+ },
+ "scenario": "social-media-backend",
+ "n_generated": 23,
+ "n_reference": 6,
+ "authors_set_metrics": {
+  "stride_fraction_identified": 1.0,
+  "stride_false_positive": 0.16666666666666666,
+  "affected_components_recall": 0.5,
+  "cwe_recall": 0.0,
+  "mitre_recall": 0.42857142857142855,
+  "owasp_recall": 0.0
+ },
+ "threat_level": {
+  "matcher": {
+   "version": "match-v0-draft",
+   "require_stride_overlap": true,
+   "min_component_jaccard": 0.0,
+   "min_text_similarity": 0.35,
+   "min_total_score": 0.45,
+   "w_text": 0.5,
+   "w_component": 0.3,
+   "w_stride": 0.2,
+   "redundancy_similarity": 0.8
+  },
+  "n_generated": 23,
+  "n_reference": 6,
+  "tp": 0,
+  "fp": 23,
+  "fn": 6,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "completeness_per_stride": {
+   "spoofing": 0.0,
+   "tampering": 0.0,
+   "information disclosure": 0.0,
+   "denial of service": 0.0,
+   "elevation of privilege": 0.0
+  },
+  "redundancy": 0.0,
+  "pairs": [],
+  "unmatched_reference": [
+   "THREAT-001",
+   "THREAT-002",
+   "THREAT-003",
+   "THREAT-004",
+   "THREAT-005",
+   "THREAT-006"
+  ],
+  "unmatched_generated": [
+   "T000",
+   "T001",
+   "T002",
+   "T003",
+   "T004",
+   "T005",
+   "T006",
+   "T007",
+   "T008",
+   "T009",
+   "T010",
+   "T011",
+   "T012",
+   "T013",
+   "T014",
+   "T015",
+   "T016",
+   "T017",
+   "T018",
+   "T019",
+   "T020",
+   "T021",
+   "T022"
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+[project]
+name = "tmexp"
+version = "0.1.0"
+description = "Multi-agent LLM-based automated and adaptive threat modeling: framework, baselines and evaluation code"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "pyyaml",
+  "python-dotenv",
+  "json-repair",
+  "openai",
+  "anthropic",
+  "google-genai",
+  "huggingface_hub",
+]
+
+[project.optional-dependencies]
+stride-gpt = ["stride-gpt==0.21.0"]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

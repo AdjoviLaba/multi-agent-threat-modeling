@@ -1,0 +1,65 @@
+experiment: acse-eval-gpt6sol-advanced-few-shot
+condition: advanced_prompting
+technique: few_shot
+provider: azure-openai
+model: gpt-6-sol
+sampling:
+  effort: null
+  temperature: 0.0
+  seed: 42
+  thinking_level: null
+  max_tokens: 32000
+base_prompt_file: prompts/acse-eval/acse_single_prompt_v1_cdk_only.md
+base_prompt_sha256_12: 379a1a8d08fd
+technique_prompt_file: prompts/acse-eval/advanced/fewshot_v1.md
+technique_prompt_sha256_12: cbd0097467f3
+few_shot:
+  exemplar_scenario: support-ticketing-system
+  k: 3
+self_consistency: null
+input: cdk_only
+dataset:
+  name: ACSE-Eval
+  source: https://huggingface.co/datasets/ACSE-Eval/ACSE-Eval
+  license: CC-BY-SA-4.0
+  local_path: datasets/raw/acse-eval
+  hf_last_modified: '2025-09-10T17:22:57Z'
+  selection:
+    method: random.Random(seed).sample over sorted names
+    seed: 42
+    n: 10
+  scenarios:
+  - aws-vdi-architecture
+  - contact-center-platform
+  - containerized-microservices
+  - crm-system
+  - eks-outposts
+  - ev-charging-system
+  - gaming-screenshot-processor
+  - serverless-event-driven-architecture
+  - social-media-backend
+  - unreal-engine-streaming
+scenarios:
+- aws-vdi-architecture
+- contact-center-platform
+- containerized-microservices
+- crm-system
+- eks-outposts
+- ev-charging-system
+- gaming-screenshot-processor
+- serverless-event-driven-architecture
+- social-media-backend
+- unreal-engine-streaming
+matcher:
+  version: match-v0-draft
+  require_stride_overlap: true
+  min_component_jaccard: 0.0
+  min_text_similarity: 0.35
+  min_total_score: 0.45
+  w_text: 0.5
+  w_component: 0.3
+  w_stride: 0.2
+  redundancy_similarity: 0.8
+run_id: 2026-11-27_acse-eval-gpt6sol-advanced-few-shot_58ca19
+created_utc: '2026-11-27T18:59:41+00:00'
+code_git_sha: d6ed124

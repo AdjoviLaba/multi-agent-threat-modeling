@@ -1,0 +1,1094 @@
+{
+ "version": "9ec6d660113b",
+ "parent_version": null,
+ "nodes": [
+  {
+   "id": "app-user",
+   "name": "App user",
+   "type": "client",
+   "aws_service": null,
+   "handles_data": [
+    "account credentials",
+    "authorization tokens",
+    "screenshot upload requests",
+    "image retrieval requests"
+   ],
+   "security_config": [],
+   "evidence": [
+    "cdk.ts: GamingUserPool enables self-sign-up; GamingApi defines POST /upload and GET /retrieve/{imageId}"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-03",
+    "AWS-WS-01",
+    "AGENT-DOS-01",
+    "CWE-441",
+    "CWE-269",
+    "CWE-308",
+    "CWE-798",
+    "T1078.004",
+    "T1552.001"
+   ]
+  },
+  {
+   "id": "gaming-api",
+   "name": "GamingApi",
+   "type": "api",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "authorization headers",
+    "upload requests",
+    "image IDs",
+    "retrieval responses"
+   ],
+   "security_config": [
+    "POST /upload and GET /retrieve/{imageId} use CUSTOM authorization",
+    "INFO method logging, data tracing, and metrics enabled",
+    "CORS allows all origins and methods",
+    "API Gateway CloudWatch role enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.RestApi(this, 'GamingApi', ...)",
+    "cdk.ts: uploadResource.addMethod('POST', ...) and retrieveImageResource.addMethod('GET', ...)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-APIGW-03",
+    "AWS-APIGW-01",
+    "AWS-APIGW-02",
+    "AWS-CW-01",
+    "CWE-778",
+    "T1685.002",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078"
+   ]
+  },
+  {
+   "id": "cognito-token-authorizer",
+   "name": "CognitoTokenAuthorizer",
+   "type": "identity",
+   "aws_service": "Amazon API Gateway",
+   "handles_data": [
+    "Authorization header tokens",
+    "authorization decisions"
+   ],
+   "security_config": [
+    "TOKEN authorizer reads the Authorization header",
+    "authorization results cached for five minutes"
+   ],
+   "evidence": [
+    "cdk.ts: new apigateway.TokenAuthorizer(this, 'CognitoTokenAuthorizer', { handler: customAuthorizerLambda, identitySource: apigateway.IdentitySource.header('Authorization'), resultsCacheTtl: Duration.minutes(5) })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-APIGW-01",
+    "AWS-COGNITO-01",
+    "AWS-APIGW-02",
+    "AWS-APIGW-03",
+    "CWE-306",
+    "CWE-287",
+    "T1190",
+    "T1078",
+    "CWE-521",
+    "T1110"
+   ]
+  },
+  {
+   "id": "custom-authorizer-lambda",
+   "name": "CustomAuthorizerLambda",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "authorization events",
+    "tokens",
+    "IAM policy decisions"
+   ],
+   "security_config": [
+    "Uses BaseLambdaRole",
+    "Seven-day log retention",
+    "Handler defaults to Deny; its mock Allow check reads event.headers?.authorization",
+    "COGNITO_USER_POOL_ID is an environment variable, but the handler does not validate Cognito tokens"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'CustomAuthorizerLambda', ...)",
+    "lambda-handler/custom-authorizer.ts: const principalId = 'user|a1b2c3d4'; let effect = 'Deny'; if (event.headers?.authorization === 'Bearer mockTokenAllow')"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-LAMBDA-02",
+    "AWS-IAM-01",
+    "AWS-LAMBDA-01",
+    "AWS-APIGW-01",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004",
+    "T1098",
+    "CWE-312",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "base-lambda-role",
+   "name": "BaseLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS Identity and Access Management",
+   "handles_data": [
+    "Lambda execution permissions"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "Attaches service-role/AWSLambdaBasicExecutionRole"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'BaseLambdaRole', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'), managedPolicies: [...] })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "upload-processor-lambda",
+   "name": "UploadProcessorLambda",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "upload request events",
+    "image IDs"
+   ],
+   "security_config": [
+    "Uses UploadProcessorLambdaRole",
+    "30-day log retention",
+    "Receives raw-bucket, metadata-table, and image-processor function names as environment variables",
+    "Receives moderation topic ARN when moderation is enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'UploadProcessorLambda', ...)",
+    "lambda-handler/upload-processor.ts: handler logs the event and returns a placeholder image ID"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-LAMBDA-03",
+    "AWS-CW-01",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "upload-processor-role",
+   "name": "UploadProcessorLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS Identity and Access Management",
+   "handles_data": [
+    "permissions to access raw images and publish moderation notifications"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "Attaches service-role/AWSLambdaBasicExecutionRole",
+    "Granted raw-bucket read/write",
+    "When moderation is enabled, granted SNS publish and rekognition:DetectModerationLabels on *"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'UploadProcessorLambdaRole', ...)",
+    "cdk.ts: rawImagesBucket.grantReadWrite(uploadProcessorLambdaRole)",
+    "cdk.ts: moderationNotificationTopic.grantPublish(uploadProcessorLambdaRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "image-processor-lambda",
+   "name": "ImageProcessorLambda",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "image-processing events",
+    "image IDs"
+   ],
+   "security_config": [
+    "Uses ImageProcessorLambdaRole",
+    "30-day log retention",
+    "Receives processed-bucket and metadata-table names as environment variables"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'ImageProcessorLambda', ...)",
+    "lambda-handler/image-processor.ts: image processing and storage updates are TODOs"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-EKS-01",
+    "AWS-LAMBDA-03",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "image-processor-role",
+   "name": "ImageProcessorLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS Identity and Access Management",
+   "handles_data": [
+    "permissions to access processed images and image metadata"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "Attaches service-role/AWSLambdaBasicExecutionRole",
+    "Granted processed-bucket and metadata-table read/write"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'ImageProcessorLambdaRole', ...)",
+    "cdk.ts: processedImagesBucket.grantReadWrite(imageProcessorLambdaRole); imageMetadataTable.grantReadWriteData(imageProcessorLambdaRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-IAM-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "image-retrieval-lambda",
+   "name": "ImageRetrievalLambda",
+   "type": "compute",
+   "aws_service": "AWS Lambda",
+   "handles_data": [
+    "retrieval request events",
+    "image IDs",
+    "placeholder image URLs"
+   ],
+   "security_config": [
+    "Uses ImageRetrievalLambdaRole",
+    "30-day log retention",
+    "Receives metadata-table name and, when enabled, DAX endpoint as environment variables"
+   ],
+   "evidence": [
+    "cdk.ts: new lambda.Function(this, 'ImageRetrievalLambda', ...)",
+    "lambda-handler/image-retrieval.ts: returns a placeholder https://example.com/processed/ URL"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-LAMBDA-01",
+    "AWS-LAMBDA-02",
+    "AWS-EKS-01",
+    "AWS-LAMBDA-03",
+    "CWE-312",
+    "CWE-798",
+    "T1552.001",
+    "CWE-250",
+    "CWE-269",
+    "T1078.004"
+   ]
+  },
+  {
+   "id": "image-retrieval-role",
+   "name": "ImageRetrievalLambdaRole",
+   "type": "identity",
+   "aws_service": "AWS Identity and Access Management",
+   "handles_data": [
+    "metadata-table read permissions",
+    "conditional DAX permissions"
+   ],
+   "security_config": [
+    "Trusts lambda.amazonaws.com",
+    "Attaches service-role/AWSLambdaBasicExecutionRole",
+    "Granted metadata-table read",
+    "When DAX is enabled, allows dax:DescribeClusters, dax:GetItem, dax:Query, and dax:Scan on the cluster ARN"
+   ],
+   "evidence": [
+    "cdk.ts: imageMetadataTable.grantReadData(imageRetrievalLambdaRole)",
+    "cdk.ts: imageRetrievalLambdaRole.addToPolicy(new iam.PolicyStatement({ actions: ['dax:DescribeClusters', 'dax:GetItem', 'dax:Query', 'dax:Scan'], resources: [daxCluster.attrArn] }))"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AWS-LAMBDA-02",
+    "AWS-EKS-01",
+    "AGENT-DEPUTY-01",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "raw-images-bucket",
+   "name": "RawImagesBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "raw gaming screenshots"
+   ],
+   "security_config": [
+    "Block all public access",
+    "S3-managed encryption at rest",
+    "Versioning enabled",
+    "RETAIN removal policy",
+    "Transition to infrequent access after 30 days",
+    "Expire noncurrent versions after 365 days"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'RawImagesBucket', { blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, encryption: s3.BucketEncryption.S3_MANAGED, versioned: true, ... })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-01",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-284",
+    "T1530",
+    "CWE-311",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "processed-images-bucket",
+   "name": "ProcessedImagesBucket",
+   "type": "storage",
+   "aws_service": "Amazon S3",
+   "handles_data": [
+    "processed gaming screenshots"
+   ],
+   "security_config": [
+    "Block all public access",
+    "publicReadAccess: false",
+    "S3-managed encryption at rest",
+    "Versioning enabled",
+    "RETAIN removal policy",
+    "Grants read access to the CloudFront origin access identity"
+   ],
+   "evidence": [
+    "cdk.ts: new s3.Bucket(this, 'ProcessedImagesBucket', ...)",
+    "cdk.ts: processedImagesBucket.grantRead(originAccessIdentity)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-S3-02",
+    "AWS-S3-01",
+    "AWS-S3-03",
+    "AWS-S3-04",
+    "CWE-311",
+    "T1530",
+    "CWE-284",
+    "CWE-778",
+    "T1485",
+    "CWE-319"
+   ]
+  },
+  {
+   "id": "image-metadata-table",
+   "name": "ImageMetadataTable",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB",
+   "handles_data": [
+    "image metadata",
+    "image IDs",
+    "user IDs",
+    "creation timestamps"
+   ],
+   "security_config": [
+    "Point-in-time recovery enabled",
+    "NEW_AND_OLD_IMAGES stream enabled",
+    "RETAIN removal policy",
+    "userId-createdAt-index global secondary index"
+   ],
+   "evidence": [
+    "cdk.ts: new dynamodb.Table(this, 'ImageMetadataTable', { partitionKey: { name: 'imageId', ... }, pointInTimeRecovery: true, stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES, ... })",
+    "cdk.ts: imageMetadataTable.addGlobalSecondaryIndex({ indexName: 'userId-createdAt-index', ... })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-01",
+    "AWS-DDB-02",
+    "AWS-GEN-01",
+    "AWS-EC2-01",
+    "CWE-693",
+    "T1485",
+    "CWE-311",
+    "T1530",
+    "CWE-918",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "gaming-user-pool",
+   "name": "GamingUserPool",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "user accounts",
+    "email addresses",
+    "nicknames",
+    "authentication credentials"
+   ],
+   "security_config": [
+    "Self-sign-up enabled",
+    "Email and username sign-in aliases",
+    "Email auto-verification",
+    "Password minimum length eight with lowercase, uppercase, digits, and symbols",
+    "Email-only account recovery",
+    "RETAIN removal policy"
+   ],
+   "evidence": [
+    "cdk.ts: new cognito.UserPool(this, 'GamingUserPool', { selfSignUpEnabled: true, signInAliases: { email: true, username: true }, autoVerify: { email: true }, passwordPolicy: ..., accountRecovery: cognito.AccountRecovery.EMAIL_ONLY })"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-COGNITO-01",
+    "AWS-IAM-03",
+    "AGENT-DEPUTY-01",
+    "AWS-GEN-01",
+    "CWE-287",
+    "CWE-521",
+    "T1078",
+    "T1110",
+    "CWE-308",
+    "CWE-798"
+   ]
+  },
+  {
+   "id": "app-client",
+   "name": "AppClient",
+   "type": "identity",
+   "aws_service": "Amazon Cognito",
+   "handles_data": [
+    "Cognito client configuration",
+    "user authentication requests"
+   ],
+   "security_config": [
+    "User SRP authentication enabled",
+    "Admin user-password authentication enabled"
+   ],
+   "evidence": [
+    "cdk.ts: userPool.addClient('AppClient', { authFlows: { userSrp: true, adminUserPassword: true } })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-IAM-03",
+    "AWS-COGNITO-01",
+    "AWS-IAM-02",
+    "AGENT-LEAK-01",
+    "CWE-308",
+    "CWE-798",
+    "T1078.004",
+    "T1552.001",
+    "CWE-287",
+    "CWE-521"
+   ]
+  },
+  {
+   "id": "moderation-notification-topic",
+   "name": "ModerationNotificationTopic",
+   "type": "queue",
+   "aws_service": "Amazon SNS",
+   "handles_data": [
+    "potential image-moderation notifications"
+   ],
+   "security_config": [
+    "UploadProcessorLambdaRole receives publish permission when content moderation is enabled"
+   ],
+   "evidence": [
+    "cdk.ts: new sns.Topic(this, 'ModerationNotificationTopic', ...)",
+    "cdk.ts: if (props.enableContentModeration) moderationNotificationTopic.grantPublish(uploadProcessorLambdaRole)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-SQS-01",
+    "AWS-LAMBDA-02",
+    "AGENT-DEPUTY-01",
+    "AWS-EKS-01",
+    "CWE-284",
+    "CWE-311",
+    "T1565",
+    "T1499",
+    "CWE-250",
+    "CWE-269"
+   ]
+  },
+  {
+   "id": "dax-cluster",
+   "name": "DaxCluster",
+   "type": "database",
+   "aws_service": "Amazon DynamoDB Accelerator (DAX)",
+   "handles_data": [
+    "cached image metadata"
+   ],
+   "security_config": [
+    "Conditionally created when enableDaxCache is true",
+    "Server-side encryption enabled",
+    "Replication factor one",
+    "No subnet group or security groups specified in the code"
+   ],
+   "evidence": [
+    "cdk.ts: if (props.enableDaxCache) new dax.CfnCluster(this, 'DaxCluster', { iamRoleArn: daxRole.roleArn, replicationFactor: 1, sseSpecification: { sseEnabled: true }, ... })",
+    "cdk.json: featureFlags.enableDaxCache is true"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-DDB-02",
+    "AWS-EKS-01",
+    "AWS-DDB-01",
+    "AWS-VPC-01",
+    "CWE-311",
+    "T1530",
+    "CWE-250",
+    "CWE-284",
+    "T1610",
+    "T1611"
+   ]
+  },
+  {
+   "id": "dax-service-role",
+   "name": "DaxServiceRole",
+   "type": "identity",
+   "aws_service": "AWS Identity and Access Management",
+   "handles_data": [
+    "DynamoDB table read/write permissions"
+   ],
+   "security_config": [
+    "Trusts dax.amazonaws.com",
+    "Granted metadata-table read/write"
+   ],
+   "evidence": [
+    "cdk.ts: new iam.Role(this, 'DaxServiceRole', { assumedBy: new iam.ServicePrincipal('dax.amazonaws.com') })",
+    "cdk.ts: imageMetadataTable.grantReadWriteData(daxRole)"
+   ],
+   "asset_value": "high",
+   "knowledge": [
+    "AWS-IAM-02",
+    "AGENT-DEPUTY-01",
+    "AWS-DDB-01",
+    "AWS-DDB-02",
+    "CWE-441",
+    "CWE-287",
+    "T1078.004",
+    "T1550",
+    "CWE-269",
+    "CWE-693"
+   ]
+  },
+  {
+   "id": "image-cdn",
+   "name": "ImageCdn",
+   "type": "network",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "requests for processed images",
+    "cached processed images"
+   ],
+   "security_config": [
+    "Viewer HTTP requests redirect to HTTPS",
+    "GET, HEAD, and OPTIONS allowed",
+    "Caching optimized policy",
+    "Logging enabled",
+    "Uses an S3 origin with the configured origin access identity"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.Distribution(this, 'ImageCdn', { defaultBehavior: { origin: new origins.S3Origin(processedImagesBucket, { originAccessIdentity }), viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS, ... }, enableLogging: true })"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-S3-04",
+    "AWS-S3-02",
+    "AWS-S3-03",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-311",
+    "T1530"
+   ]
+  },
+  {
+   "id": "origin-access-identity",
+   "name": "OAI",
+   "type": "identity",
+   "aws_service": "Amazon CloudFront",
+   "handles_data": [
+    "S3 origin access identity"
+   ],
+   "security_config": [
+    "Granted read access to ProcessedImagesBucket",
+    "Configured on ImageCdn's S3 origin"
+   ],
+   "evidence": [
+    "cdk.ts: new cloudfront.OriginAccessIdentity(this, 'OAI', ...)",
+    "cdk.ts: processedImagesBucket.grantRead(originAccessIdentity)"
+   ],
+   "asset_value": "medium",
+   "knowledge": [
+    "AWS-CF-01",
+    "AWS-S3-02",
+    "AWS-S3-01",
+    "AWS-S3-03",
+    "CWE-319",
+    "CWE-284",
+    "T1557",
+    "T1498",
+    "CWE-311",
+    "T1530"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "app-user",
+   "target": "gaming-api",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "POST /upload requests and GET /retrieve/{imageId} requests with Authorization headers",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: GamingApi defines the two CUSTOM-authorized methods; custom-authorizer.ts does not validate Cognito tokens"
+   ]
+  },
+  {
+   "id": "e2",
+   "source": "gaming-api",
+   "target": "cognito-token-authorizer",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "TOKEN authorizer request derived from the Authorization header",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: TokenAuthorizer identitySource is header('Authorization'); both API methods specify authorizer"
+   ]
+  },
+  {
+   "id": "e3",
+   "source": "cognito-token-authorizer",
+   "target": "custom-authorizer-lambda",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "Authorization event; receives an IAM policy decision",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new apigateway.TokenAuthorizer(... { handler: customAuthorizerLambda, ... })"
+   ]
+  },
+  {
+   "id": "e4",
+   "source": "gaming-api",
+   "target": "upload-processor-lambda",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "POST /upload request event, subject to the configured custom authorizer",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: uploadResource.addMethod('POST', new apigateway.LambdaIntegration(uploadProcessorLambda), { authorizer, authorizationType: apigateway.AuthorizationType.CUSTOM })"
+   ]
+  },
+  {
+   "id": "e5",
+   "source": "gaming-api",
+   "target": "image-retrieval-lambda",
+   "type": "invokes",
+   "protocol": "event",
+   "data": "GET /retrieve/{imageId} request event, subject to the configured custom authorizer",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: retrieveImageResource.addMethod('GET', new apigateway.LambdaIntegration(imageRetrievalLambda), { authorizer, authorizationType: apigateway.AuthorizationType.CUSTOM })"
+   ]
+  },
+  {
+   "id": "e6",
+   "source": "custom-authorizer-lambda",
+   "target": "base-lambda-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: CustomAuthorizerLambda role: baseLambdaRole; BaseLambdaRole trusts lambda.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e7",
+   "source": "upload-processor-lambda",
+   "target": "upload-processor-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: UploadProcessorLambda role: uploadProcessorLambdaRole"
+   ]
+  },
+  {
+   "id": "e8",
+   "source": "image-processor-lambda",
+   "target": "image-processor-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ImageProcessorLambda role: imageProcessorLambdaRole"
+   ]
+  },
+  {
+   "id": "e9",
+   "source": "image-retrieval-lambda",
+   "target": "image-retrieval-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "Lambda execution permissions",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: ImageRetrievalLambda role: imageRetrievalLambdaRole"
+   ]
+  },
+  {
+   "id": "e10",
+   "source": "upload-processor-role",
+   "target": "raw-images-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted read/write access to raw images; handler does not perform the operations",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: rawImagesBucket.grantReadWrite(uploadProcessorLambdaRole)",
+    "lambda-handler/upload-processor.ts: S3 operation is a TODO"
+   ]
+  },
+  {
+   "id": "e11",
+   "source": "image-processor-role",
+   "target": "processed-images-bucket",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted read/write access to processed images; handler does not perform the operations",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: processedImagesBucket.grantReadWrite(imageProcessorLambdaRole)",
+    "lambda-handler/image-processor.ts: S3 operation is a TODO"
+   ]
+  },
+  {
+   "id": "e12",
+   "source": "image-processor-role",
+   "target": "image-metadata-table",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted metadata read/write access; handler does not perform the operations",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: imageMetadataTable.grantReadWriteData(imageProcessorLambdaRole)",
+    "lambda-handler/image-processor.ts: DynamoDB update is a TODO"
+   ]
+  },
+  {
+   "id": "e13",
+   "source": "image-retrieval-role",
+   "target": "image-metadata-table",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted metadata read access; handler does not perform a read",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: imageMetadataTable.grantReadData(imageRetrievalLambdaRole)",
+    "lambda-handler/image-retrieval.ts: DynamoDB retrieval is a TODO"
+   ]
+  },
+  {
+   "id": "e14",
+   "source": "upload-processor-role",
+   "target": "moderation-notification-topic",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Conditional permission to publish moderation notifications; no publish call is implemented",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: if (props.enableContentModeration) moderationNotificationTopic.grantPublish(uploadProcessorLambdaRole)",
+    "lambda-handler/upload-processor.ts: moderation operation is a TODO"
+   ]
+  },
+  {
+   "id": "e15",
+   "source": "dax-cluster",
+   "target": "dax-service-role",
+   "type": "assumes_role",
+   "protocol": "other",
+   "data": "DAX service permissions for DynamoDB access",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: DaxCluster iamRoleArn: daxRole.roleArn; DaxServiceRole trusts dax.amazonaws.com"
+   ]
+  },
+  {
+   "id": "e16",
+   "source": "dax-service-role",
+   "target": "image-metadata-table",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Granted DynamoDB metadata read/write access for the conditional DAX cluster",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: imageMetadataTable.grantReadWriteData(daxRole)"
+   ]
+  },
+  {
+   "id": "e17",
+   "source": "image-retrieval-role",
+   "target": "dax-cluster",
+   "type": "data_flow",
+   "protocol": "SDK",
+   "data": "Conditional DAX describe, get, query, and scan permissions; no DAX client call is implemented",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: imageRetrievalLambdaRole.addToPolicy(... resources: [daxCluster.attrArn])",
+    "lambda-handler/image-retrieval.ts: handler contains no DAX call"
+   ]
+  },
+  {
+   "id": "e18",
+   "source": "app-user",
+   "target": "image-cdn",
+   "type": "data_flow",
+   "protocol": "HTTPS",
+   "data": "Requests for processed images",
+   "authenticated": false,
+   "encrypted_in_transit": true,
+   "evidence": [
+    "cdk.ts: ImageCdn viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS"
+   ]
+  },
+  {
+   "id": "e19",
+   "source": "image-cdn",
+   "target": "origin-access-identity",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "Origin access identity configured for the processed-images S3 origin",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: new origins.S3Origin(processedImagesBucket, { originAccessIdentity })"
+   ]
+  },
+  {
+   "id": "e20",
+   "source": "image-cdn",
+   "target": "processed-images-bucket",
+   "type": "retrieves_from",
+   "protocol": "other",
+   "data": "Processed images fetched from the S3 origin using OAI access",
+   "authenticated": true,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: processedImagesBucket.grantRead(originAccessIdentity); ImageCdn uses processedImagesBucket as its S3 origin"
+   ]
+  },
+  {
+   "id": "e21",
+   "source": "app-client",
+   "target": "gaming-user-pool",
+   "type": "trusts",
+   "protocol": "other",
+   "data": "App client belongs to the user pool and configures its permitted authentication flows",
+   "authenticated": false,
+   "encrypted_in_transit": false,
+   "evidence": [
+    "cdk.ts: const userPoolClient = userPool.addClient('AppClient', { authFlows: { userSrp: true, adminUserPassword: true } })"
+   ]
+  }
+ ],
+ "trust_boundaries": [
+  {
+   "name": "External app users",
+   "nodes": [
+    "app-user"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Internet-facing AWS endpoints",
+   "nodes": [
+    "gaming-api",
+    "image-cdn",
+    "gaming-user-pool"
+   ],
+   "exposure": "internet"
+  },
+  {
+   "name": "Application AWS account resources",
+   "nodes": [
+    "gaming-api",
+    "cognito-token-authorizer",
+    "custom-authorizer-lambda",
+    "base-lambda-role",
+    "upload-processor-lambda",
+    "upload-processor-role",
+    "image-processor-lambda",
+    "image-processor-role",
+    "image-retrieval-lambda",
+    "image-retrieval-role",
+    "raw-images-bucket",
+    "processed-images-bucket",
+    "image-metadata-table",
+    "gaming-user-pool",
+    "app-client",
+    "moderation-notification-topic",
+    "dax-cluster",
+    "dax-service-role",
+    "image-cdn",
+    "origin-access-identity"
+   ],
+   "exposure": "account"
+  }
+ ],
+ "entry_points": [
+  "gaming-api",
+  "image-cdn",
+  "gaming-user-pool"
+ ],
+ "existing_controls": [
+  {
+   "control": "Both defined API methods require the configured custom TOKEN authorizer",
+   "nodes": [
+    "gaming-api",
+    "cognito-token-authorizer"
+   ],
+   "evidence": [
+    "cdk.ts: both addMethod calls set authorizer and authorizationType: apigateway.AuthorizationType.CUSTOM"
+   ]
+  },
+  {
+   "control": "S3 buckets block public access, use S3-managed encryption, and enable versioning",
+   "nodes": [
+    "raw-images-bucket",
+    "processed-images-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: both Bucket constructs set blockPublicAccess: BLOCK_ALL, encryption: S3_MANAGED, and versioned: true"
+   ]
+  },
+  {
+   "control": "DynamoDB point-in-time recovery",
+   "nodes": [
+    "image-metadata-table"
+   ],
+   "evidence": [
+    "cdk.ts: ImageMetadataTable pointInTimeRecovery: true"
+   ]
+  },
+  {
+   "control": "Cognito password requirements and email auto-verification",
+   "nodes": [
+    "gaming-user-pool"
+   ],
+   "evidence": [
+    "cdk.ts: GamingUserPool passwordPolicy and autoVerify: { email: true }"
+   ]
+  },
+  {
+   "control": "CloudFront redirects viewer HTTP to HTTPS and uses OAI for private S3 origin access",
+   "nodes": [
+    "image-cdn",
+    "origin-access-identity",
+    "processed-images-bucket"
+   ],
+   "evidence": [
+    "cdk.ts: viewerProtocolPolicy: REDIRECT_TO_HTTPS; processedImagesBucket.grantRead(originAccessIdentity)"
+   ]
+  },
+  {
+   "control": "DAX server-side encryption when the conditional cluster is created",
+   "nodes": [
+    "dax-cluster"
+   ],
+   "evidence": [
+    "cdk.ts: DaxCluster sseSpecification: { sseEnabled: true }"
+   ]
+  },
+  {
+   "control": "API method logging and data tracing, Lambda log retention, and CloudFront logging",
+   "nodes": [
+    "gaming-api",
+    "custom-authorizer-lambda",
+    "upload-processor-lambda",
+    "image-processor-lambda",
+    "image-retrieval-lambda",
+    "image-cdn"
+   ],
+   "evidence": [
+    "cdk.ts: GamingApi deployOptions.loggingLevel INFO and dataTraceEnabled true; Lambda logRetention settings; ImageCdn enableLogging: true"
+   ]
+  }
+ ],
+ "assumptions": [
+  "The graph describes CDK-declared constructs, not a verified deployment. cdk.json supplies the placeholder account ID YOUR_ACCOUNT_ID, and cdk.ts exits before synthesis unless it is replaced.",
+  "Conditional DAX and content-moderation permissions are included because their feature flags are true in cdk.json. No VPC, DAX subnet group, or DAX security groups are defined.",
+  "The handler files are placeholders. S3, DynamoDB, DAX, SNS, Rekognition, and image-processor invocation operations described in TODO comments are not represented as completed runtime flows. Permission edges describe configured grants, not observed transfers.",
+  "cdk.ts calls imageProcessorLambdaRole.grantInvoke(uploadProcessorLambdaRole), although the target is an IAM Role rather than the ImageProcessorLambda function. The intended invocation grant is not treated as verified, and upload-processor.ts contains no invocation.",
+  "The custom authorizer is not integrated with Cognito token validation. Its mock Allow condition reads event.headers?.authorization, whereas the configured TOKEN authorizer supplies an authorization token; no successful authorization flow is assumed.",
+  "For static IAM grants, role assumptions, and construct associations, encrypted_in_transit: false means that no transport encryption setting is evidenced by that relationship; it does not assert that AWS transmits data in plaintext. HTTPS is identified only on public paths where the endpoint or viewer policy supports it.",
+  "No Rekognition resource, moderation API call, SNS subscription, CloudFront logging bucket, or Secrets Manager secret is defined."
+ ],
+ "issues": []
+}

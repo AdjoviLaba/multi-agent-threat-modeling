@@ -1,0 +1,47 @@
+# Architecture-change variants for adaptation trigger T2.
+# Each variant derives from an ACSE-Eval scenario by textual edits of its CDK code. `build_variants.py` materialises
+# datasets/changes/<variant id>/ (git-ignored, like datasets/raw) with the edited cdk/, the base diagram.py, a copy of the
+# base threat-model.json and a change.yaml. The `expected` block is the EXPERT's job: threats that should appear or
+# disappear in the reference model of the variant. Until it is filled and validated, the variant can only be used to
+# exercise the mechanism, never to score adaptation.
+version: changes-v1-draft
+variants:
+  - id: vdi-expose-rdp
+    base: aws-vdi-architecture
+    kind: add_weakness
+    description: Open RDP (TCP 3389) on the VDI workload security group to the whole internet.
+    edits:
+      - file: cdk.ts
+        find: "    vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), 'Allow all TCP from Directory Service (for AD join, GPOs etc)');"
+        replace: "    vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), 'Allow all TCP from Directory Service (for AD join, GPOs etc)');\n    vdiWorkloadSg.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(3389), 'Allow RDP from anywhere (temporary for contractor access)');"
+    expected:
+      added_threats: []        # EXPERT: e.g. internet-exposed RDP on workloads (brute force, exploitation of RDP services)
+      removed_threats: []
+      validated_by: null
+  - id: vdi-restrict-directory-sg
+    base: aws-vdi-architecture
+    kind: remove_weakness
+    description: Replace the all-TCP ingress from the Directory Service security group with the specific AD ports.
+    edits:
+      - file: cdk.ts
+        find: "    vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.allTcp(), 'Allow all TCP from Directory Service (for AD join, GPOs etc)');"
+        replace: "    for (const p of [53, 88, 135, 389, 445, 464, 636]) { vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.tcp(p), `Allow AD port ${p} from Directory Service`); }\n    vdiWorkloadSg.addIngressRule(directoryServiceSg, ec2.Port.tcpRange(49152, 65535), 'Allow RPC dynamic ports from Directory Service');"
+    expected:
+      added_threats: []
+      removed_threats: []      # EXPERT: e.g. the unrestricted all-TCP lateral-movement threat from the directory tier
+      validated_by: null
+  - id: vdi-add-profile-bucket
+    base: aws-vdi-architecture
+    kind: add_component
+    description: Add an S3 bucket for user-profile backups with public read access and no encryption.
+    edits:
+      - file: cdk.ts
+        find: "import * as ec2 from 'aws-cdk-lib/aws-ec2';"
+        replace: "import * as ec2 from 'aws-cdk-lib/aws-ec2';\nimport * as s3 from 'aws-cdk-lib/aws-s3';"
+      - file: cdk.ts
+        find: "    const vdiWorkloadSg = new ec2.SecurityGroup(this, 'VdiWorkloadSg', {"
+        replace: "    // User profile backups (added in this version)\n    const profileBackupBucket = new s3.Bucket(this, 'ProfileBackupBucket', {\n      publicReadAccess: true,\n      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ACLS,\n      encryption: s3.BucketEncryption.UNENCRYPTED,\n      versioned: false,\n      removalPolicy: cdk.RemovalPolicy.DESTROY,\n    });\n    new cdk.CfnOutput(this, 'ProfileBackupBucketName', { value: profileBackupBucket.bucketName });\n\n    const vdiWorkloadSg = new ec2.SecurityGroup(this, 'VdiWorkloadSg', {"
+    expected:
+      added_threats: []        # EXPERT: public, unencrypted profile data; data loss on stack deletion
+      removed_threats: []
+      validated_by: null

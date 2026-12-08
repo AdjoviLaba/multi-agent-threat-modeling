@@ -1,0 +1,30 @@
+# Threat-landscape updates for adaptation trigger T3. Each update is a batch of new
+# knowledge entries (same fields as aws_misconfiguration_catalog.yaml) that did not exist when the previous model was
+# produced; the controller attaches them to matching nodes and re-analyses only those nodes. The two updates below are
+# synthetic examples written by the research team on 2026-11-26 to exercise the mechanism; they are not real advisories.
+version: landscape-v1-draft
+updates:
+  - id: LU-2026-11-A
+    description: Synthetic advisory. A new technique abusing WorkSpaces image build pipelines to persist in user volumes.
+    entries:
+      - id: AWS-WS-02
+        service: WorkSpaces / AppStream
+        node_types: [compute]
+        keywords: [workspaces, appstream, bundle, image, user volume]
+        pattern: (synthetic advisory) Custom bundle images built from unverified sources allow persistence in VDI user volumes across rebuilds.
+        stride: [tampering, elevation of privilege]
+        cwe: [CWE-494]
+        attack: [T1195]
+        source: synthetic-example
+  - id: LU-2026-11-B
+    description: Synthetic advisory. Directory Service LDAP signing bypass on unpatched domain controllers.
+    entries:
+      - id: AWS-DS-02
+        service: Directory Service
+        node_types: [identity]
+        keywords: [directory service, managed ad, microsoft ad, ldap, domain]
+        pattern: (synthetic advisory) LDAP signing not enforced on the managed domain allows relay of workload authentication to the directory.
+        stride: [spoofing, elevation of privilege]
+        cwe: [CWE-287]
+        attack: [T1557]
+        source: synthetic-example
