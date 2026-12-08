@@ -65,4 +65,4 @@ Judge calibration against a model adjudicator: `adjudicate_pairs.py` and `evalua
 
 ## License
 
-See `LICENSE` (to be added).
+MIT, see `LICENSE`. ACSE-Eval (CC BY-SA 4.0) and the MITRE CWE, CAPEC and ATT&CK data in `datasets/knowledge/` keep their own licenses.
